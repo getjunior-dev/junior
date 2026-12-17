@@ -473,7 +473,8 @@ kbd { font-family: var(--mono); font-size: 0.8462rem; color: var(--ash); border:
 .bandState { flex: none; margin-left: 10px; font: 400 0.6786rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ash); }
 .bandState.you { color: var(--orange); }
 .bandState.working { color: var(--blue); }
-.bandState.stopped { color: var(--red); }
+.bandState.blocked { color: var(--yellow); }
+.bandState.done { color: var(--green); }
 .content { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 
 /* ---------- page shell (inbox / item / jobs / projects / connectors) ---------- */

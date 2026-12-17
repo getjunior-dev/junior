@@ -23,6 +23,8 @@ type SessionRow = {
   provider: string | null
   pinned: number
   archived?: number | null
+  done_at?: number | null
+  blocked_on?: string | null
   kind: string | null
   job_id: string | null
   run_status: string | null
@@ -73,6 +75,8 @@ const toSession = (r: SessionRow): StoredSession => ({
   provider: toProvider(r.provider),
   pinned: r.pinned === 1,
   ...(r.archived === 1 ? { archived: true } : {}),
+  ...(r.done_at ? { doneAt: r.done_at } : {}),
+  ...(r.blocked_on ? { blockedOn: r.blocked_on } : {}),
   kind: r.kind === 'job-run' || r.kind === 'brief' || r.kind === 'goal' || r.kind === 'task' || r.kind === 'dm' ? r.kind : 'chat',
   jobId: r.job_id,
   runStatus: toRunStatus(r.run_status),
@@ -221,6 +225,14 @@ export class SqliteSessions implements SessionStore {
 
   async setArchived(id: string, archived: boolean): Promise<void> {
     this.db.prepare('UPDATE sessions SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id)
+  }
+
+  async setDone(id: string, doneAt: number | null): Promise<void> {
+    this.db.prepare('UPDATE sessions SET done_at = ? WHERE id = ?').run(doneAt, id)
+  }
+
+  async setBlockedOn(id: string, reason: string | null): Promise<void> {
+    this.db.prepare('UPDATE sessions SET blocked_on = ? WHERE id = ?').run(reason, id)
   }
 
   /**

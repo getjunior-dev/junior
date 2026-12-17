@@ -119,6 +119,10 @@ export type SessionSummary = {
   pinned?: boolean
   /** Put away (a job's thread that found nothing new): off the open threads. */
   archived?: boolean
+  /** The task was marked done (epoch ms). Absent = not done. A new message reopens it. */
+  doneAt?: number
+  /** What the task waits on outside you and Junior, when it said (mark_blocked). Absent = nothing. */
+  blockedOn?: string
   /** The checkout (folder of the project) the session runs in, stored, never derived from `cwd`. Look it up in `checkouts`. */
   checkoutId?: string
   /** chat (default, absent), job-run, or brief (a headless run that writes an item's brief). */

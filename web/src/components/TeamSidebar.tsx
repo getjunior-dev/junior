@@ -1,14 +1,16 @@
 /**
  * The team sidebar (.docs/redesign-b2-plan.md, .docs/sidebar-concepts.html 01):
  * Search and the four places on top, then Junior pinned first, speaking one
- * line (core/junior/say.ts), then pinned threads, what waits on you, and
- * Junior's other open threads, flat. Usage and Settings at the bottom.
+ * line (core/junior/say.ts), then pinned tasks, then every task grouped by
+ * its state (.docs/v0.20.md decision 2): Needs you, Working, Blocked, Ready to
+ * review, Done today (folded). A task is a thread in code (core/junior/threads.ts).
+ * Usage and Settings at the bottom.
  */
-import { CalendarClock, Clock, FileText, GitPullRequest, ListChecks, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { CalendarClock, ChevronRight, Clock, FileText, GitPullRequest, ListChecks, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { findDm } from '../../../core/junior/dms.js'
 import { juniorSays, type SayNeed } from '../../../core/junior/say.js'
-import { juniorThreads, openThreads, pinnedThreads, waitingThreads, THREADS_SHOWN, type Thread } from '../../../core/junior/threads.js'
+import { openThreads, pinnedThreads, taskGroups, waitingThreads, THREADS_SHOWN, type Thread, type ThreadState } from '../../../core/junior/threads.js'
 import type { SessionSummary } from '../../../shared/protocol.js'
 import { useInbox } from '../inboxStore.js'
 import { useJuniorDay, usePersona, useYouName } from '../junior.js'
@@ -18,7 +20,7 @@ import { setSidebarCollapsed } from '../layout.js'
 import { JuniorFace } from './JuniorFace.js'
 import { Dots, wash } from '../ui/Dots.js'
 import { ThreadPinMenu } from './PinThread.js'
-import { STATE_WORDS } from './ThreadCards.js'
+import { STATE_WORDS, stateMood } from './ThreadCards.js'
 import { relTime } from '../itemUi.js'
 import { MOD_LABEL } from '../keys.js'
 
@@ -35,7 +37,10 @@ type Props = {
   taskCount: number
   prCount: number
   onJunior: () => void
+  /** open a task full size, as a tab */
   onThread: (id: string) => void
+  /** open a task beside Junior's chat */
+  onThreadSide?: (id: string) => void
   onPlace: (place: 'tasks' | 'prs' | 'artifacts' | 'jobs') => void
   /** the command palette (⌘K) */
   onSearch: () => void
@@ -93,8 +98,6 @@ export function TeamSidebar(p: Props) {
     const t = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(t)
   }, [])
-  const [showAll, setShowAll] = useState(false)
-  const [showAllThreads, setShowAllThreads] = useState(false)
 
   const threads = useMemo(() => openThreads(p.sessions, now), [p.sessions, now])
   // The sessions Needs you points at (core/junior/needs.ts): held ones, and ones with sends or a plan waiting on you.
@@ -108,14 +111,17 @@ export function TeamSidebar(p: Props) {
     const t = activeThread ? threads.find((x) => x.id === activeThread) : undefined
     if (t) markThreadSeen(t.id, t.updatedAt)
   }, [activeThread, threads])
-  // Every thread where it is your turn, Junior's and jobs'; the rest show under Threads, and in Junior's line.
+  // Every task where it is your turn, Junior's and jobs': Junior's line counts them.
   const waiting = useMemo(() => waitingThreads(p.sessions, needing, now), [p.sessions, needing, now])
-  // Threads you pinned: they stay until you unpin them. One that needs you shows here, with its dot, not again below.
+  // Tasks you pinned: they stay until you unpin them. One that needs you shows here, with its dot, not again below.
   const pinned = useMemo(() => pinnedThreads(p.sessions, needing), [p.sessions, needing])
-  const waitingRows = useMemo(() => {
-    const ids = new Set(pinned.map((t) => t.id))
-    return waiting.filter((t) => !ids.has(t.id))
-  }, [waiting, pinned])
+  // Every other task, by state. Pinned ones show above only.
+  const groups = useMemo(() => {
+    const above = new Set(pinned.map((t) => t.id))
+    const g = taskGroups(p.sessions, needing, now)
+    const drop = (xs: Thread[]) => xs.filter((t) => !above.has(t.id))
+    return { you: drop(g.you), working: drop(g.working), blocked: drop(g.blocked), ready: drop(g.ready), doneToday: drop(g.doneToday) }
+  }, [p.sessions, needing, now, pinned])
   const handedOff = useHandedOff(threads, persona.name)
   const firstOpen = useFirstOpenToday()
 
@@ -129,27 +135,27 @@ export function TeamSidebar(p: Props) {
       const shown = new Set(waiting.map((t) => t.id))
       for (const r of day.needs) if (r.kind === 'sends' && !shown.has(r.target.id)) needs.push({ title: r.title })
     } else for (let i = 0; i < p.pendingSends; i++) needs.push({ title: p.pendingSends === 1 ? 'An action waits for your OK' : 'an action waits for your OK' })
-    const broken = threads.find((t) => t.state === 'stopped')
+    const broken = threads.find((t) => t.state === 'blocked')
     const alert = inbox.alerts[0]
-    const stuck = broken ? { title: `${persona.name} stopped on ${broken.title}` } : alert ? { title: alert.title } : null
+    const stuck = broken ? { title: `${persona.name} is blocked on ${broken.title}` } : alert ? { title: alert.title } : null
     const working = p.sessions.filter((s) => (s.kind ?? 'chat') !== 'brief' && isWorking(s)).length
     const ready = threads.filter((t) => t.state === 'ready' && t.fromJunior && !wasSeen(t.id, t.updatedAt)).map((t) => ({ title: t.title }))
     return { ...juniorSays({ you, needs, stuck, working, ready, handedOff, firstOpenToday: firstOpen, now }), needs: needs.length }
   }, [threads, waiting, day, p.sessions, p.pendingSends, inbox.alerts, persona.name, you, handedOff, firstOpen, now, wasSeen])
 
-  // Junior's other open threads, flat: whatever is pinned or waiting on you already shows above.
-  const threadRows = useMemo(() => {
-    const above = new Set([...pinned, ...waitingRows].map((t) => t.id))
-    return juniorThreads(p.sessions, needing, now).live.filter((t) => !above.has(t.id))
-  }, [p.sessions, needing, now, pinned, waitingRows])
   const isActive = (place: SidebarPlace) => JSON.stringify(place) === JSON.stringify(p.active)
-  const shownThreads = showAll ? waitingRows : waitingRows.slice(0, THREADS_SHOWN)
-  const shownThreadRows = showAllThreads ? threadRows : threadRows.slice(0, THREADS_SHOWN)
+  const anyTask = pinned.length + groups.you.length + groups.working.length + groups.blocked.length + groups.ready.length + groups.doneToday.length > 0
+  /** A task row's menu: open it on the side (beside Junior's chat) or in a tab, mark it done, pin it. */
+  const menu = (t: Thread, pin: boolean, row: ReactElement) => (
+    <ThreadPinMenu key={t.id} id={t.id} pinned={pin} onSide={p.onThreadSide ? () => p.onThreadSide!(t.id) : undefined} onTab={() => p.onThread(t.id)}>
+      {row}
+    </ThreadPinMenu>
+  )
   const juniorDm = findDm(p.sessions)
   const juniorBusy = !!juniorDm && isWorking(juniorDm)
 
   return (
-    <nav className="teamSide tsDotted" aria-label="Junior and its threads">
+    <nav className="teamSide tsDotted" aria-label="Junior and its tasks">
       <Dots className="tsDots" sampler={WASH} inks={DOT_INKS} />
       <button type="button" className="tsFind" onClick={p.onSearch}>
         <Search size={14} aria-hidden="true" />
@@ -194,70 +200,37 @@ export function TeamSidebar(p: Props) {
       </button>
 
       <div className="tsScroll">
-        {/* Threads you pinned: first, in any state, until you unpin them. None pinned: no section. */}
+        {/* Tasks you pinned: first, in any state, until you unpin them. None pinned: no section. */}
         {pinned.length > 0 && (
           <section className="tsPinned" aria-label="Pinned">
             <div className="tsWaitHead">
               <span className="tsGrow">Pinned</span>
               <span>{pinned.length}</span>
             </div>
-            {pinned.map((t) => (
-              <ThreadPinMenu key={t.id} id={t.id} pinned>
-                <PinnedRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
-              </ThreadPinMenu>
-            ))}
+            {pinned.map((t) => menu(t, true, <PinnedRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />))}
           </section>
         )}
 
-        {/* What waits on you, as one card under Junior. Nothing waiting: no card, Junior's line already says so. */}
-        {waitingRows.length > 0 && (
-          <section className="tsWaiting" aria-label="Waiting on you">
+        {/* Needs you: one card under Junior, the only orange in the sidebar. Nothing waiting: no card, Junior's line already says so. */}
+        {groups.you.length > 0 && (
+          <section className="tsWaiting" aria-label="Needs you">
             <div className="tsWaitHead">
-              <span className="tsGrow">Waiting on you</span>
-              <span>{waitingRows.length}</span>
+              <span className="tsGrow">Needs you</span>
+              <span>{groups.you.length}</span>
             </div>
-            {shownThreads.map((t) => (
-              <ThreadPinMenu key={t.id} id={t.id} pinned={false}>
-                <ThreadRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
-              </ThreadPinMenu>
-            ))}
-            {waitingRows.length > THREADS_SHOWN && (
-              <button type="button" className="tsWaitMore" onClick={() => setShowAll((v) => !v)}>
-                {showAll ? 'Show fewer' : `Show all ${waitingRows.length}`}
-              </button>
-            )}
+            <More rows={groups.you} more="tsWaitMore">
+              {(t) => menu(t, false, <ThreadRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />)}
+            </More>
           </section>
         )}
 
-        {/* Junior's other open threads, one line each. None open: no section. */}
-        {threadRows.length > 0 && (
-          <section aria-label="Threads">
-            <div className="tsLabel">
-              <span className="tsGrow">
-                Threads<span className="tsN">{threadRows.length}</span>
-              </span>
-            </div>
-            {shownThreadRows.map((t) => (
-              <ThreadPinMenu key={t.id} id={t.id} pinned={false}>
-                <button
-                  type="button"
-                  className={`tsThread tsNested${activeThread === t.id ? ' on' : ''}`}
-                  aria-current={activeThread === t.id ? 'page' : undefined}
-                  title={`${t.title} · ${STATE_WORDS[t.state]}`}
-                  onClick={() => p.onThread(t.id)}
-                >
-                  <span className="tsTitle">{t.title}</span>
-                  {t.state !== 'ready' && <span className={`tsTag ${t.state}`}>{STATE_WORDS[t.state]}</span>}
-                </button>
-              </ThreadPinMenu>
-            ))}
-            {threadRows.length > THREADS_SHOWN && (
-              <button type="button" className="tsWaitMore" onClick={() => setShowAllThreads((v) => !v)}>
-                {showAllThreads ? 'Show fewer' : `Show all ${threadRows.length}`}
-              </button>
-            )}
-          </section>
-        )}
+        {/* The rest, by state. An empty group does not show. */}
+        <TaskGroup state="working" label="Working" rows={groups.working} active={activeThread} menu={menu} onOpen={p.onThread} />
+        <TaskGroup state="blocked" label="Blocked" rows={groups.blocked} active={activeThread} menu={menu} onOpen={p.onThread} />
+        <TaskGroup state="ready" label="Ready to review" rows={groups.ready} active={activeThread} menu={menu} onOpen={p.onThread} />
+        <TaskGroup state="done" label="Done today" rows={groups.doneToday} active={activeThread} menu={menu} onOpen={p.onThread} folded />
+
+        {!anyTask && <p className="tsEmpty tsNoTasks">No tasks yet. Hand {persona.name} one in its chat.</p>}
       </div>
 
       <div className="tsFoot">
@@ -302,6 +275,92 @@ function Place({ on, icon, label, title, count, onClick }: { on: boolean; icon: 
   )
 }
 
+/** A list that shows THREADS_SHOWN rows, then "Show all N". */
+function More({ rows, more, children }: { rows: readonly Thread[]; more: string; children: (t: Thread) => ReactElement }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? rows : rows.slice(0, THREADS_SHOWN)
+  return (
+    <>
+      {shown.map(children)}
+      {rows.length > THREADS_SHOWN && (
+        <button type="button" className={more} onClick={() => setAll((v) => !v)}>
+          {all ? 'Show fewer' : `Show all ${rows.length}`}
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * One state's tasks, one line each: the job clock when a job's run opened it,
+ * the title, typing dots while working, and what a blocked one waits on.
+ * `folded` starts shut (Done today); the label opens it.
+ */
+function TaskGroup({
+  state,
+  label,
+  rows,
+  active,
+  menu,
+  onOpen,
+  folded = false,
+}: {
+  state: Exclude<ThreadState, 'you'>
+  label: string
+  rows: readonly Thread[]
+  active: string | null
+  menu: (t: Thread, pinned: boolean, row: ReactElement) => ReactElement
+  onOpen: (id: string) => void
+  folded?: boolean
+}) {
+  const [open, setOpen] = useState(!folded)
+  if (!rows.length) return null
+  return (
+    <section className={`tsGroup ${state}`} aria-label={label}>
+      {folded ? (
+        <button type="button" className="tsLabel tsFoldLabel" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <ChevronRight size={12} className={`tsChev${open ? ' open' : ''}`} aria-hidden="true" />
+          <span className="tsGrow">
+            {label}
+            <span className="tsN">{rows.length}</span>
+          </span>
+        </button>
+      ) : (
+        <div className="tsLabel">
+          <span className="tsGrow">
+            {label}
+            <span className="tsN">{rows.length}</span>
+          </span>
+        </div>
+      )}
+      {open && (
+        <More rows={rows} more="tsWaitMore">
+          {(t) =>
+            menu(
+              t,
+              false,
+              <button
+                type="button"
+                className={`tsThread tsNested${t.blockedOn ? ' why' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
+                aria-current={active === t.id ? 'page' : undefined}
+                title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}`}
+                onClick={() => onOpen(t.id)}
+              >
+                {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
+                <span className="tsTT">
+                  <span className="tsTitle">{t.title}</span>
+                  {t.blockedOn && <span className="tsWhy">{t.blockedOn}</span>}
+                </span>
+                {state === 'working' && <Typing />}
+              </button>,
+            )
+          }
+        </More>
+      )}
+    </section>
+  )
+}
+
 type RowProps = { t: Thread; who: string; active: boolean; onOpen: () => void } & Omit<ComponentProps<'button'>, 'onClick'>
 
 /** A thread waiting on you: Junior's face, the title, how long it has waited, and who asks. */
@@ -339,12 +398,12 @@ function ThreadRow({ t, who, active, onOpen, ...rest }: RowProps) {
  */
 function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
   const [hover, setHover] = useState(false)
-  const mood = hover ? 'done' : t.state === 'you' ? 'needs' : t.state === 'working' ? 'working' : t.state === 'stopped' ? 'stuck' : 'hello'
+  const mood = hover ? 'done' : stateMood(t.state)
   return (
     <button
       {...rest}
       type="button"
-      className={`tsWaitRow tsPinRow${active ? ' on' : ''}${t.state === 'ready' ? ' dim' : ''}`}
+      className={`tsWaitRow tsPinRow${active ? ' on' : ''}${t.state === 'ready' || t.state === 'done' ? ' dim' : ''}`}
       aria-current={active ? 'page' : undefined}
       title={`${t.title} · ${who} · ${STATE_WORDS[t.state]}. Right-click to unpin.`}
       onClick={onOpen}
@@ -362,7 +421,7 @@ function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
         </span>
         <span className="tsL2">
           <span>
-            {who} · <span className={t.state === 'working' ? 'work' : t.state === 'stopped' ? 'stopped' : ''}>{STATE_WORDS[t.state]}</span>
+            {who} · <span className={t.state === 'working' ? 'work' : t.state === 'blocked' ? 'blocked' : ''}>{STATE_WORDS[t.state]}</span>
           </span>
         </span>
       </span>

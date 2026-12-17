@@ -83,6 +83,10 @@ export type StoredSession = {
   pinned: boolean
   /** Put away: a job's thread that found nothing new. Kept, but off the open threads. */
   archived?: boolean
+  /** Marked done by the user (epoch ms): the task's Done state. A new message clears it. */
+  doneAt?: number
+  /** What the thread said it waits on, outside the user and Junior (CI, a reviewer). Cleared when a turn starts. */
+  blockedOn?: string
   /** chat (default) or job-run. */
   kind: SessionKind
   /** the job this run belongs to, for job-run sessions. */
@@ -184,6 +188,10 @@ export interface SessionStore {
   setPinned(id: string, pinned: boolean): Promise<void>
   /** Put a session away (off the open threads) or bring it back. */
   setArchived(id: string, archived: boolean): Promise<void>
+  /** Mark a task done (epoch ms) or reopen it (null). */
+  setDone(id: string, doneAt: number | null): Promise<void>
+  /** Record what a thread is blocked on, or clear it (null). */
+  setBlockedOn(id: string, reason: string | null): Promise<void>
   /** Delete a session and its whole event log. Irreversible. */
   remove(id: string): Promise<void>
   /** Bump updatedAt (a session saw activity). */

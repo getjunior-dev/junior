@@ -35,6 +35,8 @@ export function summarize(rt: WorkspaceRuntime, row: StoredSession): SessionSumm
     ...(row.provider !== DEFAULT_PROVIDER ? { provider: row.provider } : {}),
     pinned: row.pinned || undefined,
     ...(row.archived ? { archived: true } : {}),
+    ...(row.doneAt ? { doneAt: row.doneAt } : {}),
+    ...(row.blockedOn ? { blockedOn: row.blockedOn } : {}),
     ...(row.checkoutId ? { checkoutId: row.checkoutId } : {}),
     ...(kind !== 'chat' ? { kind } : {}),
     ...(row.jobId ? { jobId: row.jobId } : {}),

@@ -79,6 +79,8 @@
 .chTop .chStatus.needs .d { background: var(--orange); }
 .chTop .chStatus.error { color: var(--red); }
 .chTop .chStatus.error .d { background: var(--red); }
+.chTop .chStatus.blocked .d { background: var(--yellow); }
+.chTop .chStatus.done .d { background: var(--green); }
 /* Floating (desktop): no bar. Who and what it is doing sit at the top left of the chat, the tools at
    the top right, each a small panel over the transcript, which fades out behind them. The row itself
    takes no clicks, so the gap between the two groups still scrolls and selects the text under it. */

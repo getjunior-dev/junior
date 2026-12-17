@@ -31,6 +31,7 @@ import { errText } from '../errors.js'
 import { checkModelChoice } from '../workspace/probes.js'
 import { rewindFilesOp } from '../session/rewind-ops.js'
 import { recipeFirstMessage } from '../jobs/ops.js'
+import { setThreadDone } from '../session/task-ops.js'
 
 export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void {
   const url = new URL(req.url ?? '/ws', `http://localhost:${PORT}`)
@@ -227,6 +228,12 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
           row.pinned = msg.pinned
           await rt.store.sessions.setPinned(row.id, msg.pinned)
           broadcastSessionList(rt)
+          break
+        }
+        case 'set_done': {
+          const row = rt.rows.get(msg.sessionId)
+          if (!row) break
+          await setThreadDone(rt, row, msg.done)
           break
         }
         case 'delete_session': {

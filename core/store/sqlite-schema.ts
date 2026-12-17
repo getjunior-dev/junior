@@ -143,6 +143,9 @@ export function ensureDurableSchema(db: DatabaseSync) {
   ensure('sessions', 'run_trigger', 'run_trigger TEXT', s)
   ensure('sessions', 'run_new', 'run_new INTEGER', s)
   ensure('sessions', 'archived', 'archived INTEGER NOT NULL DEFAULT 0', s)
+  // Tasks (.docs/v0.20.md): Done is the one stored state; blocked_on is what the thread said it waits on.
+  ensure('sessions', 'done_at', 'done_at INTEGER', s)
+  ensure('sessions', 'blocked_on', 'blocked_on TEXT', s)
 
   ensure('sessions', 'project_id', 'project_id TEXT', s)
   ensure('sessions', 'provider', "provider TEXT NOT NULL DEFAULT 'claude'", s)

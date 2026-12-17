@@ -1,15 +1,24 @@
 /**
- * Threads (.docs/redesign-b2-plan.md): a task Junior handed off is a chat
- * session it started from its own DM (`startedBy`). The sidebar lists the
- * open ones; Junior's row says what it is doing. Pure and browser-safe; time
- * is an argument.
+ * Threads (.docs/redesign-b2-plan.md, .docs/v0.20.md decision 2): every chat
+ * with Junior is a task the user sees ("Task" is a UI word; the code keeps
+ * session/thread). A task has one of five states, computed from what is
+ * happening, never set by hand, except Done, which is stored (`doneAt`):
  *
- * "Open" means it still matters today: it waits on you, it is working, it
- * stopped with an error, or Junior started it in the last 12 hours. Chats you
- * started yourself show only while they wait on you or work.
+ * - you (Needs you): held on a prompt or question, or actions wait on you
+ *   (`needing`). The only state that pings.
+ * - working: running, starting, or Workflow runs still going.
+ * - done: the user marked it done (`done_at`). A new message reopens it.
+ * - blocked: waiting on something outside you and Junior: the thread said so
+ *   (`blockedOn`, the junior MCP's mark_blocked) or its subprocess ended on an
+ *   error (`status: 'error'`). Never pings.
+ * - ready (Ready to review): idle with a finished turn, not done.
+ *
+ * Ready and blocked tasks stay in the sidebar until marked done, capped at
+ * OPEN_FOR_MS (7 days) of quiet so a forgotten chat folds away on its own.
+ * Pure and browser-safe; time is an argument.
  */
 
-export type ThreadState = 'you' | 'working' | 'stopped' | 'ready'
+export type ThreadState = 'you' | 'working' | 'blocked' | 'ready' | 'done'
 
 /** What this reads of a session (a SessionSummary fits). */
 export type ThreadSession = {
@@ -28,6 +37,10 @@ export type ThreadSession = {
   archived?: boolean
   /** you pinned it to the sidebar */
   pinned?: boolean
+  /** you marked it done (epoch ms) */
+  doneAt?: number
+  /** what it waits on outside you and Junior, when it said */
+  blockedOn?: string
 }
 
 export type Thread = {
@@ -41,43 +54,74 @@ export type Thread = {
   /** a job's run opened it */
   job: boolean
   updatedAt: number
+  /** blocked: the reason line, when known */
+  blockedOn?: string
+  /** done: when */
+  doneAt?: number
 }
 
-/** How long a finished thread Junior started stays in the list. */
-export const READY_FOR_MS = 12 * 3_600_000
-/** Threads the sidebar shows before "Show all". */
+/** How long a ready or blocked task stays in the sidebar without being marked done. */
+export const OPEN_FOR_MS = 7 * 24 * 3_600_000
+/** Threads a sidebar group shows before "Show all". */
 export const THREADS_SHOWN = 5
 
 const working = (s: ThreadSession) => s.status === 'running' || s.status === 'starting' || (s.workflows ?? 0) > 0
 /** Sessions that are conversations: chats, not the DM, brief runs, job runs or goal leads. */
 const isChat = (s: ThreadSession) => (s.kind ?? 'chat') === 'chat'
 
-export function threadState(s: ThreadSession): ThreadState {
-  if (s.waiting) return 'you'
+/** Why a blocked task is blocked, in one line: what it said, else that it stopped on an error. */
+export function blockedReason(s: ThreadSession): string | undefined {
+  if (s.blockedOn) return s.blockedOn
+  if (s.status === 'error') return 'Stopped on an error'
+  return undefined
+}
+
+/**
+ * A task's state. `needs`: actions on this session wait on you (core/junior/needs.ts rows).
+ * Waiting on you beats working beats done beats blocked beats ready.
+ */
+export function threadState(s: ThreadSession, needs = false): ThreadState {
+  if (s.waiting || needs) return 'you'
   if (working(s)) return 'working'
-  if (s.status === 'error') return 'stopped'
+  if (s.doneAt) return 'done'
+  if (s.blockedOn || s.status === 'error') return 'blocked'
   return 'ready'
 }
 
-const ORDER: Record<ThreadState, number> = { you: 0, stopped: 1, working: 2, ready: 3 }
+const ORDER: Record<ThreadState, number> = { you: 0, working: 1, blocked: 2, ready: 3, done: 4 }
 
-/** The open threads, yours first, then stopped, working, ready; newest first within each. */
+function toThread(s: ThreadSession, state: ThreadState, dms: ReadonlySet<string>): Thread {
+  return {
+    id: s.id,
+    title: s.title,
+    state,
+    fromJunior: !!s.startedBy && dms.has(s.startedBy),
+    question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
+    job: !!s.jobId,
+    updatedAt: s.updatedAt,
+    ...(state === 'blocked' ? { blockedOn: blockedReason(s) } : {}),
+    ...(s.doneAt ? { doneAt: s.doneAt } : {}),
+  }
+}
+
+const dmIds = (sessions: readonly ThreadSession[]) => new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
+
+/** Still in front of you: on your turn, working, or ready/blocked and touched within OPEN_FOR_MS. Done and put-away ones are not. */
+function isOpen(s: ThreadSession, state: ThreadState, now: number): boolean {
+  if (state === 'you' || state === 'working') return true
+  if (state === 'done' || s.archived) return false
+  return now - s.updatedAt < OPEN_FOR_MS
+}
+
+/** The open threads, yours first, then working, blocked, ready; newest first within each. */
 export function openThreads(sessions: readonly ThreadSession[], now: number): Thread[] {
-  const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
+  const dms = dmIds(sessions)
   return sessions
     .filter(isChat)
-    .map((s) => ({ s, state: threadState(s), fromJunior: !!s.startedBy && dms.has(s.startedBy) }))
-    .filter(({ s, state, fromJunior }) => state === 'you' || state === 'working' || (fromJunior && !s.archived && (state === 'stopped' || now - s.updatedAt < READY_FOR_MS)))
+    .map((s) => ({ s, state: threadState(s) }))
+    .filter(({ s, state }) => isOpen(s, state, now))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.s.updatedAt - a.s.updatedAt)
-    .map(({ s, state, fromJunior }) => ({
-      id: s.id,
-      title: s.title,
-      state,
-      fromJunior,
-      question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
-      job: !!s.jobId,
-      updatedAt: s.updatedAt,
-    }))
+    .map(({ s, state }) => toThread(s, state, dms))
 }
 
 /**
@@ -86,71 +130,76 @@ export function openThreads(sessions: readonly ThreadSession[], now: number): Th
  * even one that is not held on a prompt. The DM is not a thread: Junior's row
  * carries its dot. Newest first.
  */
-export function waitingThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, now: number): Thread[] {
-  const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
-  const mine = openThreads(sessions, now).filter((t) => t.state === 'you')
-  const have = new Set(mine.map((t) => t.id))
-  const more: Thread[] = sessions
-    .filter((s) => needing.has(s.id) && !have.has(s.id) && s.kind !== 'dm')
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      state: 'you' as const,
-      fromJunior: !!s.startedBy && dms.has(s.startedBy),
-      question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
-      job: !!s.jobId,
-      updatedAt: s.updatedAt,
-    }))
-  return [...mine, ...more].sort((a, b) => b.updatedAt - a.updatedAt)
+export function waitingThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, _now?: number): Thread[] {
+  const dms = dmIds(sessions)
+  return sessions
+    .filter((s) => s.kind !== 'dm' && (isChat(s) || needing.has(s.id)))
+    .filter((s) => threadState(s, needing.has(s.id)) === 'you')
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .map((s) => toThread(s, 'you', dms))
 }
 
 /**
- * The threads you pinned, newest first. A pin
- * never lapses: a finished one stays (ready) until you unpin it. One that
- * needs you (on a prompt, or a row in `needing`) reads 'you', so it keeps its
- * dot here and is left out of the waiting list.
+ * The threads you pinned, newest first. A pin never lapses: a finished one
+ * stays until you unpin it. One that needs you (on a prompt, or a row in
+ * `needing`) reads 'you', so it keeps its dot here.
  */
 export function pinnedThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>): Thread[] {
-  const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
+  const dms = dmIds(sessions)
   return sessions
     .filter((s) => s.pinned && isChat(s))
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      state: needing.has(s.id) ? 'you' : threadState(s),
-      fromJunior: !!s.startedBy && dms.has(s.startedBy),
-      question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
-      job: !!s.jobId,
-      updatedAt: s.updatedAt,
-    }))
+    .map((s) => toThread(s, threadState(s, needing.has(s.id)), dms))
+}
+
+export type TaskGroups = {
+  you: Thread[]
+  working: Thread[]
+  blocked: Thread[]
+  ready: Thread[]
+  /** marked done since `dayStart` (local midnight), newest first */
+  doneToday: Thread[]
+}
+
+/** Local midnight of `now`'s day. */
+export const startOfLocalDay = (now: number): number => new Date(now).setHours(0, 0, 0, 0)
+
+/**
+ * The sidebar's task groups, in the order it shows them: Needs you, Working,
+ * Blocked, Ready to review, Done today. Every chat, whoever started it, and
+ * each session `needing` points at (a job run with sends held). The DM is
+ * never a task. Newest first within a group. `dayStart` is local midnight.
+ */
+export function taskGroups(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, now: number, dayStart = startOfLocalDay(now)): TaskGroups {
+  const dms = dmIds(sessions)
+  const out: TaskGroups = { you: [], working: [], blocked: [], ready: [], doneToday: [] }
+  const rows = sessions
+    .filter((s) => s.kind !== 'dm' && (isChat(s) || needing.has(s.id)))
+    .map((s) => ({ s, state: threadState(s, needing.has(s.id)) }))
+    .sort((a, b) => (b.s.doneAt ?? b.s.updatedAt) - (a.s.doneAt ?? a.s.updatedAt))
+  for (const { s, state } of rows) {
+    if (state === 'done') {
+      if ((s.doneAt ?? 0) >= dayStart) out.doneToday.push(toThread(s, state, dms))
+      continue
+    }
+    if (!isOpen(s, state, now)) continue
+    out[state].push(toThread(s, state, dms))
+  }
+  return out
 }
 
 /**
- * Junior's threads, whoever started them: the sidebar lists the live ones,
- * the tab band's menu lists them all. Live = on your turn, working, stopped, or touched in the
- * last 12 hours. A job run that found nothing new is left out. Each list is
- * ordered like the open threads: yours first, newest first within a state.
+ * Junior's threads, whoever started them: the tab band's menu lists them all.
+ * Live = open (see openThreads, needing counts as yours); earlier = the rest,
+ * done ones included. A job run that found nothing new is left out. Each list
+ * is ordered yours first, newest first within a state.
  */
 export function juniorThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, now: number): { live: Thread[]; earlier: Thread[] } {
-  const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
-  const all = sessions
-    .filter((s) => isChat(s) && !s.archived)
-    .map((s) => ({ s, state: needing.has(s.id) ? ('you' as const) : threadState(s) }))
-  const isLive = (x: (typeof all)[number]) => x.state !== 'ready' || now - x.s.updatedAt < READY_FOR_MS
+  const dms = dmIds(sessions)
+  const all = sessions.filter((s) => isChat(s) && !s.archived).map((s) => ({ s, state: threadState(s, needing.has(s.id)) }))
   const rows = (xs: typeof all): Thread[] =>
-    xs
-      .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.s.updatedAt - a.s.updatedAt)
-      .map(({ s, state }) => ({
-        id: s.id,
-        title: s.title,
-        state,
-        fromJunior: !!s.startedBy && dms.has(s.startedBy),
-        question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
-        job: !!s.jobId,
-        updatedAt: s.updatedAt,
-      }))
-  return { live: rows(all.filter(isLive)), earlier: rows(all.filter((x) => !isLive(x))) }
+    xs.sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.s.updatedAt - a.s.updatedAt).map(({ s, state }) => toThread(s, state, dms))
+  return { live: rows(all.filter((x) => isOpen(x.s, x.state, now))), earlier: rows(all.filter((x) => !isOpen(x.s, x.state, now))) }
 }
 
 export type JuniorStatus = { state: 'you' | 'working' | 'idle'; line: string; threads: number }

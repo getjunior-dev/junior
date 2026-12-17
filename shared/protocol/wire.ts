@@ -203,6 +203,8 @@ export type ClientMessage =
   | { type: 'rename_session'; sessionId: string; title: string }
   /** Pin a session to the top of the list, or unpin it. */
   | { type: 'set_pinned'; sessionId: string; pinned: boolean }
+  /** Mark a task done, or reopen it (done: false). */
+  | { type: 'set_done'; sessionId: string; done: boolean }
   /** Delete a session and its transcript. Irreversible: the UI confirms. */
   | { type: 'delete_session'; sessionId: string }
   /**

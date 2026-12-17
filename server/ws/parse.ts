@@ -137,6 +137,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return typeof m.sessionId === 'string'
         ? { type: 'set_pinned', sessionId: m.sessionId, pinned: m.pinned === true }
         : null
+    case 'set_done':
+      return typeof m.sessionId === 'string' ? { type: 'set_done', sessionId: m.sessionId, done: m.done === true } : null
     case 'delete_session':
       return typeof m.sessionId === 'string' ? { type: 'delete_session', sessionId: m.sessionId } : null
     case 'subscribe': {

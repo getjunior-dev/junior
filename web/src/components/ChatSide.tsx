@@ -24,9 +24,9 @@ import { ThreadCard, ThreadOpenContext, useOpenThread } from './ThreadCards.js'
 
 const TITLE: Record<Exclude<SideTab, 'browser'>, string> = { agent: 'About', threads: 'Threads', changes: 'Changes', artifacts: 'Artifacts', agents: 'Background agents' }
 
-const THREAD_ORDER: Record<ThreadState, number> = { you: 0, stopped: 1, working: 2, ready: 3 }
+const THREAD_ORDER: Record<ThreadState, number> = { you: 0, working: 1, blocked: 2, ready: 3, done: 4 }
 
-/** The threads this chat handed out (`startedBy`): yours first, then stopped, working, done; newest first in each. */
+/** The threads this chat handed out (`startedBy`): yours first, then working, blocked, ready, done; newest first in each. */
 export function useChatThreads(sessionId: string): SessionSummary[] {
   const sessions = useSessions()
   return useMemo(

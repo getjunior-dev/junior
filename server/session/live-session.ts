@@ -1,5 +1,6 @@
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
 import { reportThreadBlocked, reportThreadTurn } from './thread-report.js'
+import { setThreadBlocked, threadTurnStarts } from './task-ops.js'
 import { dmTurnEnded, threadUserMessage } from './thread-wake.js'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -390,6 +391,8 @@ export class LiveSession {
       this.setStatus('idle')
     } catch (err) {
       this.emit({ kind: 'error', message: String(err) }, true)
+      // Kept on the row, so the task still reads Blocked after a restart, with the reason.
+      void setThreadBlocked(this.rt, this.row, `Stopped on an error: ${String(err)}`).catch(() => {})
       this.setStatus('error')
       this.rt.jobThreads.get(this.row.id)?.settle({ kind: 'ended', error: String(err) })
     } finally {
@@ -525,6 +528,8 @@ export class LiveSession {
       this.row.archived = false
       void this.rt.store.sessions.setArchived(this.row.id, false)
     }
+    // Any new turn reopens a done task and clears what it was blocked on (server/session/task-ops.ts).
+    void threadTurnStarts(this.rt, this.row).catch(() => {})
     // The user writing in a thread themselves breaks a DM's auto-answer loop.
     if (!opts.from && !opts.fromSession && this.row.startedBy) threadUserMessage(this.rt, this.row.id, this.row.startedBy)
     // The last message in wins: the user typing here keeps this turn out of the DM; the DM's next message reports again.

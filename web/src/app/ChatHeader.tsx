@@ -1,7 +1,7 @@
 import { Activity, FileDiff, FileText, Folder, Globe, Info, MessagesSquare } from 'lucide-react'
 import { useMemo, type ReactNode, type RefObject } from 'react'
 import { JuniorFace } from '../components/JuniorFace.js'
-import { PinThreadButton } from '../components/PinThread.js'
+import { MarkDoneButton, PinThreadButton } from '../components/PinThread.js'
 import { ThreadTitle } from '../components/ThreadTitle.js'
 import type { SessionStatus, SessionSummary } from '../../../shared/protocol.js'
 import { checkoutOf } from '../checkouts.js'
@@ -18,7 +18,7 @@ import { shownStatus } from '../sessionModes.js'
 import { needsYouText } from '../inboxTabs.js'
 import { useEvents } from '../hooks.js'
 import { todoProgress } from '../../../core/junior/now.js'
-import { threadState } from '../../../core/junior/threads.js'
+import { blockedReason, threadState } from '../../../core/junior/threads.js'
 import { useSessionArtifacts } from '../artifactsClient.js'
 import { useChatChanges, useChatThreads } from '../components/ChatSide.js'
 import { Tooltip } from '../ui/Tooltip.js'
@@ -84,6 +84,7 @@ export function ChatHeader(props: HeaderProps) {
       )}
       <StatusDot status={shown.status} title={shown.title} />
       <span className="chIcons">
+        {isTask(current) && <MarkDoneButton id={current.id} done={!!current.doneAt} size={14} className="ib" />}
         {current.kind !== 'dm' && <PinThreadButton id={current.id} pinned={!!current.pinned} size={14} className="ib" />}
         <ArtifactsMenu sessionId={current.id} onNavigate={onNavigate} compact />
         {agents.length > 0 && (
@@ -100,7 +101,10 @@ export function ChatHeader(props: HeaderProps) {
   )
 }
 
-type HeadState = 'needs' | 'working' | 'error' | 'idle'
+type HeadState = 'needs' | 'working' | 'error' | 'blocked' | 'ready' | 'done' | 'idle'
+
+/** A task (.docs/v0.20.md): a chat that is not Junior's DM, a job run or a brief. */
+const isTask = (s: SessionSummary) => (s.kind ?? 'chat') === 'chat'
 
 /** "drafting the reply" → "Drafting the reply". */
 const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
@@ -115,7 +119,9 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
   const todo = useMemo(() => todoProgress(events), [events])
   const needs = needsYouText(current)
   const working = !needs && (shown.status === 'running' || shown.status === 'starting')
-  const state: HeadState = needs ? 'needs' : working ? 'working' : shown.status === 'error' ? 'error' : 'idle'
+  // A task at rest says where it stands: blocked (and on what), ready to review, or done.
+  const task = isTask(current) ? threadState(current) : null
+  const state: HeadState = needs ? 'needs' : working ? 'working' : task === 'blocked' ? 'blocked' : task === 'done' ? 'done' : task === 'ready' ? 'ready' : shown.status === 'error' ? 'error' : 'idle'
   // What it is doing: its todo list's step, else what kind of work; nothing while idle.
   const line =
     state === 'needs'
@@ -128,11 +134,17 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
           : (shown.title ?? (dm ? 'Replying to you' : 'Working'))
         : state === 'error'
           ? 'Stopped with an error'
-          : null
+          : state === 'blocked'
+            ? `Blocked${blockedReason(current) ? ` · ${blockedReason(current)}` : ''}`
+            : state === 'done'
+              ? 'Done'
+              : state === 'ready'
+                ? 'Ready to review'
+                : null
   const label = persona.name
   const sub = dm ? JUNIOR_LINE : null
   const about = () => (onAbout ? onAbout() : chatSide.toggle(current.id, 'agent'))
-  const mood = state === 'needs' ? 'needs' : state === 'working' ? 'working' : state === 'error' ? 'stuck' : 'hello'
+  const mood = state === 'needs' ? 'needs' : state === 'working' ? 'working' : state === 'error' || state === 'blocked' ? 'stuck' : state === 'done' ? 'done' : 'hello'
   const status = line && (
     <span className={`chStatus ${state}`} title={line} aria-live="polite">
       <span className="d" aria-hidden="true" />
@@ -170,7 +182,8 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
       <span className="chRight">
         {!floating && status}
         <SessionCost sessionId={current.id} status={current.status} workflows={current.workflows} kind={current.kind} bar />
-        {/* A thread (any chat that is not a DM) pins to the sidebar from here. */}
+        {/* A task is marked done from here, and (any chat that is not a DM) pins to the sidebar. */}
+        {isTask(current) && <MarkDoneButton id={current.id} done={!!current.doneAt} labelled />}
         {!dm && <PinThreadButton id={current.id} pinned={!!current.pinned} />}
         <span className="chSep" aria-hidden="true" />
         <ChatTools current={current} checkout={currentCheckout} newTerminalIn={newTerminalIn} agents={agents} browserOpen={browserOpen} onAbout={dm && !floating ? undefined : about} />

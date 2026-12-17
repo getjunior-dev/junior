@@ -82,7 +82,7 @@ export type OpenTab = {
 }
 
 /** A thread in the band's menu: its title and whose turn it is. */
-export type BandThread = { id: string; title: string; state: 'you' | 'working' | 'stopped' | 'ready' }
+export type BandThread = { id: string; title: string; state: 'you' | 'working' | 'blocked' | 'ready' | 'done' }
 
 /**
  * The agent the band belongs to (team layout): its DM is the first tab and
@@ -96,7 +96,7 @@ export type BandOwner = {
   onOpenThread: (id: string) => void
 }
 
-const THREAD_WORDS: Record<BandThread['state'], string> = { you: 'Needs you', working: 'Working', stopped: 'Stopped', ready: '' }
+const THREAD_WORDS: Record<BandThread['state'], string> = { you: 'Needs you', working: 'Working', blocked: 'Blocked', ready: '', done: 'Done' }
 
 type Props = {
   /** the tab in front's key */
@@ -548,12 +548,12 @@ function ThreadsMenu({ owner, activeKey }: { owner: BandOwner; activeKey: string
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button type="button" className="add threadsBtn" title={`${owner.name}'s threads`} aria-label={`${owner.name}'s threads`}>
+        <button type="button" className="add threadsBtn" title={`${owner.name}'s tasks`} aria-label={`${owner.name}'s tasks`}>
           <ChevronDown size={14} aria-hidden="true" />
         </button>
       </MenuTrigger>
       <MenuContent className="bandThreads" align="start">
-        {owner.live.length + owner.earlier.length === 0 && <div className="bandThreadsEmpty">No threads with {owner.name} yet.</div>}
+        {owner.live.length + owner.earlier.length === 0 && <div className="bandThreadsEmpty">No tasks with {owner.name} yet.</div>}
         {owner.live.length > 0 && <div className="bandThreadsLabel">Recent</div>}
         {owner.live.map(row)}
         {owner.earlier.length > 0 && <div className="bandThreadsLabel">Earlier</div>}

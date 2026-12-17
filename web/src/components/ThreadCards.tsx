@@ -7,6 +7,7 @@
  */
 import { createContext, useContext } from 'react'
 import { threadState, type ThreadState } from '../../../core/junior/threads.js'
+import type { Mood } from '../../../core/junior/mood.js'
 import { useSessions } from '../hooks.js'
 import { usePersona } from '../junior.js'
 import type { TranscriptItem } from '../transcript.js'
@@ -93,7 +94,11 @@ export function ThreadCards({ tools }: { tools: readonly TranscriptItem[] }) {
   )
 }
 
-export const STATE_WORDS: Record<ThreadState, string> = { you: 'Needs you', working: 'Working', stopped: 'Stopped', ready: 'Ready for you' }
+/** A task's state as the user reads it (.docs/v0.20.md decision 2). */
+export const STATE_WORDS: Record<ThreadState, string> = { you: 'Needs you', working: 'Working', blocked: 'Blocked', ready: 'Ready to review', done: 'Done' }
+
+/** Junior's face for a task's state. */
+export const stateMood = (state: ThreadState): Mood => (state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'blocked' ? 'stuck' : state === 'done' ? 'done' : 'hello')
 
 /** One thread, live: Junior's face, title, and whose turn it is. */
 export function ThreadCard({ id, fallbackTitle, attached = 0 }: { id: string; fallbackTitle?: string; attached?: number }) {
@@ -118,7 +123,7 @@ export function ThreadCard({ id, fallbackTitle, attached = 0 }: { id: string; fa
     <ThreadPinMenu id={id} pinned={pinned}>
       <div className={`threadCard ${state}${pinned ? ' pinned' : ''}`}>
         <button type="button" className="tcMain" onClick={() => open(id)}>
-          <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={28} motion="still" decorative />
+          <JuniorFace mood={stateMood(state)} size={28} motion="still" decorative />
           <span className="tcT">
             <b>{s.title}</b>
             <span>

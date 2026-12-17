@@ -762,6 +762,7 @@ export function App() {
               prCount={inbox.items.filter((i) => i.reason === 'your-pr' || i.reason === 'review-requested').length}
               onJunior={() => navigate('/junior')}
               onThread={(id) => navigate(id)}
+              onThreadSide={openThread}
               onPlace={(place) => navigate(place === 'tasks' ? '/inbox' : `/${place}`)}
               onSearch={() => setPaletteOpen(true)}
               onUsage={() => navigate('/usage')}

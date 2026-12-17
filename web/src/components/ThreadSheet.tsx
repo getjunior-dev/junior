@@ -6,7 +6,7 @@
  */
 import { Maximize2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
-import { threadState } from '../../../core/junior/threads.js'
+import { blockedReason, threadState } from '../../../core/junior/threads.js'
 import type { EffortLevel, ImageAttachment, Mention, PermissionBehavior, QuestionAnswers } from '../../../shared/protocol.js'
 import { composerDrafts } from '../composerDrafts.js'
 import { useEvents, usePaging, useSessions } from '../hooks.js'
@@ -16,8 +16,8 @@ import { useIsMobile } from '../useMobile.js'
 import { type SplitOptions, useSplit } from './browser/paneHooks.js'
 import { Composer } from './Composer.js'
 import { JuniorFace } from './JuniorFace.js'
-import { PinThreadButton } from './PinThread.js'
-import { STATE_WORDS } from './ThreadCards.js'
+import { MarkDoneButton, PinThreadButton } from './PinThread.js'
+import { STATE_WORDS, stateMood } from './ThreadCards.js'
 import { Transcript } from './Transcript.js'
 
 type Props = {
@@ -56,13 +56,13 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
 
   if (!s) {
     return (
-      <aside className="threadSheet" aria-label="Thread">
+      <aside className="threadSheet" aria-label="Task">
         <header className="tshHead">
           <span className="tshT">
-            <b>Thread</b>
-            <span>This thread was deleted.</span>
+            <b>Task</b>
+            <span>This task was deleted.</span>
           </span>
-          <button type="button" className="iconBtn" aria-label="Close the thread" onClick={onClose}>
+          <button type="button" className="iconBtn" aria-label="Close the task" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
         </header>
@@ -79,7 +79,7 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
     <aside
       ref={sheetRef}
       className="threadSheet"
-      aria-label={`Thread: ${s.title}`}
+      aria-label={`Task: ${s.title}`}
       style={!mobile && split.custom ? { width: `${(split.fraction * 100).toFixed(2)}%` } : undefined}
     >
       {!mobile && (
@@ -87,26 +87,28 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
           className="bpResize"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize the thread (double-click to reset)"
+          aria-label="Resize the task (double-click to reset)"
           title="Drag to resize · double-click to reset"
           tabIndex={0}
           {...split.handleProps}
         />
       )}
       <header className="tshHead">
-        <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={36} motion="wander" decorative />
+        <JuniorFace mood={stateMood(state)} size={36} motion="wander" decorative />
         <span className="tshT">
           <b>{s.title}</b>
           <span>
             {who} · <span className={`tcState ${state}`}>{STATE_WORDS[state]}</span>
+            {state === 'blocked' && blockedReason(s) ? ` · ${blockedReason(s)}` : ''}
             {firstAt ? ` · ${clock(firstAt)}` : ''}
           </span>
         </span>
+        <MarkDoneButton id={s.id} done={!!s.doneAt} />
         <PinThreadButton id={s.id} pinned={!!s.pinned} />
-        <button type="button" className="iconBtn" title="Open full size: folder, model, terminal, browser" aria-label="Open full size" onClick={onFull}>
+        <button type="button" className="iconBtn" title="Open in a tab: folder, model, terminal, browser" aria-label="Open in a tab" onClick={onFull}>
           <Maximize2 size={15} aria-hidden="true" />
         </button>
-        <button type="button" className="iconBtn" title="Close (Esc)" aria-label="Close the thread" onClick={onClose}>
+        <button type="button" className="iconBtn" title="Close (Esc)" aria-label="Close the task" onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>
       </header>

@@ -23,6 +23,7 @@ import { forgetOp, memoryForPrompt, rememberOp } from './memory-ops.js'
 import { MEMORY_MAX_BYTES, memoryLine } from '../core/junior/memory.js'
 import { messageSessionOp, sessionByName, sessionReport, startedBy, startSessionsOp } from './session/spawn-ops.js'
 import { MAX_FORWARDED } from './attachments.js'
+import { setThreadBlocked } from './session/task-ops.js'
 
 export const okResult = (text: string) => ({ content: [{ type: 'text' as const, text }] })
 export const errResult = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true })
@@ -500,6 +501,23 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           try {
             const l = await addLinkOp(rt, { fromKind: 'artifact', fromId: args.artifactId, toKind: args.kind, toId: args.id, role: args.role })
             return okResult(`ok: linked ${l.id}`)
+          } catch (err) {
+            return errResult(errText(err))
+          }
+        },
+      ),
+      // Tasks (.docs/v0.20.md): a thread says it waits on something outside the user and Junior.
+      tool(
+        'mark_blocked',
+        "Mark this task Blocked: it can't go on until something outside you and the user happens (CI is running, a reviewer hasn't answered, a deploy is pending). One short line saying what it waits on. Not for a question to the user: ask that instead. The task shows Blocked with your line and never pings the user; the next message to it clears the mark.",
+        { reason: z.string().min(1).describe('what it waits on, one short line, e.g. "CI on #512 is still running"') },
+        async (args) => {
+          try {
+            const row = sessionId ? rt.rows.get(sessionId) : undefined
+            if (!row) return errResult('only a chat can mark itself blocked')
+            if (row.kind === 'dm') return errResult('your own chat with the user is not a task: say what you are waiting on instead')
+            await setThreadBlocked(rt, row, args.reason)
+            return okResult('Marked blocked. End your turn; the next message to this task clears it.')
           } catch (err) {
             return errResult(errText(err))
           }
