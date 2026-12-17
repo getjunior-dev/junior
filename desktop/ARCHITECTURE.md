@@ -36,6 +36,13 @@ server is Node: nothing in `server/` or `core/` is ported.
   the app can be tested against an isolated daemon without touching prod.
 - **URL** = `http://localhost:<port>/`. Loopback socket + loopback `Host`
   counts as "local" in `server/remote.ts`, so no pairing.
+- **The notch is a second window, not a second app** (`../.docs/notch.md`). A
+  transparent panel under the notch, always on top and click-through except
+  where the strip is drawn (the main process hit-tests the pointer), that
+  talks to the daemon over the web UI's own socket. It takes the keyboard only
+  while a line is said or typed, and never makes Junior.app the front app.
+  Speech to text is a small Swift helper (`native/voice.swift`) that runs on
+  this Mac only and asks for the microphone under its own name.
 - **Distribution**: Developer ID signed, hardened runtime, notarized. Each
   release carries a zip per arch (`install.sh` and the updater use it), a dmg
   per arch under a stable name (the browser download), and `latest-mac.yml`
@@ -54,7 +61,14 @@ server is Node: nothing in `server/` or `core/` is ported.
 | `src/browser-jar.ts` | one partition per browser profile: Chrome user agent, permissions, downloads, sites with saved logins, clearing and dropping a jar (its folder goes at the next launch), flushing cookies on quit |
 | `src/browser-popup.ts` | a tab's sign-in window ("Sign in with Google"): a real window around the opener's guest, with a read-only address strip and the host in the title |
 | `src/browser-wire.ts` | a copy of the wire (`../core/browser/wire.ts`) and of `partitionOf` / `siteOf` (`../core/browser/profiles.ts`): desktop can't import outside `src/` |
-| `src/preload.cjs` | tiny preload (CommonJS): exposes `window.juniorDesktop` (window chrome, the browser pane's controls, workspace tabs) |
+| `src/notch.ts` | Junior in the notch (`../.docs/notch.md`): the panel window and where it sits, the ⌥J shortcut, prefs (`notch.json`), the tray rows, the `notch:*` IPC |
+| `src/notch.html` | the strip itself: island, message feed, the line you say or type, the face; inline CSS and JS, no network |
+| `src/notch-link.ts` | the notch's socket to a workspace's `/ws`: finds Junior's DM, sends a line, reads the working and needs-you counts. No Electron in it |
+| `src/notch-fold.ts` | DM events into strip messages, pure, tested in `../test/desktop-notch.test.ts` |
+| `src/notch-voice.ts` | runs `junior-voice` and parses its JSON lines; shortcut helpers |
+| `native/voice.swift` | `junior-voice`: on-device speech to text, the notch's rectangle per display, mic and speech permission state |
+| `scripts/build-native.mjs` | builds the universal `native/bin/junior-voice` with `swiftc` (skipped with a warning when there is none; `--require` fails instead) |
+| `src/preload.cjs` | tiny preload (CommonJS): exposes `window.juniorDesktop` (window chrome, the browser pane's controls, workspace tabs) and, to `notch.html` only, `window.juniorNotch` |
 | `src/splash.html` | the "starting junior…" / error page shown before the daemon answers |
 | `scripts/build.mjs` | root build → stage server → fetch Node → electron-builder (Developer ID + notarize, or ad-hoc) → zip/dmg |
 | `scripts/icon.mjs` | `build/icon.icns` from `web/public/icon-1024.png` |

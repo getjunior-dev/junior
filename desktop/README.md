@@ -57,6 +57,15 @@ installed and logged in, same as the npm package.
 
 - **Local, no pairing.** The window loads `http://localhost:<port>/`. A loopback
   socket with a loopback `Host` counts as local in `server/remote.ts`.
+- **Junior in the notch.** A strip under the notch, in whatever app you are in.
+  Hold `⌥J` and say one line, or tap it and type. The line goes to Junior's
+  chat, and the reply drops from the notch as short messages. Click one to open
+  the chat. Speech is turned into text on this Mac. macOS asks for Speech
+  Recognition and the Microphone the first time. On macOS 26 and later it
+  needs nothing else. On older macOS, Dictation must be on (System Settings →
+  Keyboard). The menu bar icon has the
+  switches: show it, and hide it from screen sharing. Details:
+  `../.docs/notch.md`.
 
 ## Develop
 
@@ -64,6 +73,9 @@ installed and logged in, same as the npm package.
 npm run build                 # at the repo root, once: the app runs ../dist/server/cli.js
 cd desktop && npm install && npm start
 ```
+
+`npm start` also builds the notch's voice helper (`native/voice.swift`) when
+`swiftc` is there. Without it the notch still works, typed only.
 
 Unpackaged, the app uses the system `node` and the repo's `dist/`. If a dev or
 prod daemon is already on the port, it attaches to that one. To exercise the

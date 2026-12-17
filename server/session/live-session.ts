@@ -10,6 +10,7 @@ import { providerFor } from '../providers/registry.js'
 import { snapshotTree } from '../git.js'
 import { log } from '../log.js'
 import { attachedFilesNote } from '../attachments.js'
+import { type MessageVia, notchNote } from '../../core/junior/notch.js'
 import { frameTeamMessage, isCheckCommand } from '../teams.js'
 import { GOAL_MODE_MARK, ULTRACODE_OFF_NOTE, ULTRACODE_ON_NOTE } from '../../shared/juniorContext.js'
 import { WORKFLOW_TOOL } from '../../core/workflows/fold.js'
@@ -512,7 +513,7 @@ export class LiveSession {
   }
 
   /** `opts.files` are already claimed into this session's folder (claimSessionFiles). */
-  async sendUserMessage(text: string, images?: ImageAttachment[], mentions?: Mention[], opts: { from?: string; fromSession?: string; mode?: 'goal'; files?: FileRef[]; report?: true; job?: JobRunMark } = {}) {
+  async sendUserMessage(text: string, images?: ImageAttachment[], mentions?: Mention[], opts: { from?: string; fromSession?: string; mode?: 'goal'; files?: FileRef[]; report?: true; job?: JobRunMark; via?: MessageVia } = {}) {
     // Mentions are resolved now, against this session's folder, so the event
     // log records what the model was actually given (and why a file wasn't).
     const attached = mentions?.length ? await resolveMentions(this.rt, this.row.cwd, mentions) : null
@@ -520,7 +521,7 @@ export class LiveSession {
     await this.beginTurn()
     // The key this turn's file checkpoint is kept under, on the log so the transcript can offer a rewind to it.
     const messageId = this.turnId()
-    this.emit({ kind: 'local_user', text, images, ...(opts.files?.length ? { files: opts.files } : {}), mentions: attached?.resolved, ...(opts.from ? { from: opts.from } : {}), ...(opts.fromSession ? { fromSession: opts.fromSession } : {}), ...(opts.report ? { report: true as const } : {}), ...(opts.mode ? { mode: opts.mode } : {}), ...(opts.job ? { job: opts.job } : {}), ...(messageId ? { messageId } : {}) }, true)
+    this.emit({ kind: 'local_user', text, images, ...(opts.files?.length ? { files: opts.files } : {}), mentions: attached?.resolved, ...(opts.from ? { from: opts.from } : {}), ...(opts.fromSession ? { fromSession: opts.fromSession } : {}), ...(opts.report ? { report: true as const } : {}), ...(opts.mode ? { mode: opts.mode } : {}), ...(opts.job ? { job: opts.job } : {}), ...(opts.via ? { via: opts.via } : {}), ...(messageId ? { messageId } : {}) }, true)
     // A message from Junior or a teammate is framed for the model; the transcript keeps the raw text and a badge.
     // One sent in Goal mode says so, so Junior goes straight to a goal card.
     const filesNote = attachedFilesNote(this.rt.attachmentsDir, this.row.id, opts.files ?? [], opts.from)
@@ -552,6 +553,8 @@ export class LiveSession {
       ...(attached?.blocks ?? []).map((t) => ({ type: 'text' as const, text: t })),
       // Files go in as a path: Read opens them (pdf, csv, notebook, image) without a prompt.
       ...(filesNote ? [{ type: 'text' as const, text: filesNote }] : []),
+      // From the notch: the reply is read in a strip, so it comes as a few one-line messages.
+      ...(opts.via ? [{ type: 'text' as const, text: notchNote(opts.via) }] : []),
       ...(this.modeNote ? [{ type: 'text' as const, text: this.modeNote }] : []),
       ...(this.rewindNote ? [{ type: 'text' as const, text: this.rewindNote }] : []),
     ]

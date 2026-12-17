@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>Junior</title>
+<style>
+  /* Tokens from .docs/design.md; like the splash and quick capture, this page ships without the SPA stylesheet. */
+  :root {
+    --ink: #f8f7f4; --body: rgba(248, 247, 244, 0.86); --mute: #a8a49d; --ash: #8d8982; --stone: #4b4843;
+    --card: #131210; --elevated: #1b1917;
+    /* The strip below the notch is glass: what is under it shows through. Bubbles are a second, lighter pane. */
+    --glass: rgba(12, 11, 10, 0.7); --card-glass: rgba(34, 31, 28, 0.62); --ask-glass: rgba(58, 54, 49, 0.62);
+    /* small text that sits straight on the glass: lighter than on a card, with a shadow, so it reads over a white page */
+    --on-glass: rgba(248, 247, 244, 0.74); --on-glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    --hair: rgba(248, 247, 244, 0.07); --hair-strong: rgba(248, 247, 244, 0.14);
+    --sky: #80b2f6; --sky-glow: rgba(128, 178, 246, 0.26);
+    --needs: #ff6a1f; --needs-glow: rgba(255, 106, 31, 0.22);
+    --red-ink: #ff7a92;
+    --sans: Geist, Inter, -apple-system, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* set from the display: the notch's size (a stand-in tab without one) */
+    --notch-w: 185px; --notch-h: 32px;
+    --ear: 38px; --open-w: 480px;
+    --spring: cubic-bezier(0.2, 0.9, 0.25, 1.06);
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+
+  /* The window is transparent and click-through; the island is the whole visible thing. */
+  #stage { position: fixed; inset: 0; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
+  #island {
+    pointer-events: auto; position: relative; color: var(--ink);
+    /* Solid black where it meets the notch, so the two read as one; glass from there down. At rest it is all notch. */
+    background: linear-gradient(to bottom, #000 var(--notch-h), var(--glass) calc(var(--notch-h) + 18px)) border-box no-repeat;
+    border: 1px solid transparent; border-top: 0;
+    width: calc(var(--notch-w) + 2 * var(--ear)); border-radius: 0 0 14px 14px;
+    transition: width 0.44s var(--spring), border-radius 0.3s var(--ease), transform 0.36s var(--ease), opacity 0.2s, border-color 0.3s;
+  }
+  /* the small outward curves where a notch meets the top edge */
+  #island::before, #island::after { content: ""; position: absolute; top: 0; width: 8px; height: 8px; pointer-events: none; }
+  #island::before { left: -9px; background: radial-gradient(circle at 0 100%, transparent 7.5px, #000 8px); }
+  #island::after { right: -9px; background: radial-gradient(circle at 100% 100%, transparent 7.5px, #000 8px); }
+  #island.open { width: var(--open-w); border-radius: 0 0 26px 26px; border-color: rgba(248, 247, 244, 0.1); }
+  /* "Show Junior in the notch" off: behind the notch until there is something to say */
+  #island.away:not(.open) { width: var(--notch-w); }
+  #island.away:not(.open) .ear { opacity: 0; }
+  #island.flat.away:not(.open) { transform: translateY(-110%); opacity: 0; }
+
+  /* The notch's own row: an ear each side of the camera housing. */
+  .bar { height: var(--notch-h); display: flex; align-items: center; justify-content: space-between; }
+  .ear { width: var(--ear); height: 100%; flex: none; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s; }
+  .ear.left { background: none; border: 0; padding: 0; cursor: pointer; }
+  .ear.left:focus-visible { outline: 0; }
+  .open .ear.left { margin-left: 6px; }
+  .open .ear.right { margin-right: 8px; width: auto; min-width: var(--ear); justify-content: flex-end; }
+  #face { display: block; overflow: visible; }
+  #face .eye { transition: cx 0.22s var(--ease), cy 0.22s var(--ease), rx 0.22s var(--ease), ry 0.22s var(--ease); }
+  #face .mouth { transition: d 0.22s var(--ease), stroke-width 0.22s; }
+  #face .eyes { transform-origin: 64px 55px; animation: blink 5.2s infinite; }
+  #face.working .eyes { animation: scan 1.6s var(--ease) infinite; }
+  #face .led { opacity: 0; transition: opacity 0.2s; }
+  #face.needs .led { opacity: 1; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.12); } }
+  @keyframes scan { 0%, 100% { transform: translateX(-3.5px); } 50% { transform: translateX(3.5px); } }
+
+  /* right ear: what is going on, in the smallest form that reads */
+  .now { display: flex; align-items: center; gap: 5px; font: 500 11px var(--mono); color: var(--mute); white-space: nowrap; }
+  .now .dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--sky); box-shadow: 0 0 0 0 var(--sky-glow); animation: pulse 1.8s infinite; }
+  .now.needs { color: var(--needs); }
+  .now.needs .dot { background: var(--needs); animation: pulse-needs 1.4s infinite; }
+  .now.off .dot { background: var(--stone); animation: none; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--sky-glow); } 50% { box-shadow: 0 0 0 4px transparent; } }
+  @keyframes pulse-needs { 0%, 100% { box-shadow: 0 0 0 0 var(--needs-glow); } 50% { box-shadow: 0 0 0 5px transparent; } }
+  .wave { display: none; align-items: center; gap: 2.5px; height: 16px; }
+  .listening .wave { display: flex; }
+  .listening .now { display: none; }
+  .wave i { width: 2.5px; height: 3px; border-radius: 2px; background: var(--sky); transition: height 0.08s linear; }
+
+  /* Everything below the notch: closed to nothing at rest. */
+  .body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s var(--ease); }
+  .open .body { grid-template-rows: 1fr; }
+  .inner { min-height: 0; overflow: hidden; }
+  .pad { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; opacity: 0; transition: opacity 0.18s; }
+  .open .pad { opacity: 1; transition: opacity 0.3s 0.12s; }
+
+  /* The messages: a short chat, newest at the bottom. It scrolls; an edge fades only where more is hidden past it. */
+  .feed { display: none; flex-direction: column; gap: 6px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; cursor: pointer;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top, 0px), #000 calc(100% - var(--fade-bottom, 0px)), transparent 100%); }
+  .feed::-webkit-scrollbar { display: none; }
+  .has-rows .feed { display: flex; }
+  .row { flex: none; max-width: 92%; animation: drop 0.36s var(--spring) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .row.out { animation: lift 0.22s var(--ease) both; }
+  @keyframes lift { to { opacity: 0; transform: translateY(-6px); } }
+  .bubble { padding: 7px 11px; border-radius: 14px; border: 1px solid var(--hair-strong); background: var(--card-glass); color: var(--ink); font-size: 14px; line-height: 1.42; overflow-wrap: anywhere; }
+  .row.say .bubble, .row.typing .bubble, .row.report .bubble, .row.error .bubble { border-bottom-left-radius: 5px; }
+  .row.ask { align-self: flex-end; }
+  .row.ask .bubble { background: var(--ask-glass); color: var(--body); border-bottom-right-radius: 5px; font-size: 13px; }
+  .row.report .bubble { color: var(--body); }
+  .row.error .bubble { color: var(--red-ink); }
+  .row.typing .bubble::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--sky); animation: caret 1s steps(2) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .bubble b { font-weight: 600; }
+  .bubble code { font: 12.5px var(--mono); color: var(--body); background: rgba(248, 247, 244, 0.09); padding: 1px 4px; border-radius: 4px; }
+  .bubble a { font: 12px var(--mono); color: var(--sky); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .bubble a:hover { text-decoration: underline; }
+  /* what Junior is doing right now: one quiet line, never a bubble */
+  .row.status { display: flex; align-items: center; gap: 7px; padding: 1px 4px; font: 11px var(--mono); color: var(--on-glass); text-shadow: var(--on-glass-shadow); max-width: 100%; }
+  .row.status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dots { display: inline-flex; gap: 3px; flex: none; }
+  .dots i { width: 4px; height: 4px; border-radius: 9999px; background: var(--sky); animation: dots 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dots { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  /* waits on you: the only orange */
+  .row.needs { max-width: 100%; align-self: stretch; }
+  .row.needs .bubble { display: block; border-color: rgba(255, 106, 31, 0.5); border-radius: 14px;
+    background: linear-gradient(rgba(255, 106, 31, 0.11), rgba(255, 106, 31, 0.04)), var(--card-glass); }
+  .needs-head { display: flex; align-items: center; gap: 6px; font: 500 10.5px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--needs); margin-bottom: 3px; }
+  .needs-head i { width: 6px; height: 6px; border-radius: 9999px; background: var(--needs); flex: none; }
+  .needs-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .needs-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .needs-acts { display: flex; gap: 6px; margin-top: 8px; }
+  button.act { height: 26px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--hair-strong); background: var(--elevated); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; }
+  button.act:hover { background: #24211e; }
+  button.act.primary { background: var(--ink); color: #141210; border-color: transparent; }
+  button.act.ghost { background: transparent; color: var(--body); }
+
+  /* The line being said or typed. */
+  .compose { display: none; position: relative; }
+  .composing .compose { display: block; }
+  .line { min-height: 26px; font: 400 17px/1.45 var(--sans); letter-spacing: -0.01em; color: var(--ink); text-shadow: var(--on-glass-shadow); overflow-wrap: anywhere; max-height: 104px; overflow: hidden; }
+  .line .soft { color: var(--on-glass); }
+  .line.empty { color: var(--mute); }
+  textarea { display: none; width: 100%; resize: none; border: 0; outline: 0; padding: 0; margin: 0; background: transparent; color: var(--ink); caret-color: var(--sky);
+    font: 400 17px/1.45 var(--sans); letter-spacing: -0.01em; text-shadow: var(--on-glass-shadow); max-height: 104px; }
+  textarea::placeholder { color: var(--mute); }
+  /* While listening the box still holds the keyboard, unseen: the first key typed turns the line into text. */
+  .voice textarea { display: block; position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .typed .line { display: none; }
+  .typed textarea { display: block; }
+  /* the pause before a spoken line goes: a hairline that fills */
+  .fuse { height: 2px; margin-top: 8px; border-radius: 2px; background: var(--hair-strong); overflow: hidden; visibility: hidden; }
+  .fuse i { display: block; height: 100%; width: 0; background: var(--sky); }
+  .arming .fuse { visibility: visible; }
+  .arming .fuse i { animation: fuse var(--fuse-ms, 700ms) linear forwards; }
+  @keyframes fuse { to { width: 100%; } }
+
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 18px; font: 11px var(--mono); color: var(--on-glass); text-shadow: var(--on-glass-shadow); white-space: nowrap; }
+  .foot kbd { font: inherit; color: var(--ink); }
+  .foot .err { color: var(--red-ink); white-space: normal; }
+  .foot .tag { display: inline-flex; align-items: center; gap: 5px; }
+  .foot .tag i { width: 5px; height: 5px; border-radius: 9999px; background: #6ee7a8; }
+  .foot a { color: var(--sky); cursor: pointer; }
+  .foot a:hover { text-decoration: underline; }
+  .foot button { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-shadow: inherit; cursor: pointer; }
+  .foot button:hover { color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="island">
+    <div class="bar">
+      <button class="ear left" id="faceBtn" aria-label="Talk to Junior" tabindex="-1">
+        <svg id="face" viewBox="8 10 112 112" width="20" height="20" aria-hidden="true">
+          <rect class="skirt" x="10" y="22" width="108" height="96" rx="34" />
+          <rect class="keybody" x="10" y="14" width="108" height="96" rx="34" />
+          <rect class="top" x="21" y="20" width="86" height="74" rx="28" />
+          <g class="eyes"><ellipse class="eye" /><ellipse class="eye" /></g>
+          <path class="mouth" fill="none" stroke-linecap="round" />
+          <g class="led"><circle cx="100" cy="27" r="15" fill="#ff6a1f" opacity="0.28" /><circle cx="100" cy="27" r="9" fill="#ff6a1f" /></g>
+        </svg>
+      </button>
+      <div class="ear right">
+        <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="now" id="now" hidden><i class="dot"></i><span id="nowText"></span></div>
+      </div>
+    </div>
+    <div class="body">
+      <div class="inner">
+        <div class="pad">
+          <div class="feed" id="feed" role="log" aria-live="polite"></div>
+          <div class="compose">
+            <div class="line empty" id="line"></div>
+            <textarea id="box" rows="1" maxlength="2000" spellcheck="true" aria-label="Message Junior"></textarea>
+            <div class="fuse"><i></i></div>
+          </div>
+          <div class="foot"><span id="hint"></span><span id="side"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const api = window.juniorNotch
+  const $ = (id) => document.getElementById(id)
+  const island = $('island')
+  const feed = $('feed')
+  const line = $('line')
+  const box = $('box')
+  const hint = $('hint')
+  const side = $('side')
+  const face = $('face')
+
+  // ---- how long things take
+  const HOLD_MS = 300 // held this long, the key is push to talk; shorter is a tap
+  const FUSE_MS = 700 // a spoken line waits this long before it goes, so Esc can stop it
+  const SILENCE_MS = 2000 // after a tap: this much quiet after speech ends the line (words arrive about once a second)
+  const DEAF_MS = 7000 // after a tap: nothing heard for this long, and it stops listening
+  const LINGER_MS = 9000 // messages stay this long after the last one
+  const MAX_ROWS = 40 // the feed scrolls; past this the oldest go
+
+  let cfg = { notch: null, menuBar: 24, hotkey: '', voice: false, show: true }
+  let name = 'Junior'
+  let online = false
+  let counts = { working: 0, needs: 0 }
+  /** null at rest; else the line being made */
+  let compose = null
+  const rows = [] // { el, kind, turn, key, text }
+  let hover = false // the pointer is on the strip: the main process says so (notch.ts syncHit)
+  let lingerTimer = 0
+  let doneFlash = 0
+  let busyTurn = 0 // a shown turn is mid-reply
+
+  // ---- text
+
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+  /** A link as a chip: a PR or an issue by its number, anything else by its host. */
+  function shortUrl(u) {
+    try {
+      const url = new URL(u)
+      const m = /^\/([^/]+)\/([^/]+)\/(pull|issues)\/(\d+)/.exec(url.pathname)
+      if (url.hostname === 'github.com' && m) return `${m[3] === 'pull' ? 'PR ' : ''}#${m[4]}`
+      const tail = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '').split('/').pop() : ''
+      return (url.hostname.replace(/^www\./, '') + (tail ? `/${tail.slice(0, 18)}` : '')).slice(0, 34)
+    } catch {
+      return 'link'
+    }
+  }
+
+  /** The little markdown a one-line message carries: bold, code, links. Everything else is text. */
+  function rich(text) {
+    let s = esc(text)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a data-url="${u}">${t}</a>`)
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_m, p, u) => `${p}<a data-url="${u}">${esc(shortUrl(u.replace(/&amp;/g, '&')))}</a>`)
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    return s.replace(/\n/g, '<br>')
+  }
+
+  // ---- the face (web/src/components/JuniorFace.tsx, in small)
+
+  const BRAND = { top: '#a9cdfc', body: '#80b2f6', skirt: '#2f63c9', eye: '#0b1530' }
+  function hexToHsl(h) {
+    const n = parseInt(h.slice(1), 16)
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+    let hh = 0, s = 0
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1))
+      hh = (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60
+      if (hh < 0) hh += 360
+    }
+    return [hh, s, l]
+  }
+  function hslToHex(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+    return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+  function palette(colour) {
+    const top = /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : BRAND.top
+    if (top === BRAND.top) return BRAND
+    const [h, s, l] = hexToHsl(top)
+    return {
+      top,
+      body: hslToHex(h, clamp(s * 0.93, 0, 1), clamp(l - 0.1, 0.2, 0.85)),
+      skirt: hslToHex((h + 6) % 360, clamp(s * 0.66, 0, 1), clamp(l * 0.59, 0.18, 0.55)),
+      eye: hslToHex((h + 10) % 360, clamp(s * 0.67, 0, 1), 0.12),
+    }
+  }
+  function paint(colour) {
+    const p = palette(colour)
+    face.querySelector('.skirt').setAttribute('fill', p.skirt)
+    face.querySelector('.keybody').setAttribute('fill', p.body)
+    face.querySelector('.top').setAttribute('fill', p.top)
+    for (const e of face.querySelectorAll('.eye')) e.setAttribute('fill', p.eye)
+    face.querySelector('.mouth').setAttribute('stroke', p.skirt)
+  }
+  // Eyes and mouth drawn a little bigger than the app's, so the face reads at 20px.
+  const MOODS = {
+    hello: { eyes: [49, 55, 12, 12, 79, 55, 12, 12], mouth: 'M55 76Q64 84.5 73 76', w: 7.5 },
+    listen: { eyes: [49, 53, 13.5, 13.5, 79, 53, 13.5, 13.5], mouth: 'M63.2 80Q64 80 64.8 80', w: 10 },
+    think: { eyes: [53, 50, 11.5, 11.5, 83, 50, 11.5, 11.5], mouth: 'M58 79Q65 79 72 79', w: 7 },
+    working: { eyes: [49, 57, 12, 8, 79, 57, 12, 8], mouth: 'M57 78Q64 78 71 78', w: 7 },
+    needs: { eyes: [50, 52, 12.5, 12.5, 80, 52, 12.5, 12.5], mouth: 'M63.2 80Q64 80 64.8 80', w: 10 },
+    done: { eyes: [49, 57, 12, 5, 79, 57, 12, 5], mouth: 'M52 73Q64 89 76 73', w: 7.5 },
+    off: { eyes: [49, 57, 10, 2.5, 79, 57, 10, 2.5], mouth: 'M59 79Q64 79 69 79', w: 6 },
+  }
+  let mood = ''
+  function setMood(m) {
+    if (m === mood) return
+    mood = m
+    const g = MOODS[m]
+    const eyes = face.querySelectorAll('.eye')
+    eyes.forEach((e, i) => {
+      const [cx, cy, rx, ry] = g.eyes.slice(i * 4, i * 4 + 4)
+      Object.assign(e.style, { cx: `${cx}px`, cy: `${cy}px`, rx: `${rx}px`, ry: `${ry}px` })
+    })
+    const mouth = face.querySelector('.mouth')
+    mouth.style.d = `path('${g.mouth}')`
+    mouth.style.strokeWidth = g.w
+    face.setAttribute('class', m)
+  }
+
+  /** The most urgent state wins (core/junior/mood.ts): needs you, then what it is doing for you now. */
+  function pickMood() {
+    if (!online) return 'off'
+    if (compose?.kind === 'voice') return 'listen'
+    if (rows.some((r) => r.kind === 'needs') || counts.needs > 0) return 'needs'
+    if (compose) return 'hello'
+    if (busyTurn) return rows.some((r) => r.kind === 'typing' || r.kind === 'status') ? 'working' : 'think'
+    if (doneFlash) return 'done'
+    if (counts.working > 0) return 'working'
+    return 'hello'
+  }
+
+  // ---- the island
+
+  function render() {
+    const open = !!compose || rows.length > 0
+    island.classList.toggle('open', open)
+    island.classList.toggle('composing', !!compose)
+    island.classList.toggle('voice', compose?.kind === 'voice')
+    island.classList.toggle('typed', compose?.kind === 'type')
+    island.classList.toggle('listening', compose?.kind === 'voice' && compose.live)
+    island.classList.toggle('arming', !!compose?.fuse)
+    island.classList.toggle('has-rows', rows.length > 0)
+    island.classList.toggle('away', !cfg.show)
+    island.classList.toggle('flat', !cfg.notch)
+    setMood(pickMood())
+    renderNow()
+    renderFoot()
+    tellRect()
+  }
+
+  // Where the strip is drawn. The main process makes the window take clicks and the wheel there, and nowhere else.
+  let lastRect = ''
+  function tellRect() {
+    const r = island.getBoundingClientRect()
+    const key = [r.left, r.top, r.width, r.height].map(Math.round).join(' ')
+    if (key === lastRect) return
+    lastRect = key
+    api.rect({ x: r.left, y: r.top, width: r.width, height: r.height })
+  }
+  // It grows and folds over a few hundred ms: every frame of that is a new box.
+  new ResizeObserver(tellRect).observe(island)
+  island.addEventListener('transitionend', tellRect)
+
+  function renderNow() {
+    const now = $('now')
+    const text = $('nowText')
+    now.className = 'now'
+    if (!online) {
+      now.hidden = false
+      now.classList.add('off')
+      text.textContent = ''
+    } else if (counts.needs > 0) {
+      now.hidden = false
+      now.classList.add('needs')
+      text.textContent = String(counts.needs)
+    } else if (counts.working > 0 || busyTurn) {
+      now.hidden = false
+      text.textContent = counts.working > 0 ? String(counts.working) : ''
+    } else now.hidden = true
+  }
+
+  function renderFoot() {
+    const key = cfg.hotkey
+    side.innerHTML = ''
+    if (compose) {
+      if (compose.error) {
+        hint.innerHTML = `<span class="err">${esc(compose.error)}</span>`
+        if (compose.settings) side.innerHTML = `<a data-settings="${compose.settings}">Open Settings</a>`
+        return
+      }
+      if (compose.kind === 'voice') {
+        if (compose.fuse) hint.innerHTML = 'sending · <kbd>esc</kbd> to edit'
+        else if (!compose.live && compose.downloading) hint.textContent = 'Getting the speech model for this Mac. First time only.'
+        else if (!compose.live && compose.asking) hint.textContent = 'macOS is asking to let Junior listen. Allow it, or just type.'
+        else if (!compose.live) hint.textContent = compose.waiting ? 'waiting for the microphone…' : 'starting…'
+        else if (compose.hold) hint.innerHTML = 'release to send · <kbd>esc</kbd> cancel'
+        else hint.innerHTML = `pause to send · <kbd>↵</kbd> now · <kbd>esc</kbd> cancel`
+        if (compose.onDevice) side.innerHTML = '<span class="tag"><i></i>voice stays on this Mac</span>'
+        return
+      }
+      hint.innerHTML = compose.busy ? 'sending…' : `<kbd>↵</kbd> send · <kbd>esc</kbd> close${cfg.voice && key ? ` · <kbd>${esc(key)}</kbd> talk` : ''}`
+      return
+    }
+    hint.innerHTML = key ? `<kbd>${esc(key)}</kbd> to reply` : ''
+    side.innerHTML = rows.length ? '<button data-expand>Open chat ↗</button>' : ''
+  }
+
+  // ---- the feed scrolls: it follows the newest message until you scroll up
+
+  let stuck = true
+  const below = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight
+  function fades() {
+    feed.style.setProperty('--fade-top', feed.scrollTop > 1 ? '22px' : '0px')
+    feed.style.setProperty('--fade-bottom', below() > 1 ? '22px' : '0px')
+  }
+  function follow() {
+    if (!rows.length) stuck = true
+    if (stuck) feed.scrollTop = feed.scrollHeight
+    fades()
+  }
+  feed.addEventListener('scroll', () => {
+    stuck = below() < 24
+    fades()
+  })
+  // A row added, taken away, or still being typed: all of them change what "the bottom" is.
+  new MutationObserver(follow).observe(feed, { childList: true, subtree: true, characterData: true })
+  new ResizeObserver(follow).observe(feed)
+
+  // ---- rows
+
+  function addRow(kind, text, more = {}) {
+    const el = document.createElement('div')
+    el.className = `row ${kind}`
+    const row = { el, kind, text, ...more }
+    paintRow(row)
+    feed.appendChild(el)
+    rows.push(row)
+    while (rows.filter((r) => r.kind !== 'needs').length > MAX_ROWS) dropRow(rows.find((r) => r.kind !== 'needs'), true)
+    return row
+  }
+
+  function paintRow(row) {
+    if (row.kind === 'status') row.el.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(row.text)}</span>`
+    else if (row.kind === 'needs') {
+      row.el.innerHTML =
+        `<div class="bubble"><div class="needs-head"><i></i><span>${esc(row.title ? `${row.title} · needs you` : 'Needs you')}</span></div>` +
+        `<div class="needs-text">${rich(row.text)}</div>` +
+        `<div class="needs-acts"><button class="act primary" data-open="${esc(row.sessionId || '')}">Open</button><button class="act ghost" data-dismiss="${esc(row.key)}">Later</button></div></div>`
+    } else row.el.innerHTML = `<div class="bubble">${rich(row.text)}</div>`
+  }
+
+  function dropRow(row, now = false) {
+    if (!row) return
+    const i = rows.indexOf(row)
+    if (i < 0) return
+    rows.splice(i, 1)
+    if (now) return row.el.remove()
+    row.el.classList.add('out')
+    setTimeout(() => row.el.remove(), 230)
+  }
+
+  const rowOf = (kind, turn) => rows.find((r) => r.kind === kind && r.turn === turn)
+
+  function setStatus(turn, text) {
+    const had = rows.find((r) => r.kind === 'status')
+    if (!text) return dropRow(had, true)
+    if (had) {
+      had.turn = turn
+      had.text = text
+      paintRow(had)
+      feed.appendChild(had.el) // stays last
+    } else addRow('status', text, { turn })
+  }
+
+  function clearRows() {
+    for (const r of [...rows]) if (r.kind !== 'needs') dropRow(r)
+    setTimeout(render, 240)
+  }
+
+  /** Fold back a while after the last message, unless the pointer is on it or a line is being made. */
+  function linger() {
+    clearTimeout(lingerTimer)
+    lingerTimer = setTimeout(() => {
+      if (hover || compose || busyTurn) return linger()
+      clearRows()
+    }, LINGER_MS)
+  }
+
+  // ---- a line being said or typed
+
+  function openCompose(mode) {
+    clearTimeout(lingerTimer)
+    compose = { kind: mode, at: performance.now(), heard: '', live: false, hold: null, sawDown: false, lastHeard: 0, error: '', onDevice: false, waiting: false, fuse: 0, busy: false }
+    box.value = ''
+    fitBox()
+    showHeard('')
+    box.placeholder = `Message ${name}…`
+    box.focus()
+    if (mode === 'voice') {
+      // The OS prompt for the microphone holds the helper up: say so instead of looking stuck.
+      const c = compose
+      setTimeout(() => {
+        if (compose === c && c.kind === 'voice' && !c.live && !c.error) {
+          c.waiting = true
+          renderFoot()
+        }
+      }, 1300)
+    }
+    render()
+  }
+
+  function closeCompose(tell = true) {
+    if (!compose) return
+    clearTimeout(compose.fuse)
+    compose = null
+    if (tell) api.close()
+    render()
+    if (rows.length) linger()
+  }
+
+  function showHeard(text) {
+    line.classList.toggle('empty', !text)
+    if (!text) {
+      line.textContent = compose?.kind === 'voice' ? 'Listening…' : ''
+      return
+    }
+    // The last couple of words can still change: they sit a shade lighter.
+    const words = text.split(' ')
+    const firm = compose?.fuse || !compose?.live ? words.length : Math.max(0, words.length - 2)
+    line.innerHTML = esc(words.slice(0, firm).join(' ')) + (firm < words.length ? ` <span class="soft">${esc(words.slice(firm).join(' '))}</span>` : '')
+  }
+
+  function toTyping(seed) {
+    if (!compose) return
+    clearTimeout(compose.fuse)
+    api.voice('cancel')
+    compose.kind = 'type'
+    compose.fuse = 0
+    compose.live = false
+    compose.error = ''
+    if (seed !== undefined) box.value = seed
+    fitBox()
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+    render()
+  }
+
+  function fitBox() {
+    box.style.height = 'auto'
+    box.style.height = `${Math.min(104, box.scrollHeight)}px`
+  }
+
+  /** The spoken line is final: it goes after a short fuse, so Esc can still stop it. */
+  function arm(text, at = FUSE_MS) {
+    if (!compose) return
+    const said = text.trim()
+    if (!said) {
+      compose.error = 'Didn’t catch that. Type it, or try again.'
+      return toTypingKeepError()
+    }
+    compose.heard = said
+    compose.live = false
+    showHeard(said)
+    if (at <= 0) return deliver(said, 'voice')
+    island.style.setProperty('--fuse-ms', `${at}ms`)
+    const c = compose
+    c.fuse = setTimeout(() => {
+      if (compose === c) deliver(said, 'voice')
+    }, at)
+    render()
+  }
+
+  function toTypingKeepError() {
+    const err = compose.error
+    const settings = compose.settings
+    toTyping(compose.heard || '')
+    compose.error = err
+    compose.settings = settings
+    render()
+  }
+
+  async function deliver(text, via) {
+    if (!compose || compose.busy) return
+    const said = text.trim()
+    if (!said) return
+    clearTimeout(compose.fuse)
+    compose.fuse = 0
+    compose.busy = true
+    renderFoot()
+    const res = await api.send(said, via)
+    if (!compose) return
+    if (!res.ok) {
+      compose.busy = false
+      compose.error = res.error
+      return toTypingKeepError()
+    }
+    // The daemon echoes the line back as the turn's ask; this row is that one, shown now.
+    addRow('ask', said, { pending: true })
+    busyTurn = -1
+    closeCompose(false)
+    setStatus(-1, 'Thinking…')
+    render()
+  }
+
+  function onVoice(ev) {
+    const c = compose
+    if (!c || c.kind !== 'voice') return
+    const since = performance.now() - c.at
+    switch (ev.type) {
+      case 'ready':
+        c.live = true
+        c.waiting = false
+        c.onDevice = !!ev.onDevice
+        c.lastHeard = performance.now()
+        return render()
+      case 'asking':
+        c.asking = true
+        return renderFoot()
+      case 'downloading':
+        c.downloading = true
+        return renderFoot()
+      case 'key':
+        if (ev.down) c.sawDown = true
+        // Still down after HOLD_MS: push to talk. Up before that, or never seen down: it was a tap.
+        if (c.hold === null) {
+          if (ev.down && since >= HOLD_MS) c.hold = true
+          else if (!ev.down) c.hold = c.sawDown && since >= HOLD_MS
+          if (c.hold === true && !ev.down) return release()
+          if (c.hold === null) setTimeout(() => settleHold(c), Math.max(0, HOLD_MS - since) + 20)
+          return renderFoot()
+        }
+        if (c.hold && !ev.down) release()
+        return
+      case 'level':
+        return level(ev.v)
+      case 'partial':
+        c.heard = ev.text
+        c.lastHeard = performance.now()
+        if (!c.fuse) showHeard(ev.text)
+        return
+      case 'final':
+        c.done = true
+        // Enter asked for it now; a release or a pause gets the fuse.
+        return arm(ev.text || c.heard, c.sendNow ? 0 : FUSE_MS)
+      case 'error':
+        c.error = ev.message
+        c.settings =
+          ev.code === 'mic-denied' ? 'mic' : ev.code === 'speech-denied' ? 'speech' : ['dictation-off', 'no-on-device-model', 'speech-failed'].includes(ev.code) ? 'dictation' : ''
+        return toTypingKeepError()
+      case 'end':
+        // Gone without a final (killed, or it never started): fall back to typing with what was heard.
+        if (!c.done && !c.error && compose === c && c.kind === 'voice' && !c.fuse) toTyping(c.heard)
+        return
+    }
+  }
+
+  /** HOLD_MS after the press with the key still down: it is push to talk. */
+  function settleHold(c) {
+    if (compose !== c || c.hold !== null) return
+    c.hold = c.sawDown
+    renderFoot()
+  }
+
+  function release() {
+    const c = compose
+    if (!c || c.kind !== 'voice' || c.stopping) return
+    c.stopping = true
+    api.voice('stop')
+  }
+
+  // After a tap there is no release to wait for: a pause after speech ends the line.
+  setInterval(() => {
+    const c = compose
+    if (!c || c.kind !== 'voice' || !c.live || c.hold !== false || c.stopping || c.fuse) return
+    const quiet = performance.now() - c.lastHeard
+    if (c.heard && quiet > SILENCE_MS) release()
+    else if (!c.heard && quiet > DEAF_MS) {
+      c.error = 'Didn’t hear anything. Type it, or try again.'
+      toTypingKeepError()
+    }
+  }, 150)
+
+  // the microphone's level, as five bars
+  const bars = [...document.querySelectorAll('.wave i')]
+  const levels = [0, 0, 0, 0, 0]
+  function level(v) {
+    levels.push(v)
+    levels.shift()
+    const shape = [0.55, 0.85, 1, 0.85, 0.55]
+    bars.forEach((b, i) => (b.style.height = `${3 + Math.round(13 * levels[i] * shape[i])}px`))
+  }
+
+  // ---- what the main process says
+
+  api.on((e) => {
+    switch (e.type) {
+      case 'config': {
+        cfg = e
+        const notch = e.notch ?? { width: 0, height: Math.min(28, e.menuBar) }
+        island.style.setProperty('--notch-w', `${notch.width}px`)
+        island.style.setProperty('--notch-h', `${notch.height}px`)
+        return render()
+      }
+      case 'face':
+        name = e.face.name || 'Junior'
+        $('faceBtn').setAttribute('aria-label', `Talk to ${name}`)
+        paint(e.face.colour)
+        return
+      case 'online':
+        online = e.online
+        return render()
+      case 'hover':
+        hover = e.over
+        return
+      case 'counts':
+        counts = { working: e.working, needs: e.needs }
+        return render()
+      case 'open':
+        return openCompose(e.mode)
+      case 'close':
+        return closeCompose(false)
+      case 'hotkey':
+        return onHotkey()
+      case 'voice':
+        return onVoice(e.ev)
+      case 'turn': {
+        busyTurn = e.turn
+        clearTimeout(lingerTimer)
+        if (e.origin === 'notch') {
+          const mine = rows.find((r) => r.kind === 'ask' && r.pending && r.text === e.ask.trim())
+          if (mine) {
+            mine.pending = false
+            mine.turn = e.turn
+          } else addRow('ask', e.ask, { turn: e.turn })
+          setStatus(e.turn, 'Thinking…')
+        }
+        return render()
+      }
+      case 'status':
+        if (!rowOf('typing', e.turn)) setStatus(e.turn, e.text)
+        return render()
+      case 'typing': {
+        const had = rowOf('typing', e.turn)
+        if (!e.text) dropRow(had, true)
+        else if (had) {
+          had.text = e.text
+          had.el.firstChild.innerHTML = rich(e.text)
+        } else {
+          setStatus(e.turn, '')
+          addRow('typing', e.text, { turn: e.turn })
+        }
+        return render()
+      }
+      case 'say': {
+        // The paragraph that was being typed is this message: it settles in place.
+        const had = rowOf('typing', e.turn)
+        if (had && e.tone === 'reply') {
+          had.kind = 'say'
+          had.text = e.text
+          had.el.className = 'row say'
+          had.el.style.animation = 'none'
+          paintRow(had)
+        } else addRow(e.tone === 'reply' ? 'say' : e.tone, e.text, { turn: e.turn })
+        setStatus(e.turn, '')
+        clearTimeout(lingerTimer)
+        return render()
+      }
+      case 'done': {
+        setStatus(e.turn, '')
+        dropRow(rowOf('typing', e.turn), true)
+        if (busyTurn === e.turn || busyTurn === -1) busyTurn = 0
+        clearTimeout(doneFlash)
+        doneFlash = setTimeout(() => {
+          doneFlash = 0
+          render()
+        }, 2200)
+        linger()
+        return render()
+      }
+      case 'needs':
+        if (!rows.some((r) => r.key === e.key)) addRow('needs', e.text, { key: e.key, sessionId: e.sessionId, title: e.mine ? '' : e.title })
+        return render()
+      case 'resolved':
+        dropRow(rows.find((r) => r.key === e.key))
+        setTimeout(render, 240)
+        return
+    }
+  })
+
+  /** The shortcut again while a line is open. */
+  function onHotkey() {
+    const c = compose
+    if (!c) return
+    if (c.kind === 'type') {
+      if (!cfg.voice) return
+      // Typing, then the shortcut: say it instead.
+      api.voice('start')
+      Object.assign(c, { kind: 'voice', at: performance.now(), heard: '', live: false, hold: null, sawDown: false, stopping: false, done: false, error: '', settings: '' })
+      box.value = ''
+      showHeard('')
+      return render()
+    }
+    if (c.fuse) return deliver(c.heard, 'voice')
+    // Key repeat from a held shortcut, and the press that opened it, are not a second tap.
+    if (c.hold !== false || performance.now() - c.at < 800) return
+    release()
+  }
+
+  // ---- the keyboard and the pointer
+
+  window.addEventListener('keydown', (e) => {
+    const c = compose
+    if (!c) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      // A spoken line about to go: Esc keeps it, to fix or send by hand.
+      if (c.fuse) return toTyping(c.heard)
+      return closeCompose()
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      return api.expand('')
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      if (c.kind === 'type') return deliver(box.value, 'notch')
+      if (c.fuse) return deliver(c.heard, 'voice')
+      c.sendNow = true
+      return release()
+    }
+    // A held shortcut repeats its key: that is push to talk, not typing.
+    if (c.kind === 'voice' && e.repeat && c.hold === null) c.hold = true
+    if (c.kind === 'voice' && (e.altKey || e.repeat) && !e.metaKey) e.preventDefault()
+  })
+
+  box.addEventListener('input', () => {
+    const c = compose
+    if (!c) return
+    // The first key typed while it listens: the line becomes text, with what was heard so far.
+    if (c.kind === 'voice') return toTyping((c.heard ? `${c.heard} ` : '') + box.value)
+    if (c.error) {
+      c.error = ''
+      renderFoot()
+    }
+    fitBox()
+  })
+
+  // Only a hint to look now: the main process works out where the pointer is and answers with `hover`.
+  island.addEventListener('mouseenter', () => api.hit())
+  island.addEventListener('mouseleave', () => api.hit())
+
+  $('faceBtn').addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (compose) return closeCompose()
+    api.open('type')
+  })
+
+  island.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-url],[data-open],[data-dismiss],[data-expand],[data-settings]')
+    if (t?.dataset.url) return api.link(t.dataset.url)
+    if (t && 'settings' in t.dataset) return api.settings(t.dataset.settings)
+    if (t && 'dismiss' in t.dataset) {
+      dropRow(rows.find((r) => r.key === t.dataset.dismiss))
+      setTimeout(render, 240)
+      return
+    }
+    if (t && 'open' in t.dataset) return api.expand(t.dataset.open)
+    if (t && 'expand' in t.dataset) return api.expand('')
+    // A message opens the full chat.
+    if (e.target.closest('.feed')) api.expand('')
+  })
+
+  paint(BRAND.top)
+  render()
+</script>
+</body>
+</html>

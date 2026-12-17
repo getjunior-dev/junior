@@ -7,7 +7,8 @@
  * its `/w/<id>/`, the window's own page showing only the splash beneath. The
  * last window only hides on close, so the app lives on in the Dock with its
  * tabs; any other closes for real. Jobs and sessions run on the daemon either way.
- * ⌘⇧T from any app opens quick capture (capture.ts).
+ * ⌘⇧T from any app opens quick capture (capture.ts); ⌥J talks to Junior in
+ * the notch (notch.ts).
  */
 import {
   app,
@@ -29,6 +30,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { BrowserHost } from './browser.js'
 import { CAPTURE_HOTKEY, startCapture, stopCapture, toggleCapture } from './capture.js'
+import { notchMenu, notchRetarget, startNotch, stopNotch } from './notch.js'
 import { PORT, UI_PORT, daemonUrl, ensureDaemon, logFile, probe, restartDaemon, type DaemonHealth } from './daemon.js'
 import { WorkspaceTabsHost } from './tabs.js'
 import { checkFromMenu, promptInstall, startUpdater, updateState, type UpdateState } from './updater.js'
@@ -118,7 +120,11 @@ function start() {
     uiChanged: (wc) => browser?.uiChanged(wc),
     watchUi: (wc) => browser?.watchUi(wc),
     sendNav,
-    changed: saveSoon,
+    changed: () => {
+      saveSoon()
+      // another workspace may be in front now: the notch follows it
+      notchRetarget()
+    },
     hideNames: (on) => {
       const item = Menu.getApplicationMenu()?.getMenuItemById('hide-names')
       if (item) item.checked = on
@@ -131,6 +137,24 @@ function start() {
   startCapture(() => {
     const w = frontWindow()
     return w ? host.frontWorkspace(w) : ''
+  })
+  // Junior in the notch talks to the workspace in front; a message opens its chat there.
+  startNotch({
+    workspace: () => {
+      const w = frontWindow()
+      return w ? host.frontWorkspace(w) : ''
+    },
+    appFocused: () => {
+      const f = BrowserWindow.getFocusedWindow()
+      return !!f && allWindows().includes(f)
+    },
+    openPage: (workspace, route) => {
+      // Asked for from another app (the strip never activates Junior), so a plain focus() would stay behind it.
+      app.focus({ steal: true })
+      showWindow()
+      const w = frontWindow()
+      if (w) host.go(w, workspace, route)
+    },
   })
   restoreWindows()
   void connect()
@@ -552,6 +576,7 @@ async function trayMenu(): Promise<Menu> {
     { label: 'Open Junior', click: showWindow },
     // Shown, not registered: the global shortcut already answers it.
     { label: 'Quick capture…', accelerator: CAPTURE_HOTKEY, registerAccelerator: false, click: toggleCapture },
+    ...notchMenu(),
     { label: statusLine(health), enabled: false },
     // Never restarted for you: it would stop live sessions.
     ...(isStale(health)
@@ -702,6 +727,7 @@ app.on('before-quit', (e) => {
   })
 })
 app.on('will-quit', stopCapture)
+app.on('will-quit', stopNotch)
 app.on('activate', showWindow)
 // Never quit on the last window closing: the window only hides, and the tray stays.
 app.on('window-all-closed', () => {})

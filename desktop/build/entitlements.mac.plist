@@ -12,6 +12,9 @@
     what Bun's own docs ask for when a compiled binary is signed.
   - disable-library-validation: node loads native addons (node-pty's pty.node)
     and the daemon spawns tools signed by other teams.
+  - device.audio-input: the notch's voice helper (native/junior-voice) records
+    while you hold its shortcut; under the hardened runtime the microphone
+    stays shut without it.
 -->
 <plist version="1.0">
   <dict>
@@ -24,6 +27,8 @@
     <key>com.apple.security.cs.allow-dyld-environment-variables</key>
     <true/>
     <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
     <true/>
   </dict>
 </plist>

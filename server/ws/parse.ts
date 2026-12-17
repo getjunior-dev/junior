@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { type ClientMessage, type EffortLevel, type ImageAttachment, isEffortLevel, isImageMediaType, isMentionKind, isProviderId, isSessionMode, MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE, MAX_MENTIONS_PER_MESSAGE, type Mention, type QuestionAnswers, REWIND_MESSAGE_ID } from '../../shared/protocol.js'
 import { clampPageLimit } from '../../core/store/event-page.js'
+import { isMessageVia } from '../../core/junior/notch.js'
 
 const effort = (v: unknown): EffortLevel | undefined => (isEffortLevel(v) ? v : undefined)
 
@@ -110,6 +111,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         agent: typeof m.agent === 'string' && /^[\w:.-]{1,120}$/.test(m.agent) ? m.agent : undefined,
         ...(m.dm === true ? { dm: true } : {}),
         itemId: typeof m.itemId === 'string' && m.itemId ? m.itemId : undefined,
+        ...(isMessageVia(m.via) ? { via: m.via } : {}),
       }
     case 'set_model':
       return typeof m.sessionId === 'string'
@@ -161,6 +163,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
             files: Array.isArray(m.files) ? (m.files as unknown[]).map((f) => (typeof f === 'string' ? f : '')) : undefined,
             mentions: mentionList(m.mentions),
             ...(m.mode === 'goal' ? { mode: 'goal' as const } : {}),
+            ...(isMessageVia(m.via) ? { via: m.via } : {}),
           }
         : null
     case 'permission_response':

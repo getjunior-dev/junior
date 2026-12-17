@@ -45,6 +45,8 @@ export type SessionEvent =
       job?: JobRunMark
       /** a thread's report waking the DM that started it; the notice line already shows it, so the transcript hides it */
       report?: true
+      /** sent from the notch (core/junior/notch.ts): spoken there, or typed there */
+      via?: import('../../core/junior/notch.js').MessageVia
       /**
        * The id the agent keeps this turn under: rewind_files can put the files
        * back to how they were before it. Claude chats only; absent on older logs.
@@ -190,6 +192,8 @@ export type ClientMessage =
       dm?: boolean
       /** The work item this session is dispatched for, recorded as a `dispatch` link. */
       itemId?: string
+      /** The first message came from the notch (core/junior/notch.ts). */
+      via?: import('../../core/junior/notch.js').MessageVia
     }
   /** Switch a session's model/effort: mid-session, and for every turn after. */
   | { type: 'set_model'; sessionId: string; model?: string; effort?: EffortLevel }
@@ -213,7 +217,7 @@ export type ClientMessage =
   | { type: 'subscribe'; sessionId: string; paged?: boolean; limit?: number }
   /** The page of a session's log just before `beforeSeq`: answered by session_events_page. */
   | { type: 'session_events_before'; sessionId: string; beforeSeq: number; limit?: number }
-  | { type: 'user_message'; sessionId: string; text: string; images?: ImageAttachment[]; files?: string[]; mentions?: Mention[]; mode?: 'goal' }
+  | { type: 'user_message'; sessionId: string; text: string; images?: ImageAttachment[]; files?: string[]; mentions?: Mention[]; mode?: 'goal'; via?: import('../../core/junior/notch.js').MessageVia }
   | {
       type: 'permission_response'
       sessionId: string

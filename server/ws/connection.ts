@@ -79,7 +79,7 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
             if (existing) {
               send(ws, { type: 'session_created', session: summarize(rt, existing) })
               const text = msg.firstMessage?.trim()
-              if (text || msg.images?.length) void (await getOrRevive(rt, existing.id))?.sendUserMessage(text ?? '', msg.images, msg.mentions)
+              if (text || msg.images?.length) void (await getOrRevive(rt, existing.id))?.sendUserMessage(text ?? '', msg.images, msg.mentions, msg.via ? { via: msg.via } : {})
               break
             }
             // A DM runs on Claude and belongs to its agent, not to a work item.
@@ -155,6 +155,7 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
               ?.sendUserMessage(firstMessage, images.length ? images : undefined, msg.mentions, {
                 ...(msg.mode === 'goal' ? { mode: 'goal' as const } : {}),
                 ...(files.length ? { files } : {}),
+                ...(msg.via ? { via: msg.via } : {}),
               })
           break
         }
@@ -273,6 +274,7 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
           void session?.sendUserMessage(msg.text.trim(), msg.images, msg.mentions, {
             ...(msg.mode ? { mode: msg.mode } : {}),
             ...(files.length ? { files } : {}),
+            ...(msg.via ? { via: msg.via } : {}),
           })
           break
         }

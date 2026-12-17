@@ -18,6 +18,7 @@ import { WORKFLOW_TOOL } from '../../core/workflows/fold.js'
 import { WorkflowTurns } from '../../core/workflows/tasks.js'
 import { costStep, type CostMark } from '../../core/usage/turn-cost.js'
 import { isQuietReply } from '../../core/junior/thread-wake.js'
+import type { MessageVia } from '../../core/junior/notch.js'
 import {
   ARTIFACT_TOOLS,
   parseArtifactResult,
@@ -100,6 +101,8 @@ export type TranscriptItem =
       mode?: 'goal'
       /** sent by a job's run, not the user */
       job?: JobRunMark
+      /** sent from the notch: spoken there, or typed there (core/junior/notch.ts) */
+      via?: MessageVia
       /** In an agent's view: this was written to the agent and relayed through main. */
       relayed?: { delivery?: RelayDelivery; sent?: string }
     }
@@ -251,7 +254,7 @@ export function buildTranscript(
         }
         // A thread's report to this DM: the notice line above it already says so.
         if (ev.report) break
-        if (!scope) items.push({ key: `u${i}`, kind: 'user', text: ev.text, images: ev.images, ...(ev.files?.length ? { files: ev.files } : {}), mentions: ev.mentions, from: ev.from, ...(ev.fromSession ? { fromSession: ev.fromSession } : {}), ...(ev.mode ? { mode: ev.mode } : {}), ...(ev.job ? { job: ev.job } : {}) })
+        if (!scope) items.push({ key: `u${i}`, kind: 'user', text: ev.text, images: ev.images, ...(ev.files?.length ? { files: ev.files } : {}), mentions: ev.mentions, from: ev.from, ...(ev.fromSession ? { fromSession: ev.fromSession } : {}), ...(ev.mode ? { mode: ev.mode } : {}), ...(ev.job ? { job: ev.job } : {}), ...(ev.via ? { via: ev.via } : {}) })
         break
       }
       case 'error':

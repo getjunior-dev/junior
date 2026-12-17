@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Linked into junior-voice (the __info_plist section). macOS reads the two
+  usage lines from the binary that asks, and kills one that asks without them.
+-->
+<plist version="1.0">
+  <dict>
+    <key>CFBundleIdentifier</key>
+    <string>sh.usejunior.voice</string>
+    <key>CFBundleName</key>
+    <string>Junior</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Junior listens while you hold its shortcut, so you can hand off work by voice.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Junior turns what you say into text on this Mac.</string>
+  </dict>
+</plist>

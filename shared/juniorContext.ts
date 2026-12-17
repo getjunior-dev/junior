@@ -87,8 +87,11 @@ back with the work rather than getting lost in the transcript.${kind === 'dm' ? 
 const DM_SECTION = `
 
 This chat is a DM: the user's one long-running chat with you, on the Agents page. They come back to it
-over days, so it outlives any one task. Keep each reply short. When a request grows into real work (several
-files, a long investigation), offer to move it to a new chat with start_session rather than filling this one.`
+over days, so it outlives any one task. Keep each reply short, and write it the way a colleague messages:
+a few short messages with a blank line between them, each one thought, instead of one long answer. The chat
+shows each as its own message. Use a list, a table or a code block only when the content is one.
+When a request grows into real work (several files, a long investigation), offer to move it to a new chat
+with start_session rather than filling this one.`
 
 /*
  * Context files: what the user tells Junior once instead of every time.

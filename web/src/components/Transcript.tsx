@@ -1,4 +1,4 @@
-import { Clock, KeyRound } from 'lucide-react'
+import { Clock, Keyboard, KeyRound, Mic } from 'lucide-react'
 import { useScopedAgent } from '../chatAgents.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
@@ -13,6 +13,8 @@ import {
   type WorkflowRun,
 } from '../../../shared/protocol.js'
 import type { Mood } from '../../../core/junior/mood.js'
+import { splitMessages, VIA_LABEL } from '../../../core/junior/notch.js'
+import { QUIET_REPLY } from '../../../core/junior/thread-wake.js'
 import { parseQuestions } from '../askQuestions.js'
 import { useConn, useLiveText } from '../hooks.js'
 import type { SessionPaging } from '../paging.js'
@@ -412,7 +414,7 @@ export function Transcript({
         {marksBefore.tailMarks.map((x) => <Fragment key={x.key}>{x.node}</Fragment>)}
         {/* The streaming line is the main agent's; an agent's view shows its messages as they commit. */}
         {moods?.thinking && <Speaker mood="think" say={{ line: 'Thinking…', sub: 'reading your message' }} />}
-        {!scope && !noLive && <LiveLine sessionId={sessionId} onGrow={scrollToBottom} />}
+        {!scope && !noLive && <LiveLine sessionId={sessionId} onGrow={scrollToBottom} chat={chat} />}
         {tail}
       </div>
     </div>
@@ -746,6 +748,12 @@ const Item = memo(function Item({
               Goal
             </div>
           )}
+          {item.via && (
+            <div className="msgMode notch" title="Sent from Junior in the notch, without opening the app">
+              {item.via === 'voice' ? <Mic size={11} aria-hidden="true" /> : <Keyboard size={11} aria-hidden="true" />}
+              {VIA_LABEL[item.via]}
+            </div>
+          )}
           <MessageAttachments images={item.images} files={item.files} />
           {withMentionLabels(item.text, item.mentions, refs, onRef)}
           {item.mentions && item.mentions.length > 0 && (
@@ -770,6 +778,17 @@ const Item = memo(function Item({
         </div>
       )
     case 'assistant':
+      // A DM reads as a chat: each paragraph of the reply is its own message.
+      if (chat)
+        return (
+          <div className="msg assistant chatMsgs">
+            {splitMessages(item.text).map((part, i) => (
+              <div className="chatMsg" key={i}>
+                <Markdown text={part} refs={refs} onRef={onRef} />
+              </div>
+            ))}
+          </div>
+        )
       return (
         <div className="msg assistant">
           <Markdown text={item.text} refs={refs} onRef={onRef} />
@@ -894,12 +913,23 @@ function relayNote(d: 'verbatim' | 'reworded' | undefined): string {
  * burst of token deltas re-renders this node alone. The rest of the transcript
  * is untouched between committed messages.
  */
-function LiveLine({ sessionId, onGrow }: { sessionId: string; onGrow: () => void }) {
+function LiveLine({ sessionId, onGrow, chat }: { sessionId: string; onGrow: () => void; chat?: boolean }) {
   const text = useLiveText(sessionId)
   useLayoutEffect(() => {
     if (text) onGrow()
   }, [text, onGrow])
-  if (!text) return null
+  // "(quiet)" is never shown, not even half-written.
+  if (!text || (chat && QUIET_REPLY.startsWith(text.trim().toLowerCase()))) return null
+  if (chat)
+    return (
+      <div className="msg assistant chatMsgs live">
+        {splitMessages(text).map((part, i) => (
+          <div className="chatMsg" key={i}>
+            <Markdown text={part} />
+          </div>
+        ))}
+      </div>
+    )
   return (
     <div className="msg assistant live">
       <Markdown text={text} />

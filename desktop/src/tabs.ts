@@ -348,6 +348,24 @@ export class WorkspaceTabsHost {
     this.command(win, 'open-menu')
   }
 
+  /**
+   * Take a workspace's tab to one page of the app: a hash route (`/agents/junior`,
+   * or a session's id). The tab opens or comes forward first; '' = the one in
+   * front. Routes are hash routes, so an awake page only needs its hash set.
+   */
+  go(win: BrowserWindow, workspace: string, route: string) {
+    const id = workspace || this.frontWorkspace(win)
+    if (!id) return
+    const hash = `#${route}`
+    const awake = this.views.get(id)
+    // Asleep or never opened: it loads straight onto the page.
+    if (!awake) this.urls.set(id, new URL(`w/${encodeURIComponent(id)}/${hash}`, this.deps.daemonUrl()).href)
+    this.open(win, id)
+    if (awake && !awake.webContents.isDestroyed()) {
+      void awake.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {})
+    }
+  }
+
   /** A shortcut the page in front acts on: ⌘T's menu, ⌘W closing a page tab, ⌘1–9 picking one. */
   command(win: BrowserWindow, c: string) {
     this.frontView(win)?.webContents.send('tabs:command', c)
