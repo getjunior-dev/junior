@@ -6,9 +6,10 @@
  * where there is no chat to sit beside.
  */
 import { createContext, useContext } from 'react'
-import { threadState, type ThreadState } from '../../../core/junior/threads.js'
+import { itemTask, threadState, type ThreadState } from '../../../core/junior/threads.js'
 import type { Mood } from '../../../core/junior/mood.js'
 import { useSessions } from '../hooks.js'
+import { useNeeding } from '../needing.js'
 import { usePersona } from '../junior.js'
 import type { TranscriptItem } from '../transcript.js'
 import { JuniorFace } from './JuniorFace.js'
@@ -96,6 +97,28 @@ export function ThreadCards({ tools }: { tools: readonly TranscriptItem[] }) {
 
 /** A task's state as the user reads it (.docs/v0.20.md decision 2). */
 export const STATE_WORDS: Record<ThreadState, string> = { you: 'Needs you', working: 'Working', blocked: 'Blocked', ready: 'Ready to review', done: 'Done' }
+
+/** A task state's pill tone: orange only for Needs you. */
+const STATE_TONE: Record<ThreadState, string> = { you: 'orange', working: 'blue', blocked: 'red', ready: 'green', done: 'mute' }
+
+/**
+ * An Inbox item's Task, once one exists (core/junior/threads.ts itemTask): "Task: Working".
+ * `link` opens the task (beside Junior's chat in the team layout); `tag` is plain text, for
+ * places that already sit inside a button (an Inbox row).
+ */
+export function ItemTaskLink({ itemId, as = 'link' }: { itemId: string; as?: 'link' | 'tag' }) {
+  const sessions = useSessions()
+  const open = useOpenThread()
+  const task = itemTask(sessions, itemId, useNeeding())
+  if (!task) return null
+  const words = `Task: ${STATE_WORDS[task.state]}`
+  if (as === 'tag') return <span className={`tag taskTag ${task.state}`}>{words}</span>
+  return (
+    <button type="button" className={`pill ${STATE_TONE[task.state]} taskLink`} title="Open the task" onClick={() => open(task.id)}>
+      {words}
+    </button>
+  )
+}
 
 /** Junior's face for a task's state. */
 export const stateMood = (state: ThreadState): Mood => (state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'blocked' ? 'stuck' : state === 'done' ? 'done' : 'hello')

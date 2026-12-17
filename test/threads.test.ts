@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedReason, juniorStatus, juniorThreads, OPEN_FOR_MS, openThreads, pinnedThreads, taskGroups, threadReportLine, threadState, waitingThreads, type ThreadSession } from '../core/junior/threads.js'
+import { blockedReason, itemTask, juniorStatus, juniorThreads, OPEN_FOR_MS, openThreads, pinnedThreads, taskGroups, threadReportLine, threadState, waitingThreads, type ThreadSession } from '../core/junior/threads.js'
 
 const NOW = 1_800_000_000_000
 const dm: ThreadSession = { id: 'dm', title: 'Junior', kind: 'dm', status: 'idle', updatedAt: NOW }
@@ -81,6 +81,37 @@ test('task groups: the five states in sidebar order; done only today; the DM nev
   assert.deepEqual(g.ready.map((t) => t.id), ['ready-new', 'ready-6d'])
   assert.deepEqual(g.doneToday.map((t) => [t.id, t.state]), [['done-today', 'done']])
   assert.equal(g.you[0]!.question, true)
+})
+
+test('task groups: a handed-off Inbox item\'s run (kind task) is a Task, linked to its item; briefs and job runs are not', () => {
+  const rows = [
+    dm,
+    s('fix-ci', { kind: 'task', itemId: 'gh:pr:512', status: 'running' }),
+    s('investigate', { kind: 'task', itemId: 'pd:incident:9', updatedAt: NOW - 2_000 }),
+    s('task-asks', { kind: 'task', itemId: 'gh:pr:512', waiting: true }),
+    s('brief', { kind: 'brief', itemId: 'gh:pr:512', status: 'running' }),
+    s('job', { kind: 'job-run', status: 'running' }),
+  ]
+  const g = taskGroups(rows, new Set(), NOW)
+  assert.deepEqual(g.working.map((t) => [t.id, t.itemId]), [['fix-ci', 'gh:pr:512']])
+  assert.deepEqual(g.ready.map((t) => [t.id, t.itemId]), [['investigate', 'pd:incident:9']])
+  assert.deepEqual(g.you.map((t) => t.id), ['task-asks'])
+  assert.deepEqual(waitingThreads(rows, new Set(), NOW).map((t) => t.id), ['task-asks'])
+  assert.deepEqual(pinnedThreads([s('p', { kind: 'task', pinned: true })], new Set()).map((t) => t.id), ['p'])
+  assert.ok(openThreads(rows, NOW).some((t) => t.id === 'fix-ci'))
+})
+
+test("an item's Task: the newest task session started for it, with its state; none before one exists", () => {
+  const rows = [
+    s('old-chat', { itemId: 'i1', updatedAt: NOW - 50_000 }),
+    s('run', { kind: 'task', itemId: 'i1', status: 'running', updatedAt: NOW - 1_000 }),
+    s('brief', { kind: 'brief', itemId: 'i1', updatedAt: NOW }),
+    s('other', { kind: 'task', itemId: 'i2', updatedAt: NOW }),
+  ]
+  assert.deepEqual(itemTask(rows, 'i1'), { id: 'run', state: 'working' })
+  assert.deepEqual(itemTask([rows[0]!], 'i1', new Set(['old-chat'])), { id: 'old-chat', state: 'you' })
+  assert.equal(itemTask([rows[2]!], 'i1'), null)
+  assert.equal(itemTask(rows, 'nope'), null)
 })
 
 test('open threads: ready and blocked stay a week, done ones leave', () => {

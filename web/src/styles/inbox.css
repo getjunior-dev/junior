@@ -103,6 +103,8 @@
 .wrow .t .fresh.updated { color: var(--blue); }
 /* a note from ⌘⇧. (FrictionCapture): its label as plain mono text, no chip */
 .wrow .t .tag { flex: none; font-family: var(--mono); font-size: 0.8077rem; color: var(--ash); }
+.wrow .t .taskTag { white-space: nowrap; }
+.wrow .t .taskTag.you { color: var(--orange); }
 .wrow .t .waited { flex: none; font-family: var(--mono); font-size: 0.8462rem; color: var(--ash); }
 .wrow .t .waited.stuck { color: var(--amber); }
 
@@ -170,6 +172,7 @@
   .snzIn { height: 44px; font-size: 16px; }
   .snzGo { height: 36px; }
   .snzGo .kbd { display: none; }
+  .wrow .t .taskTag { display: none; }
 }
 .uiMenuItem .dot.prio1 { background: var(--orange); }
 .uiMenuItem .dot.prio2 { background: var(--yellow); }

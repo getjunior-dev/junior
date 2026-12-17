@@ -44,7 +44,7 @@ import { MOD_LABEL } from '../keys.js'
 
 /**
  * What a tab holds. Every kind but `place` is a *thing*, with a tab of its
- * own; a place (Tasks, PRs, Artifacts, Jobs, Settings) shares the preview tab.
+ * own; a place (Inbox, PRs, Artifacts, Jobs, Settings) shares the preview tab.
  */
 export type TabKind = 'session' | 'terminal' | 'draft' | 'item' | 'artifact' | 'job' | 'job-form' | 'change' | 'place' | 'dm'
 

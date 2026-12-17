@@ -3,7 +3,7 @@
  *
  * - a *thing* gets a tab of its own: Junior's DM, a chat or thread, a work
  *   item or PR, an artifact, a job, a changed file, a terminal, a draft. Its key is a session id, or `<kind>:<id>`.
- * - a *place* (Tasks, PRs, Artifacts, Jobs, Usage, Settings…) shares the one preview
+ * - a *place* (Inbox, PRs, Artifacts, Jobs, Usage, Settings…) shares the one preview
  *   tab, replaced by the next place, until a double-click or starting work in
  *   it keeps it. Its key is `page:<place>`.
  *
@@ -27,7 +27,7 @@ export const JUNIOR_TAB = `dm:${JUNIOR_DM}`
 export type Place = 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | 'terminals' | 'changes' | 'junior'
 
 export const PLACE_LABEL: Record<Place, string> = {
-  inbox: 'Tasks',
+  inbox: 'Inbox',
   prs: 'Pull requests',
   artifacts: 'Artifacts',
   jobs: 'Jobs',

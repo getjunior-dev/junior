@@ -325,7 +325,7 @@ export function CommandPalette({
         : []),
       { id: 'new', section: 'Actions', label: 'New chat', hint: 'n', run: onNewSession },
       { id: 'newterm', section: 'Actions', label: 'New terminal', run: onNewTerminal },
-      { id: 'sync', section: 'Actions', label: 'Sync tasks now', run: onSyncInbox },
+      { id: 'sync', section: 'Actions', label: 'Sync the Inbox now', run: onSyncInbox },
       { id: 'addjob', section: 'Actions', label: 'Add job', run: onAddJob },
       { id: 'help', section: 'Actions', label: 'Keyboard shortcuts', hint: '?', run: onHelp },
       { id: 'friction', section: 'Actions', label: 'Note what annoyed you', hint: frictionKeyLabel(MOD_LABEL), run: onNoteFriction },
@@ -346,7 +346,7 @@ export function CommandPalette({
         ? { id: 'layout', section: 'Actions', label: 'Switch to the classic layout (rail and tabs)', run: () => setLayout('classic') }
         : { id: 'layout', section: 'Actions', label: 'Switch to the team layout (sidebar and one chat)', run: () => setLayout('team') },
       { id: 'scratch', section: 'Actions', label: 'New scratch terminal', hint: '⌃`', run: onNewTerminal },
-      { id: 'inbox', section: 'Pages', label: 'Tasks', hint: 'g i', run: () => onNavigate('/inbox') },
+      { id: 'inbox', section: 'Pages', label: 'Inbox', hint: 'g i', run: () => onNavigate('/inbox') },
       { id: 'sessions', section: 'Pages', label: 'Chats', hint: 'g s', run: () => onNavigate('') },
       { id: 'terminals', section: 'Pages', label: 'Terminals', hint: 'g t', run: () => onNavigate('/terminals') },
       { id: 'jobs', section: 'Pages', label: 'Jobs', hint: 'g j', run: () => onNavigate('/jobs') },

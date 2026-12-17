@@ -106,14 +106,14 @@ export function InboxTabsPanel({ tabs, views, statusCounts, loaded, current, onG
   // Done and All read the server's done list, which the sidebar doesn't hold: no count beats a wrong one.
   const count: Record<InboxView, number | null> = { todo: views.todo.length, doing: views.doing.length, done: null, all: null }
   return (
-    <aside className="panel" aria-label="Tasks">
+    <aside className="panel" aria-label="Inbox">
       <PanelSearch onSearch={onSearch} placeholder="Search items, chats…" />
       <div className="panelBody">
         <div className="panelHead">
-          <span>Tasks</span>
+          <span>Inbox</span>
           <span className="n">{loaded ? open : ''}</span>
           <span className="acts">
-            <button type="button" className="iconBtn sm" title="Add a work item (n)" onClick={onAdd}>
+            <button type="button" className="iconBtn sm" title="Add an item (n)" onClick={onAdd}>
               <Plus size={13} aria-hidden="true" />
             </button>
             <button type="button" className="iconBtn sm" title="Refresh (r)" onClick={onRefresh}>
@@ -121,7 +121,7 @@ export function InboxTabsPanel({ tabs, views, statusCounts, loaded, current, onG
             </button>
           </span>
         </div>
-        <nav aria-label="Task views">
+        <nav aria-label="Inbox views">
           {INBOX_VIEWS.map((v) => {
             const Icon = VIEW_ICON[v]
             const n = count[v]

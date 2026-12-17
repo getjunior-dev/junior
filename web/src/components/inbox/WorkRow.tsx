@@ -1,6 +1,7 @@
 import { MessageCircleQuestion, ShieldQuestion, AlertTriangle, CheckSquare, Square, Sparkles, Check, AlarmClock, MoreHorizontal, ChevronRight, ExternalLink, Play, CalendarDays, UserRound, Undo2, Pencil, ThumbsDown, Trash2, Archive } from 'lucide-react'
 import { useState } from 'react'
 import type { ScoredItem, SessionSummary, InboxAlert } from '../../../../shared/protocol.js'
+import { ItemTaskLink } from '../ThreadCards.js'
 import { rowOpen } from '../../tabs.js'
 import { briefPill } from '../../briefStore.js'
 import { shortAge, ASKS, kindIcon, itemTone, priorityClass, PRIORITY_LABEL, PRIORITY_VALUES } from '../../itemUi.js'
@@ -19,7 +20,7 @@ export const EMPTY_TEXT: Record<InboxRoute, string> = {
   todo: 'Nothing waiting to be started.',
   doing: 'Nothing in progress. Start a chat on an item and it shows here.',
   done: 'Nothing done yet.',
-  all: 'No tasks yet.',
+  all: 'No items yet.',
   snoozed: 'Nothing snoozed.',
   archived: 'Nothing archived.',
 }
@@ -233,6 +234,7 @@ export function WorkRow({
         )}
         <span className="name">{item.title}</span>
         {item.label === 'friction' && <span className="tag">friction</span>}
+        <ItemTaskLink itemId={item.id} as="tag" />
         {signals && <span className="signals">{signals}</span>}
         {dueText && (
           <span

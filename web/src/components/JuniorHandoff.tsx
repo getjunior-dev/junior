@@ -495,7 +495,7 @@ export const JuniorPeople = ({ onNavigate }: Nav) => (
 )
 
 export const JuniorMyWork = ({ onNavigate }: Nav) => (
-  <ItemList section="work" title="My work" aside="assigned to you, or started" empty="Nothing assigned to you or started. Your backlog is in Tasks." onNavigate={onNavigate} />
+  <ItemList section="work" title="My work" aside="assigned to you, or started" empty="Nothing assigned to you or started. Your backlog is in the Inbox." onNavigate={onNavigate} />
 )
 
 /** FYI: you were mentioned, nothing is asked. Read it, or snooze it. */

@@ -87,7 +87,7 @@ import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 
-/** A work item that is a pull request: its tab lights PRs in the sidebar, not Tasks. */
+/** A work item that is a pull request: its tab lights PRs in the sidebar, not the Inbox. */
 const PR_REASONS = new Set(['your-pr', 'review-requested'])
 /** The band's menu reads a thread's own state; the sidebar adds what the day's needs point at. */
 const NO_NEEDS: ReadonlySet<string> = new Set()
@@ -426,9 +426,9 @@ export function App() {
       : route.page === 'session'
           ? { thread: route.id }
           : route.page === 'item'
-            ? (isPr(route.id) ? 'prs' : 'tasks')
+            ? (isPr(route.id) ? 'prs' : 'inbox')
             : route.page === 'inbox'
-              ? 'tasks'
+              ? 'inbox'
               : route.page === 'prs'
                 ? 'prs'
                 : route.page === 'artifacts' || route.page === 'artifact'
@@ -601,7 +601,7 @@ export function App() {
     : route.page === 'junior'
       ? persona.name
       : route.page === 'inbox'
-      ? 'Tasks'
+      ? 'Inbox'
       : route.page === 'settings'
         ? 'Settings'
       : route.page === 'usage'
@@ -745,10 +745,10 @@ export function App() {
             <TeamRail
               needs={needsYou}
               active={sidebarPlace}
-              taskCount={inbox.items.length}
+              inboxCount={inbox.items.length}
               prCount={inbox.items.filter((i) => i.reason === 'your-pr' || i.reason === 'review-requested').length}
               onJunior={() => navigate('/junior')}
-              onPlace={(place) => navigate(place === 'tasks' ? '/inbox' : `/${place}`)}
+              onPlace={(place) => navigate(`/${place}`)}
               onUsage={() => navigate('/usage')}
               onSettings={() => openSettings()}
               system={sideSystem}
@@ -758,12 +758,12 @@ export function App() {
               sessions={sessions}
               pendingSends={pendingActions}
               active={sidebarPlace}
-              taskCount={inbox.items.length}
+              inboxCount={inbox.items.length}
               prCount={inbox.items.filter((i) => i.reason === 'your-pr' || i.reason === 'review-requested').length}
               onJunior={() => navigate('/junior')}
               onThread={(id) => navigate(id)}
               onThreadSide={openThread}
-              onPlace={(place) => navigate(place === 'tasks' ? '/inbox' : `/${place}`)}
+              onPlace={(place) => navigate(`/${place}`)}
               onSearch={() => setPaletteOpen(true)}
               onUsage={() => navigate('/usage')}
               onSettings={() => openSettings()}

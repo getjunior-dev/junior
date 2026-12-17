@@ -1,4 +1,4 @@
-import { Terminal as TerminalIcon, FileText, FileDiff, CalendarClock, ListChecks, GitPullRequest, Settings, Home, Wallet, type LucideProps } from 'lucide-react'
+import { Terminal as TerminalIcon, FileText, FileDiff, CalendarClock, Inbox as InboxIcon, GitPullRequest, Settings, Home, Wallet, type LucideProps } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { RailSection } from '../components/Rail.js'
 import type { TabKind } from '../components/TabBand.js'
@@ -9,7 +9,7 @@ export { JUNIOR_TAB, PLACE_LABEL, isPlaceKey, placeKey, placeOfKey, routeOfKey, 
 
 /** A place's mark in its tab. */
 export const PLACE_ICON: Record<Place, ComponentType<LucideProps>> = {
-  inbox: ListChecks,
+  inbox: InboxIcon,
   prs: GitPullRequest,
   artifacts: FileText,
   jobs: CalendarClock,
@@ -25,7 +25,7 @@ export const MOBILE_SHEETS: readonly RailSection[] = ['inbox', 'sessions', 'term
 export const SHEET_LABEL: Record<RailSection, string> = {
   junior: 'Junior',
   dm: 'Chat',
-  inbox: 'Tasks',
+  inbox: 'Inbox',
   sessions: 'Chats',
   artifacts: 'Artifacts',
   changes: 'Changes',

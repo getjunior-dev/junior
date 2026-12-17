@@ -6,7 +6,7 @@
  * review, Done today (folded). A task is a thread in code (core/junior/threads.ts).
  * Usage and Settings at the bottom.
  */
-import { CalendarClock, ChevronRight, Clock, FileText, GitPullRequest, ListChecks, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronRight, Clock, FileText, GitPullRequest, Inbox, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { findDm } from '../../../core/junior/dms.js'
 import { juniorSays, type SayNeed } from '../../../core/junior/say.js'
@@ -15,6 +15,7 @@ import type { SessionSummary } from '../../../shared/protocol.js'
 import { useInbox } from '../inboxStore.js'
 import { useJuniorDay, usePersona, useYouName } from '../junior.js'
 import { markThreadSeen, useThreadSeen } from '../threadSeen.js'
+import { setNeeding } from '../needing.js'
 import { isWorking } from '../sessionModes.js'
 import { setSidebarCollapsed } from '../layout.js'
 import { JuniorFace } from './JuniorFace.js'
@@ -24,7 +25,7 @@ import { STATE_WORDS, stateMood } from './ThreadCards.js'
 import { relTime } from '../itemUi.js'
 import { MOD_LABEL } from '../keys.js'
 
-export type SidebarPlace = 'junior' | 'tasks' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { thread: string } | null
+export type SidebarPlace = 'junior' | 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { thread: string } | null
 
 type Props = {
   sessions: readonly SessionSummary[]
@@ -34,14 +35,15 @@ type Props = {
   active: SidebarPlace
   /** phone, status and help, when the top bar leaves them to the sidebar's foot */
   system?: ReactNode
-  taskCount: number
+  /** items in the Inbox */
+  inboxCount: number
   prCount: number
   onJunior: () => void
   /** open a task full size, as a tab */
   onThread: (id: string) => void
   /** open a task beside Junior's chat */
   onThreadSide?: (id: string) => void
-  onPlace: (place: 'tasks' | 'prs' | 'artifacts' | 'jobs') => void
+  onPlace: (place: 'inbox' | 'prs' | 'artifacts' | 'jobs') => void
   /** the command palette (⌘K) */
   onSearch: () => void
   onUsage: () => void
@@ -104,6 +106,7 @@ export function TeamSidebar(p: Props) {
   const [dayWin] = useState(() => ({ seenAt: Date.now(), since: new Date().setHours(0, 0, 0, 0), away: false }))
   const { day } = useJuniorDay(dayWin, { open: false })
   const needing = useMemo(() => new Set((day?.needs ?? []).map((r) => r.target.id)), [day])
+  useEffect(() => setNeeding(needing), [needing])
   const wasSeen = useThreadSeen()
   // The thread in front counts as looked at.
   const activeThread = p.active && typeof p.active === 'object' && 'thread' in p.active ? p.active.thread : null
@@ -164,7 +167,7 @@ export function TeamSidebar(p: Props) {
       </button>
 
       <div className="tsPlaces" role="group" aria-label="Places">
-        <Place on={isActive('tasks')} icon={<ListChecks size={17} aria-hidden="true" />} label="Tasks" count={p.taskCount} onClick={() => p.onPlace('tasks')} />
+        <Place on={isActive('inbox')} icon={<Inbox size={17} aria-hidden="true" />} label="Inbox" count={p.inboxCount} onClick={() => p.onPlace('inbox')} />
         <Place on={isActive('prs')} icon={<GitPullRequest size={17} aria-hidden="true" />} label="PRs" title="Pull requests" count={p.prCount} onClick={() => p.onPlace('prs')} />
         <Place on={isActive('artifacts')} icon={<FileText size={17} aria-hidden="true" />} label="Artifacts" onClick={() => p.onPlace('artifacts')} />
         <Place on={isActive('jobs')} icon={<CalendarClock size={17} aria-hidden="true" />} label="Jobs" onClick={() => p.onPlace('jobs')} />
@@ -436,10 +439,11 @@ function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
 export function TeamRail(p: {
   needs: number
   active: SidebarPlace
-  taskCount: number
+  /** items in the Inbox */
+  inboxCount: number
   prCount: number
   onJunior: () => void
-  onPlace: (place: 'tasks' | 'prs' | 'artifacts' | 'jobs') => void
+  onPlace: (place: 'inbox' | 'prs' | 'artifacts' | 'jobs') => void
   onUsage: () => void
   onSettings: () => void
   /** phone, status and help, when the top bar leaves them to the rail's foot */
@@ -448,7 +452,7 @@ export function TeamRail(p: {
   const persona = usePersona()
   const [hover, setHover] = useState(false)
   const on = (place: SidebarPlace) => JSON.stringify(place) === JSON.stringify(p.active)
-  const place = (key: 'tasks' | 'prs' | 'artifacts' | 'jobs', icon: ReactNode, label: string, title: string, count?: number) => (
+  const place = (key: 'inbox' | 'prs' | 'artifacts' | 'jobs', icon: ReactNode, label: string, title: string, count?: number) => (
     <button type="button" className={`trItem${on(key) ? ' on' : ''}`} aria-current={on(key) ? 'page' : undefined} title={title} onClick={() => p.onPlace(key)}>
       {icon}
       <span>{label}</span>
@@ -471,7 +475,7 @@ export function TeamRail(p: {
         {p.needs > 0 && <small className="you">{p.needs}</small>}
       </button>
       <span className="trSep" aria-hidden="true" />
-      {place('tasks', <ListChecks size={18} aria-hidden="true" />, 'Tasks', 'Tasks', p.taskCount)}
+      {place('inbox', <Inbox size={18} aria-hidden="true" />, 'Inbox', 'Inbox', p.inboxCount)}
       {place('prs', <GitPullRequest size={18} aria-hidden="true" />, 'PRs', 'Pull requests', p.prCount)}
       {place('artifacts', <FileText size={18} aria-hidden="true" />, 'Artifacts', 'Artifacts')}
       {place('jobs', <CalendarClock size={18} aria-hidden="true" />, 'Jobs', 'Jobs')}

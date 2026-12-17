@@ -36,6 +36,7 @@ import { useItemTasks } from './item/useItemTasks.js'
 import { ItemVerdict } from './item/ItemVerdict.js'
 import { NeedsYou } from './item/NeedsYou.js'
 import { ItemSessionsTab } from './item/ItemSessionsTab.js'
+import { ItemTaskLink } from './ThreadCards.js'
 import { ItemActivity, sendsOf } from './item/ItemActivity.js'
 import { SupervisionLine } from './item/SupervisionLine.js'
 
@@ -433,7 +434,7 @@ export function ItemPage({ id, onDispatch, onNavigate, onDirty }: Props) {
               </>
             ) : (
               <>
-                This task is not in your tasks any more. <a href="#/inbox">Back to Tasks</a>
+                This item is not in your Inbox any more. <a href="#/inbox">Back to the Inbox</a>
               </>
             )}
           </div>
@@ -499,6 +500,7 @@ export function ItemPage({ id, onDispatch, onNavigate, onDirty }: Props) {
         <h1 className="display md">{item.title}</h1>
 
         <div className="chipRow">
+          <ItemTaskLink itemId={item.id} />
           {item.flow && <FlowPopover key={`${item.flow.stage}:${item.flow.turn}`} itemId={item.id} flow={item.flow} onSaved={() => setEventsRev((n) => n + 1)} />}
           {item.flow?.broken && <span className="pill red">{item.flow.broken}</span>}
           <span className="pill mono">↑ {Math.round(item.score)}</span>
