@@ -88,6 +88,8 @@ export type Route =
   /** `#/usage`: what Claude Code has cost on this machine */
   | { page: 'usage' }
   | { page: 'artifact'; id: string }
+  /** `#/channel/<slug>`: one channel: its tasks, instructions, files and notes */
+  | { page: 'channel'; id: string }
   | { page: 'changes' }
   /** `#/change/<checkoutId>/<encoded path>`: one changed file: its diff, and an editor (a project id = its main checkout) */
   | { page: 'change'; checkoutId: string; path: string }
@@ -148,6 +150,7 @@ function parseRoute(hash: string): Route {
   if (hash.startsWith('/artifact/')) return { page: 'artifact', id: hash.slice('/artifact/'.length) }
   // Team runs are gone: a run folder's old link lands on Junior's page, with the goals.
   if (hash.startsWith('/run/')) return { page: 'goals' }
+  if (hash.startsWith('/channel/')) return { page: 'channel', id: hash.slice('/channel/'.length) }
   if (hash === '/prs') return { page: 'prs' }
   // Usage was a settings tab; its old link still opens it.
   if (hash === '/usage' || hash === '/settings/usage') return { page: 'usage' }

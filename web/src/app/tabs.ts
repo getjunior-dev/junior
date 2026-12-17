@@ -40,7 +40,7 @@ export const draftKey = (id: string) => `draft:${id}`
 export const draftRoute = (id: string) => `/new/${id}`
 
 /** Things whose tab is named from a store (or remembered), not from a live session or shell. */
-const DOC_KINDS: readonly TabKind[] = ['item', 'artifact', 'job', 'job-form', 'change', 'dm']
+const DOC_KINDS: readonly TabKind[] = ['item', 'artifact', 'job', 'job-form', 'change', 'dm', 'channel']
 
 export function kindOfKey(key: string): TabKind | null {
   const cut = key.indexOf(':')
@@ -71,6 +71,7 @@ export const GENERIC: Record<TabKind, string> = {
   change: 'File',
   place: 'Page',
   dm: 'Junior',
+  channel: 'Channel',
 }
 
 /**
@@ -91,6 +92,7 @@ export function sectionOf(route: Route): RailSection | null {
     case 'home':
     case 'session':
     case 'draft':
+    case 'channel':
       return 'sessions'
     case 'terminal':
     case 'terminals':

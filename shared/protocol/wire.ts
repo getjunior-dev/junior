@@ -188,6 +188,8 @@ export type ClientMessage =
       dm?: boolean
       /** The work item this session is dispatched for, recorded as a `dispatch` link. */
       itemId?: string
+      /** The channel (slug) the task belongs to: it loads that channel's context, and runs in its project when no folder is picked. */
+      channel?: string
       /** The first message came from the notch (core/junior/notch.ts). */
       via?: import('../../core/junior/notch.js').MessageVia
     }
@@ -340,6 +342,8 @@ export type ServerMessage =
   | { type: 'approvals_changed' }
   /** Learnings changed (proposed, kept, edited, forgotten, expired): Junior's notebook refetches. */
   | { type: 'learnings_changed' }
+  /** a channel was created or edited, or its files or notes changed: refetch /api/channels */
+  | { type: 'channels_changed' }
   /** Pinned notes changed (Junior pinned one, the user unpinned one): GET /api/pins again. */
   | { type: 'pins_changed' }
   /** The workspace's Junior persona changed (About me, or a chat's set_reply_style), the whole persona. */

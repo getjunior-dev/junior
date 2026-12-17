@@ -49,6 +49,7 @@ import { itemWriteRoutes } from './routes/items-write.js'
 import { taskRoutes } from './routes/tasks.js'
 import { approvalRoutes } from './routes/approvals.js'
 import { learningRoutes } from './routes/learnings.js'
+import { channelRoutes } from './routes/channels.js'
 import { memoryRoutes } from './routes/memory.js'
 import { accountRoutes } from './routes/account.js'
 import { pinRoutes } from './routes/pins.js'
@@ -103,6 +104,7 @@ const server = http.createServer(async (req, res) => {
   if (await learningRoutes(scoped)) return
   if (await pinRoutes(scoped)) return
   if (await memoryRoutes(scoped)) return
+  if (await channelRoutes(scoped)) return
   if (await settingsRoutes(scoped)) return
   if (await libraryRoutes(scoped)) return
   if (await artifactFileRoutes(scoped)) return

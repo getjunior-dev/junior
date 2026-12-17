@@ -15,7 +15,7 @@ export type TabRoute =
   | { page: 'home' | 'goals' | 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | 'terminals' | 'changes' }
   | { page: 'junior'; tab?: string }
   | { page: 'dm' | 'junior-about' }
-  | { page: 'session' | 'draft' | 'terminal' | 'item' | 'artifact' | 'job'; id: string }
+  | { page: 'session' | 'draft' | 'terminal' | 'item' | 'artifact' | 'job' | 'channel'; id: string }
   | { page: 'job-form'; id: string | null }
   | { page: 'change'; checkoutId: string; path: string }
 
@@ -67,6 +67,8 @@ export function tabKeyOf(route: TabRoute, team: boolean): string | null {
       return `artifact:${route.id}`
     case 'job':
       return `job:${route.id}`
+    case 'channel':
+      return `channel:${route.id}`
     case 'job-form':
       return `job-form:${route.id ?? 'new'}`
     case 'change':
@@ -106,6 +108,8 @@ export function routeOfKey(key: string, team: boolean): string {
       return id === 'new' ? '/jobs/new' : `/jobs/${encodeURIComponent(id)}/edit`
     case 'change':
       return `/change/${id}`
+    case 'channel':
+      return `/channel/${id}`
     case 'dm':
       // Only Junior's DM is left; an old agent DM's tab opens Junior's.
       return team ? '/junior' : '/dm'

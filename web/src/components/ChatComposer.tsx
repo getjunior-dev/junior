@@ -107,6 +107,8 @@ export type NewSession = {
   mentions?: Mention[]
   /** the work item this session is dispatched for (recorded as a link) */
   itemId?: string
+  /** the channel (slug) the task starts in */
+  channel?: string
   /** an existing worktree to run in */
   checkoutId?: string
   /** a new worktree to make, then run in */
@@ -459,6 +461,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
               ...(files ? { files } : {}),
               mentions,
               ...(draft.itemId ? { itemId: draft.itemId } : {}),
+              ...(draft.channel ? { channel: draft.channel } : {}),
               ...(existing
                 ? { checkoutId: existing.id }
                 : isNew

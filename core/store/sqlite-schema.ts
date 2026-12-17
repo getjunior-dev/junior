@@ -146,6 +146,8 @@ export function ensureDurableSchema(db: DatabaseSync) {
   // Tasks (.docs/v0.20.md): Done is the one stored state; blocked_on is what the thread said it waits on.
   ensure('sessions', 'done_at', 'done_at INTEGER', s)
   ensure('sessions', 'blocked_on', 'blocked_on TEXT', s)
+  // Channels (.docs/v0.20.md decision 6): the channel slug a task belongs to; null = no channel.
+  ensure('sessions', 'channel', 'channel TEXT', s)
 
   ensure('sessions', 'project_id', 'project_id TEXT', s)
   ensure('sessions', 'provider', "provider TEXT NOT NULL DEFAULT 'claude'", s)

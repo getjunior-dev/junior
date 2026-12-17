@@ -10,14 +10,15 @@
  */
 import { renameSession } from '@anthropic-ai/claude-agent-sdk'
 import type { StoredSession } from '../../core/store/types.js'
-import type { Project } from '../../shared/protocol.js'
+import type { Channel, Project } from '../../shared/protocol.js'
+import { readChannel } from '../channels.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
 import { cleanSessionName, sameName } from '../../core/sessions/names.js'
 import type { WorkspaceRuntime } from '../workspace/runtime.js'
 import { broadcastSessionList } from '../ws/send.js'
 import { log } from '../log.js'
 import { errText } from '../errors.js'
-import { checkoutById, makeWorktree } from './checkouts.js'
+import { checkoutById, mainCheckout, makeWorktree } from './checkouts.js'
 import { copyForwardedFiles, readForwarded, type ForwardedAttachments } from '../attachments.js'
 import { lastReplyText } from './mentions.js'
 import { createSession, getOrRevive } from './sessions.js'
@@ -28,7 +29,7 @@ export const MAX_STARTED_PER_CALL = 6
 /** A backstop on two chats messaging each other forever: messages one session may send per hour. */
 const MAX_MESSAGES_PER_HOUR = 30
 
-export type StartSpec = { name: string; title?: string; prompt: string; mode?: 'normal' | 'plan'; worktree?: string; attachments?: string[] }
+export type StartSpec = { name: string; title?: string; prompt: string; mode?: 'normal' | 'plan'; worktree?: string; attachments?: string[]; channel?: string }
 
 const sent = new WeakMap<WorkspaceRuntime, Map<string, number[]>>()
 
@@ -67,7 +68,7 @@ export async function setSessionNameOp(rt: WorkspaceRuntime, sessionId: string, 
 }
 
 /** Start one chat per spec, each opened with its prompt as a message from `parentId`. */
-export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, specs: StartSpec[]): Promise<({ id: string; name: string; title: string } | { name: string; error: string })[]> {
+export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, specs: StartSpec[]): Promise<({ id: string; name: string; title: string; channel?: string } | { name: string; error: string })[]> {
   const parent = rt.rows.get(parentId)
   if (!parent) throw new Error('unknown session')
   if (!specs.length) throw new Error('nothing to start')
@@ -77,6 +78,18 @@ export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, sp
   const dup = names.find((n, i) => names.findIndex((m) => sameName(m, n)) !== i)
   if (dup) throw new Error(`the name "${dup}" is used twice`)
   for (const s of specs) if (!s.prompt.trim()) throw new Error(`"${s.name}" has no prompt`)
+  // Every channel named must exist, before any session does.
+  const channels: (Channel | undefined)[] = []
+  for (const s of specs) {
+    const slug = s.channel?.trim().replace(/^#/, '')
+    if (!slug) {
+      channels.push(undefined)
+      continue
+    }
+    const ch = await readChannel(rt, slug)
+    if (!ch) throw new Error(`"${s.name}": no channel #${slug}; list_channels shows them`)
+    channels.push(ch)
+  }
   // Attachments are read now, before any session exists: a bad path starts none, and a temp file can't vanish meanwhile.
   const forwarded: ForwardedAttachments[] = []
   for (const s of specs) {
@@ -88,11 +101,11 @@ export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, sp
   }
 
   const project = parent.projectId ? (await rt.store.projects.list()).find((p) => p.id === parent.projectId) : undefined
-  const out: ({ id: string; name: string; title: string } | { name: string; error: string })[] = []
+  const out: ({ id: string; name: string; title: string; channel?: string } | { name: string; error: string })[] = []
   for (const [i, spec] of specs.entries()) {
     // One that fails (a worktree that can't be made) is reported, and the rest still start.
     try {
-      out.push(await startOne(rt, parent, project, spec, names[i], forwarded[i]))
+      out.push(await startOne(rt, parent, project, spec, names[i], forwarded[i], channels[i]))
     } catch (err) {
       out.push({ name: names[i], error: errText(err) })
     }
@@ -100,28 +113,41 @@ export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, sp
   return out
 }
 
-async function startOne(rt: WorkspaceRuntime, parent: StoredSession, project: Project | undefined, spec: StartSpec, name: string, forwarded: ForwardedAttachments): Promise<{ id: string; name: string; title: string }> {
-  // Same folder as the parent by default; a branch gets its own worktree, so parallel edits don't collide.
-  let checkout = checkoutById(rt, parent.checkoutId)
+async function startOne(
+  rt: WorkspaceRuntime,
+  parent: StoredSession,
+  parentProject: Project | undefined,
+  spec: StartSpec,
+  name: string,
+  forwarded: ForwardedAttachments,
+  channel?: Channel,
+): Promise<{ id: string; name: string; title: string; channel?: string }> {
+  // A channel with a project runs its tasks there; otherwise the parent's project.
+  const channelProject = channel?.project ? (await rt.store.projects.list()).find((p) => p.id === channel.project) : undefined
+  const project = channelProject ?? parentProject
+  // Same folder as the parent by default (the channel project's main folder when it has one);
+  // a branch gets its own worktree, so parallel edits don't collide.
+  let checkout = channelProject ? mainCheckout(rt, channelProject.id) : checkoutById(rt, parent.checkoutId)
   if (spec.worktree?.trim()) {
     if (!project) throw new Error('this session has no project to make a worktree in')
     checkout = await makeWorktree(rt, project, spec.worktree.trim())
   }
   const title = spec.title?.trim() || name
   // A thread runs like the chat that started it: same model, effort and fast mode.
-  const row = await createSession(rt, title, checkout?.path ?? parent.cwd, parent.model, parent.effort, parent.provider === 'claude' && parent.fastMode === true, chatPermissionMode('claude'), {
+  const row = await createSession(rt, title, checkout?.path ?? channelProject?.path ?? parent.cwd, parent.model, parent.effort, parent.provider === 'claude' && parent.fastMode === true, chatPermissionMode('claude'), {
     spawn: false,
-    projectId: parent.projectId,
+    projectId: channelProject?.id ?? parent.projectId,
     ...(checkout ? { checkoutId: checkout.id } : {}),
     planning: spec.mode === 'plan',
     name,
     startedBy: parent.id,
+    ...(channel ? { channel: channel.slug } : {}),
   })
   broadcastSessionList(rt)
   const files = await copyForwardedFiles(rt.attachmentsDir, row.id, forwarded.files)
   const live = await getOrRevive(rt, row.id)
   void live?.sendUserMessage(spec.prompt.trim(), forwarded.images.length ? forwarded.images : undefined, undefined, { from: parent.name ?? parent.title, fromSession: parent.id, ...(files.length ? { files } : {}) })
-  return { id: row.id, name, title }
+  return { id: row.id, name, title, ...(channel ? { channel: channel.slug } : {}) }
 }
 
 /** Send `text` to the session named `name`, from `fromId`. Revives it if it has stopped. */

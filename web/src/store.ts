@@ -459,6 +459,7 @@ export class Store {
   readonly #approvalsListeners = new Set<() => void>()
   /** Who follows learnings (Junior's notebook, a chat's "Learned: …" lines). */
   readonly #learningsListeners = new Set<() => void>()
+  readonly #channelsListeners = new Set<() => void>()
   /** Who follows today's plan (the Junior page). */
   readonly #todayListeners = new Set<() => void>()
   /** Who follows the browser: the profile list, a tab's remembered state, its downloads (browser.ts). */
@@ -598,6 +599,9 @@ export class Store {
       case 'learnings_changed':
         for (const fn of this.#learningsListeners) fn()
         break
+      case 'channels_changed':
+        for (const fn of this.#channelsListeners) fn()
+        break
       case 'browser_profiles':
       case 'browser_tab':
       case 'browser_download':
@@ -675,6 +679,14 @@ export class Store {
     this.#approvalsListeners.add(fn)
     return () => {
       this.#approvalsListeners.delete(fn)
+    }
+  }
+
+  /** Fires when a channel was created or edited, or its files or notes changed. */
+  onChannelsChanged(fn: () => void): () => void {
+    this.#channelsListeners.add(fn)
+    return () => {
+      this.#channelsListeners.delete(fn)
     }
   }
 

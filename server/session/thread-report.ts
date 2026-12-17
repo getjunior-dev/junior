@@ -15,6 +15,7 @@ import { broadcastSessionList } from '../ws/send.js'
 import { threadReportLine, threadReportSentence } from '../../core/junior/threads.js'
 import type { StoredSession } from '../../core/store/types.js'
 import { isJuniorDm } from '../../core/junior/dms.js'
+import { reportsToDm } from '../../core/junior/channels.js'
 import { errText } from '../errors.js'
 import { log } from '../log.js'
 import { sessionNotice } from './notice.js'
@@ -39,6 +40,11 @@ export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession,
     await noteWorkOp(rt, { sessionId: row.id, title: row.title, said: 'Nothing new.', at: Date.now() }).catch(() => {})
     return
   }
+  // A task in a channel posts up only when it needs the user or is blocked; the rest stays in the channel.
+  if (!reportsToDm(row, 'turn', needsYouIn(rt, row.id))) {
+    await noteWorkOp(rt, { sessionId: row.id, title: row.title, said: threadReportSentence(said), at: Date.now() }).catch(() => {})
+    return
+  }
   const who = await whoOf(rt, row, rt.persona.name)
   // A job's run: the line stays in sight and opens its thread, so every run can be found from the DM.
   await sessionNotice(rt, parent.id, threadReportLine(who, row.title, said), row.jobId ? row.id : undefined)
@@ -55,10 +61,14 @@ export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession,
 export async function reportThreadBlocked(rt: WorkspaceRuntime, row: StoredSession, toolName: string, input: Record<string, unknown>, title?: string, description?: string): Promise<void> {
   const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
   if (!parent || !isJuniorDm(parent)) return
+  if (!reportsToDm(row, 'waiting')) return
   const who = await whoOf(rt, row, rt.persona.name)
   await sessionNotice(rt, parent.id, `${who.replace(/,$/, '')} is waiting on you in "${row.title}".`, row.jobId ? row.id : undefined)
   queueThreadReport(rt, parent.id, { threadId: row.id, title: row.title, who, state: 'blocked', text: blockedText(toolName, input, title, description), at: Date.now() })
 }
+
+/** Whether the task waits on the user right now: held on a prompt or a question. */
+const needsYouIn = (rt: WorkspaceRuntime, id: string): boolean => !!rt.live.get(id)?.waiting
 
 /** Put a thread away: off the open threads, still in its DM's history and the job's runs. */
 async function putAway(rt: WorkspaceRuntime, row: StoredSession): Promise<void> {

@@ -37,6 +37,7 @@ export function useDispatchers({ navigate, pendingDraft, setCreateError, inbox, 
       ...(s.files ? { files: s.files } : {}),
       mentions: s.mentions,
       itemId: s.itemId,
+      ...(s.channel ? { channel: s.channel } : {}),
       checkoutId: s.checkoutId,
       worktree: s.worktree,
     })

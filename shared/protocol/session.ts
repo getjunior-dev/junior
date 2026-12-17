@@ -123,6 +123,8 @@ export type SessionSummary = {
   doneAt?: number
   /** What the task waits on outside you and Junior, when it said (mark_blocked). Absent = nothing. */
   blockedOn?: string
+  /** The channel (slug) this task belongs to. Absent = no channel. */
+  channel?: string
   /** The checkout (folder of the project) the session runs in, stored, never derived from `cwd`. Look it up in `checkouts`. */
   checkoutId?: string
   /** chat (default, absent), job-run, or brief (a headless run that writes an item's brief). */

@@ -1,3 +1,4 @@
+import { isChannelSlug } from '../../core/junior/channels.js'
 import path from 'node:path'
 import { type ClientMessage, type EffortLevel, type ImageAttachment, isEffortLevel, isImageMediaType, isMentionKind, isProviderId, isSessionMode, MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE, MAX_MENTIONS_PER_MESSAGE, type Mention, type QuestionAnswers, REWIND_MESSAGE_ID } from '../../shared/protocol.js'
 import { clampPageLimit } from '../../core/store/event-page.js'
@@ -110,6 +111,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         provider: isProviderId(m.provider) ? m.provider : undefined,
         ...(m.dm === true ? { dm: true } : {}),
         itemId: typeof m.itemId === 'string' && m.itemId ? m.itemId : undefined,
+        ...(isChannelSlug(m.channel) ? { channel: m.channel } : {}),
         ...(isMessageVia(m.via) ? { via: m.via } : {}),
       }
     case 'set_model':

@@ -46,6 +46,8 @@ export type ThreadSession = {
   blockedOn?: string
   /** the Inbox item it works on, when it was started for one */
   itemId?: string
+  /** the channel (slug) it belongs to */
+  channel?: string
 }
 
 export type Thread = {
@@ -65,6 +67,8 @@ export type Thread = {
   doneAt?: number
   /** the Inbox item it works on, when it was started for one */
   itemId?: string
+  /** the channel (slug) it belongs to */
+  channel?: string
 }
 
 /** How long a ready or blocked task stays in the sidebar without being marked done. */
@@ -111,6 +115,7 @@ function toThread(s: ThreadSession, state: ThreadState, dms: ReadonlySet<string>
     ...(state === 'blocked' ? { blockedOn: blockedReason(s) } : {}),
     ...(s.doneAt ? { doneAt: s.doneAt } : {}),
     ...(s.itemId ? { itemId: s.itemId } : {}),
+    ...(s.channel ? { channel: s.channel } : {}),
   }
 }
 

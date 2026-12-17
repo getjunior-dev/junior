@@ -25,6 +25,7 @@ type SessionRow = {
   archived?: number | null
   done_at?: number | null
   blocked_on?: string | null
+  channel?: string | null
   kind: string | null
   job_id: string | null
   run_status: string | null
@@ -77,6 +78,7 @@ const toSession = (r: SessionRow): StoredSession => ({
   ...(r.archived === 1 ? { archived: true } : {}),
   ...(r.done_at ? { doneAt: r.done_at } : {}),
   ...(r.blocked_on ? { blockedOn: r.blocked_on } : {}),
+  ...(r.channel ? { channel: r.channel } : {}),
   kind: r.kind === 'job-run' || r.kind === 'brief' || r.kind === 'goal' || r.kind === 'task' || r.kind === 'dm' ? r.kind : 'chat',
   jobId: r.job_id,
   runStatus: toRunStatus(r.run_status),
@@ -105,10 +107,10 @@ export class SqliteSessions implements SessionStore {
     const checkoutId = s.checkoutId ?? null
     this.db
       .prepare(
-        `INSERT INTO sessions (id, title, cwd, project_id, checkout_id, sdk_session_id, model, effort, fast_mode, planning, ultracode, name, started_by, agent, permission_mode, provider, kind, job_id, run_trigger, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, title, cwd, project_id, checkout_id, sdk_session_id, model, effort, fast_mode, planning, ultracode, name, started_by, agent, permission_mode, provider, kind, job_id, run_trigger, channel, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(s.id, s.title, s.cwd, s.projectId, checkoutId, model, effort, fastMode ? 1 : 0, s.planning ? 1 : 0, s.ultracode ? 1 : 0, s.name ?? null, s.startedBy ?? null, s.agent ?? null, permissionMode, provider, kind, jobId, s.runTrigger ?? null, now, now)
+      .run(s.id, s.title, s.cwd, s.projectId, checkoutId, model, effort, fastMode ? 1 : 0, s.planning ? 1 : 0, s.ultracode ? 1 : 0, s.name ?? null, s.startedBy ?? null, s.agent ?? null, permissionMode, provider, kind, jobId, s.runTrigger ?? null, s.channel ?? null, now, now)
     return {
       id: s.id,
       title: s.title,
@@ -128,6 +130,7 @@ export class SqliteSessions implements SessionStore {
       kind,
       jobId,
       ...(s.runTrigger ? { runTrigger: s.runTrigger } : {}),
+      ...(s.channel ? { channel: s.channel } : {}),
       pinned: false,
       sdkSessionId: null,
       createdAt: now,
@@ -225,6 +228,10 @@ export class SqliteSessions implements SessionStore {
 
   async setArchived(id: string, archived: boolean): Promise<void> {
     this.db.prepare('UPDATE sessions SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id)
+  }
+
+  async setChannel(id: string, channel: string | null): Promise<void> {
+    this.db.prepare('UPDATE sessions SET channel = ? WHERE id = ?').run(channel, id)
   }
 
   async setDone(id: string, doneAt: number | null): Promise<void> {

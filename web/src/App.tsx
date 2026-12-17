@@ -86,6 +86,10 @@ import { JuniorAgentPage } from './components/JuniorAgentPage.js'
 import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
+import { ChannelDialog } from './components/ChannelDialog.js'
+import { ChannelPage } from './components/ChannelPage.js'
+import { channelSetupBrief } from './channels.js'
+import type { Channel } from '../../shared/protocol.js'
 
 /** A work item that is a pull request: its tab lights PRs in the sidebar, not the Inbox. */
 const PR_REASONS = new Set(['your-pr', 'review-requested'])
@@ -139,6 +143,8 @@ export function App() {
   const sessionChanges = useSessionChanges(currentId)
   const [helpOpen, setHelpOpen] = useState(false)
   const [frictionOpen, setFrictionOpen] = useState(false)
+  // The channel form: new (editing null) or edit one.
+  const [channelForm, setChannelForm] = useState<{ open: boolean; editing: Channel | null }>({ open: false, editing: null })
   const [system, setSystem] = useState<{ open: boolean; tab: SystemTab }>({ open: false, tab: 'status' })
   const [composeSignal, setComposeSignal] = useState(0)
   const workspaces = useWorkspaces()
@@ -439,6 +445,8 @@ export function App() {
                       ? 'settings'
                       : route.page === 'usage'
                         ? 'usage'
+                      : route.page === 'channel'
+                        ? { channel: route.id }
                       : null
   // ⌘\ hides and shows the team sidebar.
   useEffect(() => {
@@ -764,6 +772,8 @@ export function App() {
               onThread={(id) => navigate(id)}
               onThreadSide={openThread}
               onPlace={(place) => navigate(`/${place}`)}
+              onChannel={(slug) => navigate(`/channel/${slug}`)}
+              onNewChannel={() => setChannelForm({ open: true, editing: null })}
               onSearch={() => setPaletteOpen(true)}
               onUsage={() => navigate('/usage')}
               onSettings={() => openSettings()}
@@ -879,6 +889,17 @@ export function App() {
               <JobPage key={route.id} id={route.id} onNavigate={navigate} />
             ) : route.page === 'job-form' ? (
               <JobFormPage key={route.id ?? 'new'} id={route.id} onNavigate={navigate} />
+            ) : route.page === 'channel' ? (
+              <ChannelPage
+                key={route.id}
+                slug={route.id}
+                sessions={sessions}
+                onNavigate={navigate}
+                onEdit={(c) => setChannelForm({ open: true, editing: c })}
+                onCreate={create}
+                createError={createError}
+                createStep={createStep}
+              />
             ) : route.page === 'draft' ? (
               currentDraft ? (
                 <NewSessionComposer
@@ -1024,6 +1045,19 @@ export function App() {
 
       <UpdatePrompt />
       {!mobile && <FirstRun navigate={navigate} />}
+
+      <ChannelDialog
+        open={channelForm.open}
+        editing={channelForm.editing}
+        onClose={() => setChannelForm((f) => ({ ...f, open: false }))}
+        onCreated={(c) => navigate(`/channel/${c.slug}`)}
+        onContinue={(c) => {
+          // Junior's chat gets the rest (sharper instructions, a repo, routines): it has the channel tools there.
+          const text = channelSetupBrief(c)
+          const d = draftStore.all().find((x) => x.dm === 'junior') ?? draftStore.create({ dm: 'junior' })
+          create(d.id, { title: persona.name, cwd: '', firstMessage: text }, true)
+        }}
+      />
 
       <CommandPalette
         open={paletteOpen}

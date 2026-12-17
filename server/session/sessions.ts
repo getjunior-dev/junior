@@ -14,6 +14,7 @@ import { claudeHome } from '../library.js'
 import { projectContextPath, workspaceContextPath } from '../context-files.js'
 import { workspaceDir } from '../workspaces.js'
 import { changedFiles, claudeMdPlaces, stampOf, type InstructionStamp } from './instruction-stamp.js'
+import { channelStampFiles } from '../channels.js'
 import type { SessionExtras } from './live-session.js'
 import { checkoutById, mainCheckout, syncCheckouts } from './checkouts.js'
 import { LiveSession } from './live-session.js'
@@ -89,7 +90,7 @@ export async function createSession(
   effort: EffortLevel | null,
   fastMode: boolean,
   permissionMode: PermissionMode | null,
-  opts: { kind?: SessionKind; spawn?: boolean; projectId?: string | null; checkoutId?: string | null; provider?: ProviderId; planning?: boolean; ultracode?: boolean; name?: string; startedBy?: string; jobId?: string; runTrigger?: JobRunTrigger } = {},
+  opts: { kind?: SessionKind; spawn?: boolean; projectId?: string | null; checkoutId?: string | null; provider?: ProviderId; planning?: boolean; ultracode?: boolean; name?: string; startedBy?: string; jobId?: string; runTrigger?: JobRunTrigger; channel?: string } = {},
 ): Promise<StoredSession> {
   const projectId = opts.projectId ?? (await defaultProject(rt))?.id ?? null
   // Every session names its checkout at birth: the one asked for, else its project's main folder.
@@ -113,6 +114,7 @@ export async function createSession(
     ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.jobId ? { jobId: opts.jobId } : {}),
     ...(opts.runTrigger ? { runTrigger: opts.runTrigger } : {}),
+    ...(opts.channel ? { channel: opts.channel } : {}),
   })
   rt.rows.set(row.id, row)
   // spawn: false = a row only; the first message starts it (getOrRevive).
@@ -126,7 +128,7 @@ export async function createSession(
  */
 async function instructionStamp(rt: WorkspaceRuntime, row: StoredSession): Promise<InstructionStamp> {
   const project = row.projectId ? (await rt.store.projects.list()).find((p) => p.id === row.projectId) : undefined
-  const junior = [workspaceContextPath(workspaceDir(rt.meta.id)), ...(project ? [projectContextPath(project.path)] : [])]
+  const junior = [workspaceContextPath(workspaceDir(rt.meta.id)), ...(project ? [projectContextPath(project.path)] : []), ...channelStampFiles(rt.meta.id, row.channel)]
   if (row.provider !== 'claude') return stampOf(junior)
   const { files, ruleDirs } = claudeMdPlaces(row.cwd, claudeHome(rt.envFor('claude')))
   return stampOf([...junior, ...files], ruleDirs)

@@ -24,6 +24,7 @@ import { MEMORY_MAX_BYTES, memoryLine } from '../core/junior/memory.js'
 import { messageSessionOp, sessionByName, sessionReport, startedBy, startSessionsOp } from './session/spawn-ops.js'
 import { MAX_FORWARDED } from './attachments.js'
 import { setThreadBlocked } from './session/task-ops.js'
+import { channelNoteOp, createChannelOp, listChannels, updateChannelOp } from './channels.js'
 
 export const okResult = (text: string) => ({ content: [{ type: 'text' as const, text }] })
 export const errResult = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true })
@@ -646,6 +647,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
                 mode: z.enum(['normal', 'plan']).optional().describe('plan: it plans and waits for the user to approve before editing'),
                 worktree: z.string().optional().describe('a branch name: run in a new worktree on that branch instead of this folder'),
                 attachments: ATTACHMENTS_ARG,
+                channel: z.string().optional().describe("the slug of the channel this task belongs to (list_channels): it loads that channel's instructions and files, runs in its project, and reports here only when it needs the user or is blocked. Leave out when no channel matches."),
               }),
             )
             .min(1)
@@ -656,6 +658,74 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           try {
             const started = await startSessionsOp(rt, sessionId, args.sessions)
             return okResult(JSON.stringify({ started, next: 'message_session to follow up, read_session or list_sessions to see where they stand' }, null, 2))
+          } catch (err) {
+            return errResult(errText(err))
+          }
+        },
+      ),
+      // Channels (server/channels.ts): standing contexts with their own instructions, files and notes.
+      tool('list_channels', "The user's channels: slug, title, project, the instructions and the files, and notes Junior kept.", {}, async () => {
+        try {
+          const list = await listChannels(rt)
+          if (!list.length) return okResult('No channels yet.')
+          return okResult(
+            JSON.stringify(
+              list.map((c) => ({ slug: c.slug, title: c.title, ...(c.project ? { project: c.project } : {}), instructions: c.instructions, files: c.files.map((f) => f.path), notes: c.notes, file: c.path })),
+              null,
+              2,
+            ),
+          )
+        } catch (err) {
+          return errResult(errText(err))
+        }
+      }),
+      tool(
+        'create_channel',
+        "Create a channel: a standing context the user's tasks run in, with its own instructions, files and notes. Before calling, ask the user in ONE message for what you don't know (its purpose, the instructions, files to attach, which repo), each with your suggested answer. Then create it with their answers. Files: tell the user to drop them on the channel page.",
+        {
+          title: z.string().describe('the channel\'s name, short: "Billing", "On-call", "Docs site"'),
+          instructions: z.string().describe('markdown: what this channel is for and how tasks in it should be done'),
+          project: z.string().optional().describe('the project (id or name) its tasks run in; leave out for the default'),
+        },
+        async (args) => {
+          try {
+            const ch = await createChannelOp(rt, args)
+            return okResult(`ok: created #${ch.slug} (${ch.path}). Hand tasks to it with start_session's channel: "${ch.slug}".`)
+          } catch (err) {
+            return errResult(errText(err))
+          }
+        },
+      ),
+      tool(
+        'update_channel',
+        "Change a channel's name, instructions or project. The instructions you pass replace the old ones whole: read them with list_channels first and keep what still holds.",
+        {
+          slug: z.string().describe('the channel\'s slug'),
+          title: z.string().optional(),
+          instructions: z.string().optional().describe('the WHOLE new instructions, markdown'),
+          project: z.string().optional().describe('a project id or name; "" for none'),
+        },
+        async (args) => {
+          try {
+            const { slug, ...edit } = args
+            const ch = await updateChannelOp(rt, slug.replace(/^#/, ''), edit)
+            return okResult(`ok: updated #${ch.slug}`)
+          } catch (err) {
+            return errResult(errText(err))
+          }
+        },
+      ),
+      tool(
+        'channel_note',
+        "Keep a note for a channel, one line in its notes.md, read by every later task in it: a convention, a gotcha, where something lives. Not for facts true everywhere (remember) or how the user wants work done (propose_learning).",
+        {
+          slug: z.string().describe('the channel\'s slug; in a channel task, your own channel'),
+          text: z.string().describe('the note, one plain line'),
+        },
+        async (args) => {
+          try {
+            const line = await channelNoteOp(rt, args.slug.replace(/^#/, ''), args.text)
+            return okResult(`ok: noted ${line}`)
           } catch (err) {
             return errResult(errText(err))
           }

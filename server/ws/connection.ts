@@ -32,6 +32,7 @@ import { checkModelChoice } from '../workspace/probes.js'
 import { rewindFilesOp } from '../session/rewind-ops.js'
 import { recipeFirstMessage } from '../jobs/ops.js'
 import { setThreadDone } from '../session/task-ops.js'
+import { readChannel } from '../channels.js'
 
 export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void {
   const url = new URL(req.url ?? '/ws', `http://localhost:${PORT}`)
@@ -84,6 +85,10 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
             msg.provider = 'claude'
             msg.itemId = undefined
           }
+          // A task in a channel: the channel must exist, and it runs in the channel's project when no folder was picked.
+          const channel = msg.channel && !msg.dm ? await readChannel(rt, msg.channel) : null
+          if (msg.channel && !msg.dm && !channel) throw new Error(`no channel #${msg.channel}`)
+          if (channel?.project && !msg.checkoutId && !msg.worktree && !msg.cwd && !msg.projectId) msg.projectId = channel.project
           // A checkout names both the folder and the project; it must still be there.
           let checkout = msg.checkoutId ? rt.checkouts.get(msg.checkoutId) : undefined
           if (msg.checkoutId && checkout?.state !== 'active') throw new Error('that checkout is gone — pick another folder')
@@ -117,6 +122,7 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
               planning: msg.mode === 'plan' && (msg.provider ?? 'claude') === 'claude',
               ultracode: msg.mode === 'ultracode' && (msg.provider ?? 'claude') === 'claude',
               ...(msg.dm ? { kind: 'dm' as const } : {}),
+              ...(channel ? { channel: channel.slug } : {}),
             },
           )
           // Dispatched from an item: the link is what the item page shows as "sessions".

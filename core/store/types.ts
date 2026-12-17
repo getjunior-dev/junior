@@ -87,6 +87,8 @@ export type StoredSession = {
   doneAt?: number
   /** What the thread said it waits on, outside the user and Junior (CI, a reviewer). Cleared when a turn starts. */
   blockedOn?: string
+  /** The channel (slug) the task belongs to (.docs/v0.20.md decision 6); absent = no channel. */
+  channel?: string
   /** chat (default) or job-run. */
   kind: SessionKind
   /** the job this run belongs to, for job-run sessions. */
@@ -137,6 +139,8 @@ export type NewSession = {
   kind?: SessionKind
   jobId?: string | null
   runTrigger?: JobRunTrigger
+  /** the channel (slug) it belongs to; omitted = no channel */
+  channel?: string | null
 }
 
 export type StoredEvent = {
@@ -188,6 +192,8 @@ export interface SessionStore {
   setPinned(id: string, pinned: boolean): Promise<void>
   /** Put a session away (off the open threads) or bring it back. */
   setArchived(id: string, archived: boolean): Promise<void>
+  /** Move a task into a channel (slug) or out of every channel (null). */
+  setChannel(id: string, channel: string | null): Promise<void>
   /** Mark a task done (epoch ms) or reopen it (null). */
   setDone(id: string, doneAt: number | null): Promise<void>
   /** Record what a thread is blocked on, or clear it (null). */

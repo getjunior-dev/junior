@@ -7,6 +7,7 @@ import { useArtifacts } from '../artifactStore.js'
 import { GENERIC, JUNIOR_TAB, isPlaceKey, kindOfKey, sectionOf, tabKeyOf } from './tabs.js'
 import { findDm } from '../../../core/junior/dms.js'
 import { usePersona } from '../junior.js'
+import { useChannels } from '../channels.js'
 import { needsYouText } from '../inboxTabs.js'
 import { isWorking } from '../sessionModes.js'
 import type { TabsApi } from './types.js'
@@ -41,6 +42,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
 
   // Junior's DM tab is named after Junior, and lights up like a chat's.
   const persona = usePersona()
+  const { channels } = useChannels()
 
   /** The live name for a document tab, or null while its store is still cold. */
   const liveTitle = useCallback(
@@ -49,6 +51,10 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       if (key.startsWith('item:')) return inbox.items.find((i) => i.id === id)?.title ?? null
       if (key.startsWith('artifact:')) return artifacts.artifacts.find((a) => a.id === id)?.title ?? null
       if (key.startsWith('dm:')) return persona.name
+      if (key.startsWith('channel:')) {
+        const c = channels?.find((x) => x.slug === id)
+        return c ? `#${c.slug}` : null
+      }
       if (key.startsWith('job:')) return jobTitles.get(id) ?? null
       if (key.startsWith('job-form:')) return id === 'new' ? 'New job' : jobTitles.get(id) ?? null
       if (key.startsWith('change:')) {
@@ -58,7 +64,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       }
       return null
     },
-    [inbox.items, artifacts.artifacts, jobTitles, persona.name],
+    [inbox.items, artifacts.artifacts, jobTitles, persona.name, channels],
   )
 
   /** A document tab: its best known name, no project dot, nothing running. */

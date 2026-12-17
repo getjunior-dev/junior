@@ -8,6 +8,7 @@ import {
   FileDiff,
   FileText,
   GitBranch,
+  Hash,
   MessageSquare,
   PanelLeftOpen,
   PenLine,
@@ -46,7 +47,7 @@ import { MOD_LABEL } from '../keys.js'
  * What a tab holds. Every kind but `place` is a *thing*, with a tab of its
  * own; a place (Inbox, PRs, Artifacts, Jobs, Settings) shares the preview tab.
  */
-export type TabKind = 'session' | 'terminal' | 'draft' | 'item' | 'artifact' | 'job' | 'job-form' | 'change' | 'place' | 'dm'
+export type TabKind = 'session' | 'terminal' | 'draft' | 'item' | 'artifact' | 'job' | 'job-form' | 'change' | 'place' | 'dm' | 'channel'
 
 const ICON: Record<TabKind, ComponentType<LucideProps>> = {
   session: MessageSquare,
@@ -59,6 +60,7 @@ const ICON: Record<TabKind, ComponentType<LucideProps>> = {
   change: FileDiff,
   place: ListChecks,
   dm: Bot,
+  channel: Hash,
 }
 
 export type OpenTab = {

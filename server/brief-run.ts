@@ -7,6 +7,7 @@ import { worklogFor } from './worklog-ops.js'
 import { memoryAppend } from '../core/junior/memory.js'
 import { memoryForPrompt } from './memory-ops.js'
 import { pinsForPrompt } from './pins-ops.js'
+import { channelPromptFor, channelsPromptForDm } from './channels.js'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
@@ -104,7 +105,9 @@ export async function extrasFor(rt: WorkspaceRuntime, row: StoredSession): Promi
       const now = Date.now()
       const coordinator = coordinatorAppend({ juniorName: rt.persona.name, pins: await pinsForPrompt(rt, now) })
       const worklog = worklogAppend(await worklogFor(rt, now), now)
-      return { systemAppend: `${identity}${coordinator}${memory}${worklog}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row) }, disallowedTools: [...COORDINATOR_DISALLOWED], ...compact }
+      // The channels, one line each, so a hand-off goes to the one whose purpose matches (or none).
+      const channels = await channelsPromptForDm(rt)
+      return { systemAppend: `${identity}${coordinator}${channels}${memory}${worklog}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row) }, disallowedTools: [...COORDINATOR_DISALLOWED], ...compact }
     }
     // A thread started from Junior's DM leads each reply with the sentence that DM shows.
     const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
@@ -114,7 +117,9 @@ export async function extrasFor(rt: WorkspaceRuntime, row: StoredSession): Promi
     const jobMcp: Record<string, ReturnType<typeof makeJobThreadMcp>> = job ? { job: makeJobThreadMcp(rt, job, row.id) } : {}
     const cap = rt.jobThreads.get(row.id)?.maxBudgetUsd
     const jobCap = cap != null ? { maxBudgetUsd: cap } : {}
-    return { systemAppend: `${identity}${thread}${memory}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row), ...jobMcp }, ...jobCap, ...compact }
+    // A task in a channel: that channel's instructions, notes and file list, and nothing from any other.
+    const channel = await channelPromptFor(rt, row)
+    return { systemAppend: `${identity}${thread}${channel}${memory}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row), ...jobMcp }, ...jobCap, ...compact }
   }
   // A babysit task's session: its submit_task tool, its per-task budget, the headless contract last.
   const taskRun = rt.taskRuns.get(row.id)

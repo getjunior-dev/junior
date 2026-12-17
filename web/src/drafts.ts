@@ -19,6 +19,8 @@ export type Draft = {
   mentions?: Mention[]
   /** the work item this draft dispatches; recorded as a link when the session starts */
   itemId?: string
+  /** the channel (slug) the task starts in: started from a channel page */
+  channel?: string
   /** run in this existing checkout (a worktree) instead of the project's main folder */
   checkoutId?: string
   /** run in a new worktree on this branch, set = "New worktree" is picked; wins over checkoutId */
@@ -35,6 +37,8 @@ export type Draft = {
   home?: true
   /** Junior's empty DM box at home (`junior`): never a tab, never listed, like `home` */
   dm?: string
+  /** a channel page's box (its slug): never a tab, never listed, like `home` */
+  channelBox?: string
   createdAt: number
 }
 
@@ -47,7 +51,7 @@ let listed: readonly Draft[] = []
 const listeners = new Set<() => void>()
 
 function notify() {
-  listed = drafts.filter((d) => !d.home && !d.dm)
+  listed = drafts.filter((d) => !d.home && !d.dm && !d.channelBox)
   for (const fn of listeners) fn()
 }
 
@@ -123,12 +127,12 @@ export const draftStore = {
 
   /** An untouched draft: `n` focuses it rather than stacking blank tabs. */
   findEmpty(): Draft | undefined {
-    return drafts.find((d) => !d.home && !d.dm && !d.text.trim() && !d.label && !d.intent && !d.thread)
+    return drafts.find((d) => !d.home && !d.dm && !d.channelBox && !d.text.trim() && !d.label && !d.intent && !d.thread && !d.channel)
   },
 
   /** An untouched "New job" draft, reused like an empty session draft. */
   findEmptyJob(): Draft | undefined {
-    return drafts.find((d) => !d.home && !d.dm && !d.text.trim() && d.intent === 'job')
+    return drafts.find((d) => !d.home && !d.dm && !d.channelBox && !d.text.trim() && d.intent === 'job')
   },
 }
 
@@ -160,5 +164,16 @@ export function useDmDraft(): Draft | null {
   useEffect(() => {
     if (!d) draftStore.create({ dm: 'junior' })
   }, [d])
+  return d
+}
+
+/** A channel page's box: one draft per channel, starting tasks in it (and in its project's folder, when it has one). */
+export function useChannelDraft(slug: string, cwd: string | undefined): Draft | null {
+  const all = useSyncExternalStore(draftStore.subscribe, draftStore.all)
+  const d = all.find((x) => x.channelBox === slug) ?? null
+  useEffect(() => {
+    if (!d) draftStore.create({ channelBox: slug, channel: slug, ...(cwd ? { cwd } : {}) })
+    else if (cwd && !d.cwd) draftStore.update(d.id, { cwd })
+  }, [d, slug, cwd])
   return d
 }

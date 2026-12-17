@@ -4,13 +4,18 @@
  * line (core/junior/say.ts), then pinned tasks, then every task grouped by
  * its state (.docs/v0.20.md decision 2): Needs you, Working, Blocked, Ready to
  * review, Done today (folded). A task is a thread in code (core/junior/threads.ts).
+ * Then Channels (decision 6): `# title` rows with their open tasks and an
+ * orange dot when one needs you; `+` opens the channel form. The task groups
+ * stay global: a task in a channel carries a small `# slug` tag.
  * Usage and Settings at the bottom.
  */
-import { CalendarClock, ChevronRight, Clock, FileText, GitPullRequest, Inbox, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronRight, Clock, FileText, GitPullRequest, Inbox, PanelLeft, Plus, Search, Settings, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { findDm } from '../../../core/junior/dms.js'
 import { juniorSays, type SayNeed } from '../../../core/junior/say.js'
 import { openThreads, pinnedThreads, taskGroups, waitingThreads, THREADS_SHOWN, type Thread, type ThreadState } from '../../../core/junior/threads.js'
+import { channelCounts } from '../../../core/junior/channels.js'
+import { useChannels } from '../channels.js'
 import type { SessionSummary } from '../../../shared/protocol.js'
 import { useInbox } from '../inboxStore.js'
 import { useJuniorDay, usePersona, useYouName } from '../junior.js'
@@ -25,7 +30,7 @@ import { STATE_WORDS, stateMood } from './ThreadCards.js'
 import { relTime } from '../itemUi.js'
 import { MOD_LABEL } from '../keys.js'
 
-export type SidebarPlace = 'junior' | 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { thread: string } | null
+export type SidebarPlace = 'junior' | 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { thread: string } | { channel: string } | null
 
 type Props = {
   sessions: readonly SessionSummary[]
@@ -44,6 +49,10 @@ type Props = {
   /** open a task beside Junior's chat */
   onThreadSide?: (id: string) => void
   onPlace: (place: 'inbox' | 'prs' | 'artifacts' | 'jobs') => void
+  /** open a channel's page */
+  onChannel: (slug: string) => void
+  /** the channel form, to make one */
+  onNewChannel: () => void
   /** the command palette (⌘K) */
   onSearch: () => void
   onUsage: () => void
@@ -125,6 +134,9 @@ export function TeamSidebar(p: Props) {
     const drop = (xs: Thread[]) => xs.filter((t) => !above.has(t.id))
     return { you: drop(g.you), working: drop(g.working), blocked: drop(g.blocked), ready: drop(g.ready), doneToday: drop(g.doneToday) }
   }, [p.sessions, needing, now, pinned])
+  // Channels: open tasks per channel, from every task (pinned ones too), and whether one needs you.
+  const { channels } = useChannels()
+  const counts = useMemo(() => channelCounts(taskGroups(p.sessions, needing, now)), [p.sessions, needing, now])
   const handedOff = useHandedOff(threads, persona.name)
   const firstOpen = useFirstOpenToday()
 
@@ -234,6 +246,41 @@ export function TeamSidebar(p: Props) {
         <TaskGroup state="done" label="Done today" rows={groups.doneToday} active={activeThread} menu={menu} onOpen={p.onThread} folded />
 
         {!anyTask && <p className="tsEmpty tsNoTasks">No tasks yet. Hand {persona.name} one in its chat.</p>}
+
+        <section className="tsChannels" aria-label="Channels">
+          <div className="tsLabel">
+            <span className="tsGrow">Channels</span>
+            <button type="button" className="tsLabelBtn" title="New channel" aria-label="New channel" onClick={p.onNewChannel}>
+              <Plus size={13} aria-hidden="true" />
+            </button>
+          </div>
+          {(channels ?? []).map((c) => {
+            const n = counts.get(c.slug)
+            const on = isActive({ channel: c.slug })
+            return (
+              <button
+                key={c.slug}
+                type="button"
+                className={`tsThread tsChan${on ? ' on' : ''}`}
+                aria-current={on ? 'page' : undefined}
+                title={`#${c.slug} · ${c.title}${n ? ` · ${n.open} open${n.needsYou ? ', needs you' : ''}` : ''}`}
+                onClick={() => p.onChannel(c.slug)}
+              >
+                <span className="tsHash" aria-hidden="true">
+                  #
+                </span>
+                <span className="tsTitle">{c.title}</span>
+                {n?.needsYou && <span className="tsChanDot" aria-label="needs you" />}
+                {!!n?.open && <span className="tsChanN">{n.open}</span>}
+              </button>
+            )
+          })}
+          {channels && channels.length === 0 && (
+            <button type="button" className="tsEmpty tsChanEmpty" onClick={p.onNewChannel}>
+              A channel keeps instructions and files for one kind of work.
+            </button>
+          )}
+        </section>
       </div>
 
       <div className="tsFoot">
@@ -256,6 +303,15 @@ const WASH = wash(4)
 const DOT_INKS = ['--dot-wash-top', '--dot-wash-bottom']
 
 const ago = (ms: number) => (Date.now() - ms < 45_000 ? 'now' : relTime(ms))
+
+/** A task's channel, small, after its title. */
+function ChanTag({ slug }: { slug: string }) {
+  return (
+    <span className="tsChanTag" title={`In #${slug}`}>
+      #{slug}
+    </span>
+  )
+}
 
 function Typing() {
   return (
@@ -354,6 +410,7 @@ function TaskGroup({
                   <span className="tsTitle">{t.title}</span>
                   {t.blockedOn && <span className="tsWhy">{t.blockedOn}</span>}
                 </span>
+                {t.channel && <ChanTag slug={t.channel} />}
                 {state === 'working' && <Typing />}
               </button>,
             )
@@ -385,6 +442,7 @@ function ThreadRow({ t, who, active, onOpen, ...rest }: RowProps) {
         <span className="tsL1">
           {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
           <b>{t.title}</b>
+          {t.channel && <ChanTag slug={t.channel} />}
           <small>{ago(t.updatedAt)}</small>
         </span>
         <span className="tsL2">
@@ -420,6 +478,7 @@ function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
         <span className="tsL1">
           {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
           <b>{t.title}</b>
+          {t.channel && <ChanTag slug={t.channel} />}
           {t.state === 'working' && <Typing />}
         </span>
         <span className="tsL2">

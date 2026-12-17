@@ -360,3 +360,16 @@ button.threadCard:hover { background: var(--card); }
 .desktopBar.team { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--hair); }
 .desktopBar.team::after { display: none; }
 .desktopBar.team .dbMain { padding: 0; gap: 0; align-items: stretch; }
+
+/* Channels (.docs/v0.20.md decision 6): `# title` rows under the task groups; open tasks as a count,
+   an orange dot only when one needs you. A task in a channel carries a quiet `#slug` tag. */
+.tsChannels { margin-top: 6px; }
+.tsChannels .tsLabel { margin-right: 10px; }
+.tsChan .tsHash { flex: none; width: 14px; text-align: center; font: 400 0.9286rem/1 var(--mono); color: var(--ash); }
+.tsChan.on .tsHash { color: var(--ink); }
+.tsChanN { flex: none; font: 400 0.7857rem/1 var(--mono); color: var(--ash); }
+.tsChanDot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+.tsChanTag { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 0.7143rem/1 var(--mono); color: var(--ash); }
+.tsL1 .tsChanTag { margin-left: 2px; }
+.tsChanEmpty { display: block; width: calc(100% - 32px); padding: 4px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.tsChanEmpty:hover { color: var(--ink); }

@@ -80,6 +80,7 @@ export function ChatHeader(props: HeaderProps) {
       ) : (
         <span className="chTitleWrap">
           <ThreadTitle session={current} onRename={onRename} onDelete={onDelete} className="chatTitleText" />
+          {current.channel && <ChannelLink slug={current.channel} />}
         </span>
       )}
       <StatusDot status={shown.status} title={shown.title} />
@@ -174,6 +175,7 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
           <JuniorFace size={20} motion="still" mood={mood} decorative />
           <span className="chNames">
             <ThreadTitle session={current} onRename={onRename} onDelete={onDelete} className="chName" />
+            {current.channel && <ChannelLink slug={current.channel} />}
           </span>
         </span>
       )}
@@ -407,5 +409,14 @@ export function BrowserButton({ sessionId, open, className = '', bare = false }:
         </span>
       )}
     </button>
+  )
+}
+
+/** The channel a task is in, as a link to its page. */
+function ChannelLink({ slug }: { slug: string }) {
+  return (
+    <a className="chChan" href={`#/channel/${encodeURIComponent(slug)}`} title={`In the #${slug} channel`}>
+      #{slug}
+    </a>
   )
 }
