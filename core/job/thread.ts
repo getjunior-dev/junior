@@ -1,6 +1,6 @@
 /**
- * A thread job's run (mode: thread): a scheduled message to the job's agent,
- * worked as a thread from that agent's DM. The message is the job's
+ * A thread job's run (mode: thread): a scheduled message to Junior,
+ * worked as a thread from Junior's DM. The message is the job's
  * instruction, marked as a job run so neither the model nor the user ever
  * reads it as something the user typed. Pure; time is an argument.
  */

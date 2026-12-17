@@ -25,18 +25,6 @@ export const sessionScoped = (u: PermissionUpdate): PermissionUpdate => ({ ...u,
 /** Built-in tools whose only effect is reading. */
 const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'NotebookRead', 'WebFetch', 'WebSearch'])
 /** Our own MCP tools that only read (the inbox, the artifacts index), never prompt for these. */
-/** Junior's own team tools: they record and route, and the team card is the approval, never a prompt. */
-export const TEAM_TOOLS = new Set([
-  'mcp__junior__list_teams',
-  'mcp__junior__propose_team',
-  'mcp__junior__split_step',
-  'mcp__junior__revise_plan',
-  'mcp__junior__submit_step',
-  'mcp__junior__goal_verdict',
-  'mcp__junior__goal_unstick',
-  'mcp__junior__ask_you',
-  'mcp__team__submit_step',
-])
 /**
  * Starting and messaging other chats: local work, since each chat's own sends stay held. Never a prompt.
  * Pinning a note (and taking one off) only writes the workspace's pins.json: never a prompt either.

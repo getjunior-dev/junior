@@ -43,7 +43,7 @@
     "web/src/styles/teams.css": {
       "colours": 2
     },
-    "web/src/teams.ts": {
+    "web/src/agentColors.ts": {
       "colours": 3
     },
     "web/src/usageFormat.ts": {

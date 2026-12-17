@@ -1,8 +1,8 @@
 /**
- * Threads (.docs/redesign-b2-plan.md): a task Junior handed to one of its
- * agents is a chat session it started from its own DM (`startedBy`), talking
- * as that agent (`agent`). The sidebar lists the open ones; each agent's row
- * says what it is doing. Pure and browser-safe; time is an argument.
+ * Threads (.docs/redesign-b2-plan.md): a task Junior handed off is a chat
+ * session it started from its own DM (`startedBy`). The sidebar lists the
+ * open ones; Junior's row says what it is doing. Pure and browser-safe; time
+ * is an argument.
  *
  * "Open" means it still matters today: it waits on you, it is working, it
  * stopped with an error, or Junior started it in the last 12 hours. Chats you
@@ -16,14 +16,12 @@ export type ThreadSession = {
   id: string
   title: string
   kind?: string
-  agent?: string
   startedBy?: string
   status: string
   waiting?: boolean
   waitingOn?: string
   workflows?: number
   updatedAt: number
-  teamRun?: { role: string; state?: string }
   /** a job's run opened it (mode: thread) */
   jobId?: string
   /** put away: a job's run that found nothing new */
@@ -35,8 +33,6 @@ export type ThreadSession = {
 export type Thread = {
   id: string
   title: string
-  /** the agent it talks as; absent = plain Junior */
-  agent?: string
   state: ThreadState
   /** Junior started it from its DM */
   fromJunior: boolean
@@ -53,12 +49,11 @@ export const READY_FOR_MS = 12 * 3_600_000
 export const THREADS_SHOWN = 5
 
 const working = (s: ThreadSession) => s.status === 'running' || s.status === 'starting' || (s.workflows ?? 0) > 0
-const teamWaits = (s: ThreadSession) => s.teamRun?.role === 'lead' && (s.teamRun.state === 'proposed' || s.teamRun.state === 'gate')
-/** Sessions that are conversations: chats and DMs, not brief runs, job runs, goal leads or team workers. */
-const isChat = (s: ThreadSession) => (s.kind ?? 'chat') === 'chat' && s.teamRun?.role !== 'worker'
+/** Sessions that are conversations: chats, not the DM, brief runs, job runs or goal leads. */
+const isChat = (s: ThreadSession) => (s.kind ?? 'chat') === 'chat'
 
 export function threadState(s: ThreadSession): ThreadState {
-  if (s.waiting || teamWaits(s)) return 'you'
+  if (s.waiting) return 'you'
   if (working(s)) return 'working'
   if (s.status === 'error') return 'stopped'
   return 'ready'
@@ -77,7 +72,6 @@ export function openThreads(sessions: readonly ThreadSession[], now: number): Th
     .map(({ s, state, fromJunior }) => ({
       id: s.id,
       title: s.title,
-      ...(s.agent ? { agent: s.agent } : {}),
       state,
       fromJunior,
       question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
@@ -87,10 +81,10 @@ export function openThreads(sessions: readonly ThreadSession[], now: number): Th
 }
 
 /**
- * Every thread that needs you, from every agent and Junior, job runs too: the
- * open threads on your turn, plus each session the needs rows point at
- * (`needing`: a send it drafted, a team's plan), even one that is not held on
- * a prompt. DMs are not threads: their agent's row carries the dot. Newest first.
+ * Every thread that needs you, job runs too: the open threads on your turn,
+ * plus each session the needs rows point at (`needing`: a send it drafted),
+ * even one that is not held on a prompt. The DM is not a thread: Junior's row
+ * carries its dot. Newest first.
  */
 export function waitingThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, now: number): Thread[] {
   const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
@@ -101,7 +95,6 @@ export function waitingThreads(sessions: readonly ThreadSession[], needing: Read
     .map((s) => ({
       id: s.id,
       title: s.title,
-      ...(s.agent ? { agent: s.agent } : {}),
       state: 'you' as const,
       fromJunior: !!s.startedBy && dms.has(s.startedBy),
       question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
@@ -112,7 +105,7 @@ export function waitingThreads(sessions: readonly ThreadSession[], needing: Read
 }
 
 /**
- * The threads you pinned, from every agent and Junior, newest first. A pin
+ * The threads you pinned, newest first. A pin
  * never lapses: a finished one stays (ready) until you unpin it. One that
  * needs you (on a prompt, or a row in `needing`) reads 'you', so it keeps its
  * dot here and is left out of the waiting list.
@@ -125,7 +118,6 @@ export function pinnedThreads(sessions: readonly ThreadSession[], needing: Reado
     .map((s) => ({
       id: s.id,
       title: s.title,
-      ...(s.agent ? { agent: s.agent } : {}),
       state: needing.has(s.id) ? 'you' : threadState(s),
       fromJunior: !!s.startedBy && dms.has(s.startedBy),
       question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
@@ -135,16 +127,15 @@ export function pinnedThreads(sessions: readonly ThreadSession[], needing: Reado
 }
 
 /**
- * One agent's threads (`agent` undefined = plain Junior's), whoever started
- * them: the sidebar lists the live ones under the agent, the tab band's menu
- * lists them all. Live = on your turn, working, stopped, or touched in the
+ * Junior's threads, whoever started them: the sidebar lists the live ones,
+ * the tab band's menu lists them all. Live = on your turn, working, stopped, or touched in the
  * last 12 hours. A job run that found nothing new is left out. Each list is
  * ordered like the open threads: yours first, newest first within a state.
  */
-export function agentThreads(sessions: readonly ThreadSession[], agent: string | undefined, needing: ReadonlySet<string>, now: number): { live: Thread[]; earlier: Thread[] } {
+export function juniorThreads(sessions: readonly ThreadSession[], needing: ReadonlySet<string>, now: number): { live: Thread[]; earlier: Thread[] } {
   const dms = new Set(sessions.filter((s) => s.kind === 'dm').map((s) => s.id))
   const all = sessions
-    .filter((s) => isChat(s) && !s.archived && (s.agent || undefined) === agent)
+    .filter((s) => isChat(s) && !s.archived)
     .map((s) => ({ s, state: needing.has(s.id) ? ('you' as const) : threadState(s) }))
   const isLive = (x: (typeof all)[number]) => x.state !== 'ready' || now - x.s.updatedAt < READY_FOR_MS
   const rows = (xs: typeof all): Thread[] =>
@@ -153,7 +144,6 @@ export function agentThreads(sessions: readonly ThreadSession[], agent: string |
       .map(({ s, state }) => ({
         id: s.id,
         title: s.title,
-        ...(s.agent ? { agent: s.agent } : {}),
         state,
         fromJunior: !!s.startedBy && dms.has(s.startedBy),
         question: !!s.waiting && s.waitingOn === 'AskUserQuestion',
@@ -163,16 +153,16 @@ export function agentThreads(sessions: readonly ThreadSession[], agent: string |
   return { live: rows(all.filter(isLive)), earlier: rows(all.filter((x) => !isLive(x))) }
 }
 
-export type AgentStatus = { state: 'you' | 'working' | 'idle'; line: string; threads: number }
+export type JuniorStatus = { state: 'you' | 'working' | 'idle'; line: string; threads: number }
 
 /**
- * One agent's row: its DM and its threads together. Waiting on you first ("1
- * question for you"), then work in flight ("Working on 2 threads"), else what
- * it is for.
+ * Junior's row: its DM and its threads together. Waiting on you first ("1
+ * question for you"), then work in flight ("Working on 2 threads"), else
+ * `description`.
  */
-export function agentStatus(agent: string, sessions: readonly ThreadSession[], description: string): AgentStatus {
-  const mine = sessions.filter((s) => s.agent === agent && (isChat(s) || s.kind === 'dm'))
-  const waiting = mine.filter((s) => s.waiting || teamWaits(s))
+export function juniorStatus(sessions: readonly ThreadSession[], description: string): JuniorStatus {
+  const mine = sessions.filter((s) => isChat(s) || s.kind === 'dm')
+  const waiting = mine.filter((s) => s.waiting)
   const busy = mine.filter((s) => !s.waiting && working(s) && s.kind !== 'dm')
   const chatting = mine.some((s) => s.kind === 'dm' && !s.waiting && working(s))
   const threads = mine.filter((s) => s.kind !== 'dm').length

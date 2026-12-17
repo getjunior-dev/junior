@@ -1,9 +1,9 @@
-import { Check, ChevronDown, ListChecks, Signpost, Target, User, Workflow } from 'lucide-react'
+import { Check, ChevronDown, ListChecks, Signpost, User, Workflow } from 'lucide-react'
 import type { SessionMode } from '../../../shared/protocol.js'
 import { findSessionMode, SESSION_MODE_INFO } from '../sessionModes.js'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/Menu.js'
 
-const ICON: Record<SessionMode, typeof Signpost> = { normal: User, plan: ListChecks, goal: Target, ultracode: Workflow }
+const ICON: Record<SessionMode, typeof Signpost> = { normal: User, plan: ListChecks, ultracode: Workflow }
 
 /**
  * How a new chat works: Solo or Ultracode, picked once before the first

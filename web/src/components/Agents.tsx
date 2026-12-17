@@ -13,8 +13,8 @@
 import * as Collapsible from '@radix-ui/react-collapsible'
 import { ChevronDown, ChevronRight, Square } from 'lucide-react'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { AGENT_HEX } from '../agentColors.js'
 import { agentAncestors, agentElapsedMs, agentLabel, type AgentRun } from '../agents.js'
-import { colorOf } from '../teams.js'
 import { formatDuration } from '../transcript.js'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/Menu.js'
 import { Markdown } from './Markdown.js'
@@ -32,17 +32,17 @@ export function useNow(active: boolean): number {
 }
 
 // Built-in types get fixed colours so "Explore" reads the same in every session;
-// anything else (a custom agent) is hashed onto the team palette.
-const TYPE_COLOR: Record<string, string> = { explore: 'blue', plan: 'yellow' }
-const PALETTE = ['green', 'purple', 'orange', 'cyan', 'pink']
+// anything else (a custom agent) is hashed onto the palette.
+const TYPE_COLOR: Record<string, string> = { explore: AGENT_HEX.blue, plan: AGENT_HEX.yellow }
+const PALETTE = [AGENT_HEX.green, AGENT_HEX.purple, AGENT_HEX.orange, AGENT_HEX.cyan, AGENT_HEX.pink]
 
 function typeColor(type: string): string {
   const t = type.toLowerCase()
   if (t === 'general-purpose' || t === 'skill') return 'var(--charcoal)'
-  if (TYPE_COLOR[t]) return colorOf(TYPE_COLOR[t])
+  if (TYPE_COLOR[t]) return TYPE_COLOR[t]
   let h = 0
   for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return colorOf(PALETTE[h % PALETTE.length])
+  return PALETTE[h % PALETTE.length]
 }
 
 export function AgentMark({ type }: { type: string }) {

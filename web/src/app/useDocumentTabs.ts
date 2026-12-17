@@ -5,8 +5,7 @@ import { useConn, type Route } from '../hooks.js'
 import { useInbox } from '../inboxStore.js'
 import { useArtifacts } from '../artifactStore.js'
 import { GENERIC, JUNIOR_TAB, isPlaceKey, kindOfKey, sectionOf, tabKeyOf } from './tabs.js'
-import { JUNIOR_DM, findDm } from '../../../core/junior/dms.js'
-import { useChatAgents } from '../chatAgents.js'
+import { findDm } from '../../../core/junior/dms.js'
 import { usePersona } from '../junior.js'
 import { needsYouText } from '../inboxTabs.js'
 import { isWorking } from '../sessionModes.js'
@@ -40,8 +39,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       .catch(() => {})
   }, [conn, wantJobTitles])
 
-  // DM tabs are named and faced after their agent, and light up like a chat's.
-  const chatAgents = useChatAgents()
+  // Junior's DM tab is named after Junior, and lights up like a chat's.
   const persona = usePersona()
 
   /** The live name for a document tab, or null while its store is still cold. */
@@ -50,15 +48,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       const id = key.slice(key.indexOf(':') + 1)
       if (key.startsWith('item:')) return inbox.items.find((i) => i.id === id)?.title ?? null
       if (key.startsWith('artifact:')) return artifacts.artifacts.find((a) => a.id === id)?.title ?? null
-      if (key.startsWith('run:')) {
-        const lead = sessions.find((s) => s.teamRun?.id === id && s.teamRun.role === 'lead')
-        return lead ? `Run · ${lead.title}` : null
-      }
-      if (key.startsWith('dm:')) {
-        if (id === JUNIOR_DM) return persona.name
-        // The face already says it's Junior: the tab names the agent alone, so it fits.
-        return chatAgents.find((a) => a.name === id)?.label ?? null
-      }
+      if (key.startsWith('dm:')) return persona.name
       if (key.startsWith('job:')) return jobTitles.get(id) ?? null
       if (key.startsWith('job-form:')) return id === 'new' ? 'New job' : jobTitles.get(id) ?? null
       if (key.startsWith('change:')) {
@@ -68,7 +58,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       }
       return null
     },
-    [inbox.items, artifacts.artifacts, jobTitles, sessions, chatAgents, persona.name],
+    [inbox.items, artifacts.artifacts, jobTitles, persona.name],
   )
 
   /** A document tab: its best known name, no project dot, nothing running. */
@@ -78,14 +68,12 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       if (!kind || kind === 'place') return null
       const tab: OpenTab = { key, kind, title: (liveTitle(key) ?? titles[key]) || GENERIC[kind], color: 'var(--stone)', running: false }
       if (kind !== 'dm') return tab
-      const dm = key.slice(3)
-      const session = findDm(sessions, dm)
-      const face = dm === JUNIOR_DM ? undefined : (chatAgents.find((a) => a.name === dm)?.colour ?? undefined)
+      const session = findDm(sessions)
       const waiting = session ? needsYouText(session) : null
       const running = !!session && isWorking(session)
-      return { ...tab, face, color: running ? 'var(--blue)' : 'var(--stone)', running, ...(waiting ? { waiting } : {}) }
+      return { ...tab, color: running ? 'var(--blue)' : 'var(--stone)', running, ...(waiting ? { waiting } : {}) }
     },
-    [liveTitle, titles, sessions, chatAgents],
+    [liveTitle, titles, sessions],
   )
 
   /** Open a thing's tab, or keep the place in the preview tab so the next place opens beside it. */

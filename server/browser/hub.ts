@@ -108,16 +108,13 @@ class PageMemory {
 const askKey = (toolName: string, input: unknown) => `${toolName}\u0000${JSON.stringify(input ?? null)}`
 
 /**
- * Who a tab belongs to: its workspace's store and default, and its session's
- * place on a team run. Found by the resolver `runtime.ts` installs; a
+ * Who a tab belongs to: its workspace's store and default. Found by the resolver `runtime.ts` installs; a
  * profile's sign-in tab has none.
  */
 export type TabOwner = {
   store: BrowserTabStore
   /** the workspace's default profile */
   defaultProfile(): Promise<string>
-  /** a team worker acts in its lead's profile */
-  leadSessionId: string | null
   /** tell the session's workspace (its pane, its chip) */
   broadcast(msg: ServerMessage): void
 }
@@ -456,8 +453,8 @@ export class BrowserHub {
    * session; a team worker's lead's; a job run's; the workspace default;
    * Default. A pick that names a deleted profile falls back, and says so.
    */
-  async resolve(sessionId: string, depth = 0): Promise<ResolvedProfile> {
-    if (baseKey(sessionId) !== sessionId) return this.resolve(baseKey(sessionId), depth)
+  async resolve(sessionId: string): Promise<ResolvedProfile> {
+    if (baseKey(sessionId) !== sessionId) return this.resolve(baseKey(sessionId))
     const profiles = browserProfiles()
     const signin = profileOfSigninTab(sessionId)
     if (signin) return profiles.get(signin) ? { profile: signin, explicit: true, missing: null } : { profile: DEFAULT_PROFILE, explicit: false, missing: signin }
@@ -471,10 +468,6 @@ export class BrowserHub {
       return false
     }
     if (ok(rec.profile)) return { profile: rec.profile, explicit: true, missing: null }
-    if (owner?.leadSessionId && depth < 2) {
-      const lead = await this.resolve(owner.leadSessionId, depth + 1)
-      return { ...lead, explicit: false, missing: missing ?? lead.missing }
-    }
     const job = this.fallbacks.get(sessionId)
     if (ok(job)) return { profile: job, explicit: false, missing }
     const def = owner ? await owner.defaultProfile().catch(() => DEFAULT_PROFILE) : DEFAULT_PROFILE

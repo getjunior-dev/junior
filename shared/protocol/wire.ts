@@ -33,14 +33,12 @@ export type SessionEvent =
       /** files saved under the session's attachments folder */
       files?: FileRef[]
       mentions?: ResolvedMention[]
-      /** who sent it when it wasn't the user. A teammate agent's label, or 'junior'; absent = the user */
+      /** who sent it when it wasn't the user: 'junior'; absent = the user */
       from?: string
       /** the session that sent it (start_session / message_session), so its badge links back */
       fromSession?: string
       /** A message the user wrote to a subagent, relayed to it through the main agent. */
       relay?: AgentRelay
-      /** sent in Goal mode: Junior proposes a goal for it */
-      mode?: 'goal'
       /** sent by a job's run, not the user (mode: thread): the transcript shows it as the job's */
       job?: JobRunMark
       /** a thread's report waking the DM that started it; the notice line already shows it, so the transcript hides it */
@@ -181,14 +179,12 @@ export type ClientMessage =
       mentions?: Mention[]
       model?: string
       effort?: EffortLevel
-      /** Plan: start in plan mode. Goal: the first message is a goal. Ultracode: the session runs with ultracode on. Omitted = normal. */
+      /** Plan: start in plan mode. Ultracode: the session runs with ultracode on. Omitted = normal. */
       mode?: SessionMode
       fastMode?: boolean
       /** The agent to run on, for the session's whole life. Omitted = 'claude'. */
       provider?: ProviderId
-      /** The chat agent to talk as (`junior:explainer`), for the session's whole life. Omitted = plain Junior. */
-      agent?: string
-      /** The agent's DM: its one long-running chat. If it already has one, the message goes there instead. */
+      /** Junior's DM: its one long-running chat. If it already has one, the message goes there instead. */
       dm?: boolean
       /** The work item this session is dispatched for, recorded as a `dispatch` link. */
       itemId?: string
@@ -200,7 +196,7 @@ export type ClientMessage =
   /** Turn fast mode on or off: mid-session, and for every turn after. */
   | { type: 'set_fast_mode'; sessionId: string; fastMode: boolean }
   /** Plan mode on or off, mid-session. (Goal rides on the message: user_message.mode; Ultracode has set_ultracode.) */
-  | { type: 'set_session_mode'; sessionId: string; mode: Exclude<SessionMode, 'goal' | 'ultracode'> }
+  | { type: 'set_session_mode'; sessionId: string; mode: Exclude<SessionMode, 'ultracode'> }
   /** Ultracode on or off, mid-session, for every turn after. Runs already going carry on. */
   | { type: 'set_ultracode'; sessionId: string; on: boolean }
   /** Give a session a new title. */
@@ -217,7 +213,7 @@ export type ClientMessage =
   | { type: 'subscribe'; sessionId: string; paged?: boolean; limit?: number }
   /** The page of a session's log just before `beforeSeq`: answered by session_events_page. */
   | { type: 'session_events_before'; sessionId: string; beforeSeq: number; limit?: number }
-  | { type: 'user_message'; sessionId: string; text: string; images?: ImageAttachment[]; files?: string[]; mentions?: Mention[]; mode?: 'goal'; via?: import('../../core/junior/notch.js').MessageVia }
+  | { type: 'user_message'; sessionId: string; text: string; images?: ImageAttachment[]; files?: string[]; mentions?: Mention[]; via?: import('../../core/junior/notch.js').MessageVia }
   | {
       type: 'permission_response'
       sessionId: string

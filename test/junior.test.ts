@@ -504,14 +504,10 @@ test('rail mood: needs > stuck > working > hello', () => {
   assert.equal(pageMood({ needs: 1, stuck: false, working: false, firstOpen: false, planDone: 3, planTotal: 3 }), 'needs')
 })
 
-test('needs you: held sessions first, then plans and gates, then sends — oldest first', () => {
+test('needs you: held sessions first, then sends — oldest first', () => {
   const rows = needsRows(
     {
       blocked: [{ id: 's1', title: 'Fix the flake', waitingOn: 'AskUserQuestion', at: NOW - HOUR }],
-      teams: [
-        { runId: 'r1', leadSessionId: 'lead1', label: 'Retries', goal: 'Rate-limit webhook retries', state: 'proposed', steps: 4, team: 'Solo', budgetUsd: 3, at: NOW - 2 * HOUR },
-        { runId: 'r2', leadSessionId: 'lead2', label: 'Sleep', goal: '', state: 'gate', steps: 3, team: null, budgetUsd: 5, reason: 'review the diff', at: NOW - 3 * HOUR },
-      ],
       sends: [{ sessionId: 's9', origin: 'the N+1 fix', titles: ['PR #486', 'a reply to Marcus'], at: NOW - 4 * HOUR }],
     },
     NOW,
@@ -520,8 +516,6 @@ test('needs you: held sessions first, then plans and gates, then sends — oldes
     rows.map((r) => [r.kind, r.title, r.meta, r.right, r.go]),
     [
       ['session', 'Fix the flake', 'Question', '1h', 'Answer'],
-      ['gate', 'Sleep: a step waits for your OK', 'review the diff', '3h', 'Review'],
-      ['plan', 'Review my plan: Rate-limit webhook retries', '4 steps · Solo', '~$3', 'Review'],
       ['sends', 'PR #486 and a reply to Marcus wait for your OK', 'from the N+1 fix', '2 sends', 'Review'],
     ],
   )
@@ -533,7 +527,6 @@ test('needs you: every row opens the session that waits, sends included', () => 
   const rows = needsRows(
     {
       blocked: [{ id: 's1', title: 'Fix the flake', waitingOn: 'AskUserQuestion', at: NOW - HOUR }],
-      teams: [],
       sends: [
         { sessionId: 'thread1', origin: "Lakhan's PR review requests", titles: ['Job seen'], at: NOW - 2 * HOUR },
         { sessionId: 's1', origin: 'Fix the flake', titles: ['PR #486'], at: NOW - 3 * HOUR },
@@ -571,8 +564,8 @@ test('right now: the todo step in progress, a plan item first', () => {
 
   assert.deepEqual(pickNow([]), { idle: true })
   const now = pickNow([
-    { target: { kind: 'session', id: 'recent' }, title: 'Something recent', updatedAt: NOW, onPlan: false, todo: null, team: null },
-    { target: { kind: 'session', id: 'planned' }, title: 'Planned', updatedAt: NOW - HOUR, onPlan: true, todo: { activity: 'finding the flake', n: 2, of: 3 }, team: null },
+    { target: { kind: 'session', id: 'recent' }, title: 'Something recent', updatedAt: NOW, onPlan: false, todo: null },
+    { target: { kind: 'session', id: 'planned' }, title: 'Planned', updatedAt: NOW - HOUR, onPlan: true, todo: { activity: 'finding the flake', n: 2, of: 3 } },
   ])
   assert.deepEqual(now, { idle: false, label: 'finding the flake', step: { n: 2, of: 3 }, more: 1, target: { kind: 'session', id: 'planned' } })
 })

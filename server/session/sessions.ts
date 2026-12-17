@@ -8,7 +8,6 @@ import type { ProviderId } from '../providers/types.js'
 import type { StoredSession } from '../../core/store/types.js'
 import type { JobRunTrigger } from '../../core/job/types.js'
 import { browserHub, WorkspaceRuntime } from '../workspace/runtime.js'
-import { ensureSessionTeamRun, removeTeamRun, saveTeamRun } from '../team-run/state.js'
 import { broadcast, broadcastSessionList } from '../ws/send.js'
 import { expandHome } from '../folders.js'
 import { claudeHome } from '../library.js'
@@ -23,8 +22,6 @@ import { chatPermissionMode } from '../../core/actions/policy.js'
 import { extrasFor } from '../brief-run.js'
 
 export async function deleteSession(rt: WorkspaceRuntime, sessionId: string): Promise<void> {
-  // Its run whole, before its row goes: a closed run is only a summary until loaded.
-  const run = await ensureSessionTeamRun(rt, sessionId)
   rt.live.get(sessionId)?.stop()
   // Files attached to its messages go with it.
   await removeSessionFiles(rt.attachmentsDir, sessionId)
@@ -36,18 +33,7 @@ export async function deleteSession(rt: WorkspaceRuntime, sessionId: string): Pr
   await rt.store.browserTabs.remove(sessionId)
   rt.live.delete(sessionId)
   rt.rows.delete(sessionId)
-  rt.sessionTeam.delete(sessionId)
   rt.sessionContext.delete(sessionId)
-  if (run) {
-    // The lead gone, the run goes with it; a worker gone respawns on its next step.
-    if (run.leadSessionId === sessionId) {
-      for (const w of run.workers) if (w.sessionId && w.sessionId !== sessionId && rt.sessionTeam.get(w.sessionId) === run.id) rt.sessionTeam.delete(w.sessionId)
-      await removeTeamRun(rt, run)
-    } else {
-      for (const w of run.workers) if (w.sessionId === sessionId) w.sessionId = null
-      await saveTeamRun(rt, run)
-    }
-  }
   await rt.store.sessions.remove(sessionId)
   broadcast(rt, { type: 'session_deleted', sessionId })
   broadcastSessionList(rt)
@@ -103,7 +89,7 @@ export async function createSession(
   effort: EffortLevel | null,
   fastMode: boolean,
   permissionMode: PermissionMode | null,
-  opts: { kind?: SessionKind; spawn?: boolean; projectId?: string | null; checkoutId?: string | null; provider?: ProviderId; planning?: boolean; ultracode?: boolean; name?: string; startedBy?: string; agent?: string; jobId?: string; runTrigger?: JobRunTrigger } = {},
+  opts: { kind?: SessionKind; spawn?: boolean; projectId?: string | null; checkoutId?: string | null; provider?: ProviderId; planning?: boolean; ultracode?: boolean; name?: string; startedBy?: string; jobId?: string; runTrigger?: JobRunTrigger } = {},
 ): Promise<StoredSession> {
   const projectId = opts.projectId ?? (await defaultProject(rt))?.id ?? null
   // Every session names its checkout at birth: the one asked for, else its project's main folder.
@@ -123,7 +109,6 @@ export async function createSession(
     ...(opts.ultracode ? { ultracode: true } : {}),
     ...(opts.name ? { name: opts.name } : {}),
     ...(opts.startedBy ? { startedBy: opts.startedBy } : {}),
-    ...(opts.agent ? { agent: opts.agent } : {}),
     ...(opts.provider ? { provider: opts.provider } : {}),
     ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.jobId ? { jobId: opts.jobId } : {}),
@@ -221,8 +206,6 @@ async function revive(rt: WorkspaceRuntime, sessionId: string, existing: LiveSes
   }
   if (existing) existing.stop()
   row = await chatAfterTask(rt, row)
-  // A session on a closed run boot left as a summary: load the run, so its role fence and tools come back with it.
-  await ensureSessionTeamRun(rt, row.id)
   const lastSeq = await rt.store.events.lastSeq(row.id)
   const extras = await extrasFor(rt, row)
   // Two messages racing to revive the same session: the first one's subprocess wins.

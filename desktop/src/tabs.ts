@@ -349,7 +349,7 @@ export class WorkspaceTabsHost {
   }
 
   /**
-   * Take a workspace's tab to one page of the app: a hash route (`/agents/junior`,
+   * Take a workspace's tab to one page of the app: a hash route (`/dm`,
    * or a session's id). The tab opens or comes forward first; '' = the one in
    * front. Routes are hash routes, so an awake page only needs its hash set.
    */

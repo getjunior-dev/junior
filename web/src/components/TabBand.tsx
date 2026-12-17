@@ -7,7 +7,6 @@ import {
   CircleDot,
   FileDiff,
   FileText,
-  FolderOpen,
   GitBranch,
   MessageSquare,
   PanelLeftOpen,
@@ -47,7 +46,7 @@ import { MOD_LABEL } from '../keys.js'
  * What a tab holds. Every kind but `place` is a *thing*, with a tab of its
  * own; a place (Tasks, PRs, Artifacts, Jobs, Settings) shares the preview tab.
  */
-export type TabKind = 'session' | 'terminal' | 'draft' | 'item' | 'artifact' | 'job' | 'job-form' | 'change' | 'run' | 'place' | 'dm'
+export type TabKind = 'session' | 'terminal' | 'draft' | 'item' | 'artifact' | 'job' | 'job-form' | 'change' | 'place' | 'dm'
 
 const ICON: Record<TabKind, ComponentType<LucideProps>> = {
   session: MessageSquare,
@@ -58,7 +57,6 @@ const ICON: Record<TabKind, ComponentType<LucideProps>> = {
   job: CalendarClock,
   'job-form': CalendarClock,
   change: FileDiff,
-  run: FolderOpen,
   place: ListChecks,
   dm: Bot,
 }
@@ -79,8 +77,6 @@ export type OpenTab = {
   branchGone?: boolean
   /** the preview tab: styled as provisional, and replaced by the next place */
   preview?: boolean
-  /** an agent's DM: its face's colour, in place of the icon (undefined = the persona's) */
-  face?: string
   /** a place's own mark, in place of the kind's */
   icon?: ComponentType<LucideProps>
 }
@@ -107,7 +103,7 @@ type Props = {
   activeKey: string
   /** The DM that leads the band: always first, never closed. Junior's, or the owner's in the team layout. */
   junior: OpenTab
-  /** Team layout: the band is one agent's. Absent = the classic band, Junior's face alone and "New". */
+  /** Team layout: the band is Junior's. Absent = the classic band, Junior's face alone and "New". */
   owner?: BandOwner
   tabs: readonly OpenTab[]
   /** The one place in the preview tab, if any: it outlives navigating away. */
@@ -343,7 +339,7 @@ function JuniorTab({ tab, active, labelled, onSelect }: { tab: OpenTab; active: 
       title={tab.waiting ? `${tab.title} — waiting on you: ${tab.waiting}` : tab.title}
       onClick={() => onSelect(tab.key)}
     >
-      <JuniorFace size={16} motion="still" colour={tab.face} decorative />
+      <JuniorFace size={16} motion="still" decorative />
       {labelled && <span className="t">{tab.title}</span>}
       {tab.waiting ? (
         <span className="pdot needs" aria-hidden="true" />
@@ -420,7 +416,7 @@ function Tab({
   const Icon = tab.icon ?? ICON[tab.kind]
   // Rename starts once the menu has closed: while open it holds focus, and the title field would never get it.
   const renaming = useRef(false)
-  // A DM's face is its mark; its dot shows only while the agent works.
+  // A DM's face is its mark; its dot shows only while Junior works.
   const dotted = tab.kind === 'session' || tab.kind === 'terminal' || (tab.kind === 'dm' && tab.running)
   return (
     <CtxMenu>
@@ -441,7 +437,7 @@ function Tab({
           onDragEnd={drag?.onDragEnd}
         >
           {drag?.dropEdge === 'before' && <span className="dropline before" aria-hidden="true" />}
-          {tab.kind === 'dm' ? <JuniorFace size={14} motion="still" colour={tab.face} decorative /> : <Icon size={13} aria-hidden="true" />}
+          {tab.kind === 'dm' ? <JuniorFace size={14} motion="still" decorative /> : <Icon size={13} aria-hidden="true" />}
           <span className={`t${tab.kind === 'draft' ? ' draft' : ''}`}>
             {tab.waiting ? (
               <span className="pdot needs" aria-label="waiting on you" />

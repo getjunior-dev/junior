@@ -67,8 +67,10 @@ export type Route =
   /** `#/junior`: Junior's page, on Needs you; `#/junior/<tab>` opens a tab (old `#/actions` links land on the log) */
   | { page: 'junior'; tab?: JuniorTab }
   | { page: 'session'; id: string }
-  /** `#/agents/<name>`: one agent's DM (`junior` = Junior's own); bare `#/agents` opens Junior's */
-  | { page: 'agents'; name?: string; about?: boolean }
+  /** `#/dm`: Junior's DM, in either layout (the team layout's home, `#/junior`, is the same chat) */
+  | { page: 'dm' }
+  /** `#/junior/about`: Junior's own page: who it is, its threads, memory and jobs */
+  | { page: 'junior-about' }
   | { page: 'draft'; id: string }
   /** `#/inbox/<view>`: one inbox view (or Snoozed, Archived); bare `#/inbox` opens In progress when something is held on you */
   | { page: 'inbox'; view?: InboxRoute }
@@ -86,12 +88,10 @@ export type Route =
   /** `#/usage`: what Claude Code has cost on this machine */
   | { page: 'usage' }
   | { page: 'artifact'; id: string }
-  /** `#/run/<runId>/<path>`: one file in a team run's folder (plan.md, ledger.md, a handoff…) */
-  | { page: 'run'; runId: string; path: string }
   | { page: 'changes' }
   /** `#/change/<checkoutId>/<encoded path>`: one changed file: its diff, and an editor (a project id = its main checkout) */
   | { page: 'change'; checkoutId: string; path: string }
-  /** `#/goals`: goals (team runs with a done-when); hidden, it redirects to Junior's page */
+  /** `#/goals`: old goal links and old run-folder links; it redirects to Junior's page */
   | { page: 'goals' }
   /** `#/settings/<tab>`: the settings page, on that tab */
   | { page: 'settings'; tab: SettingsTab }
@@ -109,17 +109,10 @@ function parseRoute(hash: string): Route {
   if (hash === '/actions') return { page: 'junior', tab: 'log' }
   const jr = /^\/junior\/(needs|up|reviews|prs|with|waiting|suggested|people|work|plan|log)$/.exec(hash)?.[1]
   if (jr) return { page: 'junior', tab: jr as JuniorTab }
-  if (hash === '/agents') return { page: 'agents' }
-  if (hash.startsWith('/agents/')) {
-    try {
-      // `#/agents/<name>/about`: the agent's page (team layout); bare `#/agents/<name>` is its chat.
-      const rest = hash.slice('/agents/'.length)
-      if (rest.endsWith('/about')) return { page: 'agents', name: decodeURIComponent(rest.slice(0, -'/about'.length)), about: true }
-      return { page: 'agents', name: decodeURIComponent(rest) }
-    } catch {
-      return { page: 'agents' }
-    }
-  }
+  if (hash === '/dm') return { page: 'dm' }
+  if (hash === '/junior/about') return { page: 'junior-about' }
+  // Chat agents are gone: their old links (`#/agents/<name>`, `/about`) open Junior's DM and Junior's page.
+  if (hash === '/agents' || hash.startsWith('/agents/')) return hash.endsWith('/about') ? { page: 'junior-about' } : { page: 'dm' }
   if (hash === '/inbox') return { page: 'inbox' }
   if (hash.startsWith('/inbox/')) {
     const view = parseInboxRoute(hash.slice('/inbox/'.length))
@@ -149,20 +142,12 @@ function parseRoute(hash: string): Route {
     const d = /^\/jobs\/([^/]+)$/.exec(hash)
     if (d) return { page: 'job', id: decodeURIComponent(d[1]) }
   }
-  // `#/goals/<id>` was the old goals engine's page: its links land with the goals.
+  // `#/goals/<id>` was the old goals engine's page: its links redirect too.
   if (hash === '/goals' || /^\/goals\/[^/]+$/.test(hash)) return { page: 'goals' }
   if (hash === '/artifacts' || hash.startsWith('/artifacts?')) return { page: 'artifacts' }
   if (hash.startsWith('/artifact/')) return { page: 'artifact', id: hash.slice('/artifact/'.length) }
-  {
-    const m = /^\/run\/([^/]+)(?:\/(.+))?$/.exec(hash)
-    if (m) {
-      try {
-        return { page: 'run', runId: m[1], path: m[2] ? m[2].split('/').map(decodeURIComponent).join('/') : 'plan.md' }
-      } catch {
-        return { page: 'run', runId: m[1], path: 'plan.md' }
-      }
-    }
-  }
+  // Team runs are gone: a run folder's old link lands on Junior's page, with the goals.
+  if (hash.startsWith('/run/')) return { page: 'goals' }
   if (hash === '/prs') return { page: 'prs' }
   // Usage was a settings tab; its old link still opens it.
   if (hash === '/usage' || hash === '/settings/usage') return { page: 'usage' }

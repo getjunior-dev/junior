@@ -18,11 +18,9 @@ type Session = {
   title: string
   status: 'starting' | 'idle' | 'running' | 'error'
   kind?: string
-  agent?: string
   workflows?: number
   waiting?: boolean
   archived?: boolean
-  teamRun?: { role?: string }
 }
 
 export type Face = { name: string; colour: string; shape: string }
@@ -202,7 +200,7 @@ export class NotchLink {
         return
       case 'session_created': {
         const s = m.session as Session | undefined
-        if (s && s.kind === 'dm' && !s.agent) {
+        if (s && s.kind === 'dm') {
           this.dmId = s.id
           this.settleCreate()
         }
@@ -262,8 +260,8 @@ export class NotchLink {
   private setSessions(raw: unknown): void {
     if (!Array.isArray(raw)) return
     this.sessions = raw as Session[]
-    // Junior's own DM: kind 'dm' with no agent (core/junior/dms.ts findDm).
-    const dm = this.sessions.find((s) => s.kind === 'dm' && !s.agent)
+    // Junior's DM: the one kind 'dm' (core/junior/dms.ts findDm).
+    const dm = this.sessions.find((s) => s.kind === 'dm')
     if (dm && dm.id !== this.dmId) {
       this.dmId = dm.id
       this.settleCreate()

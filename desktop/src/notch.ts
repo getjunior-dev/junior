@@ -346,7 +346,7 @@ export function startNotch(d: NotchDeps) {
   ipcMain.on('notch:hit', () => syncHit())
   ipcMain.on('notch:expand', (_e, sessionId: unknown) => {
     endCompose('closed')
-    const route = typeof sessionId === 'string' && /^[\w-]{6,80}$/.test(sessionId) ? sessionId : '/agents/junior'
+    const route = typeof sessionId === 'string' && /^[\w-]{6,80}$/.test(sessionId) ? sessionId : '/dm'
     deps?.openPage(last.online && last.online.type === 'online' ? last.online.workspace : '', route)
   })
   ipcMain.on('notch:link', (_e, url: unknown) => {

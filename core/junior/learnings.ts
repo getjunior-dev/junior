@@ -4,7 +4,7 @@
  * you keep or forget. Nothing here ever makes a learning `kept`: only the
  * keep op does (server/learnings-ops.ts), and only the user calls it.
  *
- * The frontmatter is the same small YAML subset team recipes use, read
+ * The frontmatter is the small YAML subset in core/yaml.ts, read
  * strictly: an unknown key, a bad scope, a source without a day, a date that
  * doesn't parse is an error, and a file with any error isn't a learning.
  *
@@ -36,16 +36,16 @@
  * - loss guard: a change that drops more than half is refused (an expiry
  *   sweep after a month away, an edit that guts a learning).
  */
-import { parseYaml, YamlError, type YamlValue } from '../teams/recipe.js'
+import { parseYaml, YamlError, type YamlValue } from '../yaml.js'
 import { dayKey } from './today.js'
 
 export const LEARNING_STATUSES = ['candidate', 'proposed', 'kept', 'stale'] as const
 export type LearningStatus = (typeof LEARNING_STATUSES)[number]
 
 /**
- * `global`, one repo: `repo:<owner>/<repo>`, or one chat agent:
- * `agent:<name>` (how that agent should do its job; its file stem or full
- * name, `agent:reviewer`). All lowercase.
+ * `global`, or one repo: `repo:<owner>/<repo>`. All lowercase. `agent:<name>`
+ * is from when there were chat agents: an old file's still reads, and holds
+ * everywhere, like `global` (there is one agent now, Junior).
  */
 export type LearningScope = 'global' | `repo:${string}` | `agent:${string}`
 
@@ -103,14 +103,14 @@ export const isLearningId = (v: unknown): v is string => typeof v === 'string' &
 export const isLearningStatus = (v: unknown): v is LearningStatus => typeof v === 'string' && (LEARNING_STATUSES as readonly string[]).includes(v)
 
 /** What a bad scope is told. */
-export const SCOPE_HINT = 'scope: global, repo:<owner>/<repo>, or agent:<name>'
+export const SCOPE_HINT = 'scope: global, or repo:<owner>/<repo>'
 
-/** A scope as typed (`global`, `repo:Acme/Web`, `acme/web`, `agent:Reviewer`) → the stored form, or null. */
+/** A scope as typed (`global`, `repo:Acme/Web`, `acme/web`) → the stored form, or null. An old `agent:<name>` is global now. */
 export function scopeFrom(raw: unknown): LearningScope | null {
   if (typeof raw !== 'string') return null
   const s = raw.trim().toLowerCase()
   if (s === 'global') return 'global'
-  if (s.startsWith('agent:')) return AGENT_RE.test(s) ? (s as LearningScope) : null
+  if (s.startsWith('agent:')) return AGENT_RE.test(s) ? 'global' : null
   const repo = s.startsWith('repo:') ? s : `repo:${s}`
   return REPO_RE.test(repo) ? (repo as LearningScope) : null
 }
@@ -605,37 +605,25 @@ export function loadVerdict(checks: readonly CitationCheck[]): 'load' | 'stale' 
 /** Every receipt gone: the learning waits on you to keep or forget. */
 export const markStale = (l: Learning, now: number): Learning => ({ ...l, status: 'stale', staleAt: now })
 
-/** Where a scope holds, in words: "everywhere", "acme/web", "the reviewer agent". `pre` goes before a repo or agent. */
+/** Where a scope holds, in words: "everywhere", "acme/web". `pre` goes before a repo. */
 export function scopeWhere(scope: LearningScope, pre = ''): string {
-  if (scope === 'global') return 'everywhere'
-  if (scope.startsWith('agent:')) return `${pre}the ${scope.slice('agent:'.length).split(':').pop()} agent`
+  if (isEverywhere(scope)) return 'everywhere'
   return `${pre}${scope.slice('repo:'.length)}`
 }
 
-/**
- * The scopes a session talking as `agent` matches: its full name
- * (`junior:reviewer`) and its file stem (`reviewer`). None for plain Junior.
- */
-export function agentScopes(agent: string | null | undefined): LearningScope[] {
-  const a = agent?.trim().toLowerCase()
-  if (!a) return []
-  const keys = [...new Set([a, a.split(':').pop() ?? a])]
-  return keys.map((k) => `agent:${k}`).filter((s) => AGENT_RE.test(s)) as LearningScope[]
-}
+/** A scope that holds in every session: `global`, and an old file's `agent:<name>`. */
+export const isEverywhere = (scope: LearningScope): boolean => scope === 'global' || scope.startsWith('agent:')
 
 /**
  * The kept learnings a session in `repo` may load (null: no repo, so only
- * global ones), plus, for a session talking as `agent`, that agent's own,
- * within the per-scope budget: the agent's first, then the repo's, then the
- * most recently active. Capped at `max`; the caller drops stale ones before
- * it caps.
+ * global ones), within the per-scope budget: the repo's first, then the most
+ * recently active. Capped at `max`; the caller drops stale ones before it caps.
  */
-export function forScope(list: readonly Learning[], repo: string | null, agent?: string | null): Learning[] {
+export function forScope(list: readonly Learning[], repo: string | null): Learning[] {
   const repoScope = repo ? scopeFrom(repo) : null
-  const agents = new Set<LearningScope>(agentScopes(agent))
-  const rank = (l: Learning) => (l.scope.startsWith('agent:') ? 2 : l.scope === 'global' ? 0 : 1)
+  const rank = (l: Learning) => (isEverywhere(l.scope) ? 0 : 1)
   const mine = withinBudget(loadable(list)).filter(
-    (l) => l.scope === 'global' || (repoScope !== null && repoScope !== 'global' && l.scope === repoScope) || agents.has(l.scope),
+    (l) => isEverywhere(l.scope) || (repoScope !== null && repoScope !== 'global' && l.scope === repoScope),
   )
   return mine.sort((a, b) => rank(b) - rank(a) || lastActive(b) - lastActive(a) || a.id.localeCompare(b.id))
 }

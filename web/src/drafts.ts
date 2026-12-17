@@ -27,15 +27,13 @@ export type Draft = {
   branchHint?: string
   /** a live worktree already made for the dispatched item, offered as "Continue in …" */
   continueIn?: string
-  /** `job` = "New job": a chat with Junior that sets one up, its first message prefixed "New job:"; `goal` = the same for a goal ("New goal:") */
-  intent?: 'job' | 'goal'
-  /** a thread started from + in an agent's band: titled "New thread" until its first message names it */
+  /** `job` = "New job": a chat with Junior that sets one up, its first message prefixed "New job:" */
+  intent?: 'job'
+  /** a thread started from + in Junior's band: titled "New thread" until its first message names it */
   thread?: true
-  /** the chat agent the session will talk as (`junior:reviewer`, core/junior/agents.ts); absent = plain Junior */
-  agent?: string
   /** the Junior page's own box: never a tab, never listed, never reused by New chat */
   home?: true
-  /** an agent's empty DM box on the Agents page (its DM key): never a tab, never listed, like `home` */
+  /** Junior's empty DM box at home (`junior`): never a tab, never listed, like `home` */
   dm?: string
   createdAt: number
 }
@@ -142,7 +140,7 @@ export function useDrafts(): readonly Draft[] {
 export function draftTitle(d: Draft): string {
   if (d.label) return d.label
   const line = d.text.trim().split('\n')[0]
-  return line ? (line.length > 48 ? line.slice(0, 47) + '…' : line) : d.thread ? 'New thread' : d.intent === 'job' ? 'New job' : d.intent === 'goal' ? 'New goal' : 'New chat'
+  return line ? (line.length > 48 ? line.slice(0, 47) + '…' : line) : d.thread ? 'New thread' : d.intent === 'job' ? 'New job' : 'New chat'
 }
 
 /** The Junior page's box: one draft of its own, made the first time the page needs it. */
@@ -155,12 +153,12 @@ export function useHomeDraft(): Draft | null {
   return d
 }
 
-/** An agent's DM box before its first message: one draft per DM key, made the first time it's needed. */
-export function useDmDraft(dm: string, agent: string | undefined): Draft | null {
+/** Junior's DM box before its first message: one draft, made the first time it's needed. */
+export function useDmDraft(): Draft | null {
   const all = useSyncExternalStore(draftStore.subscribe, draftStore.all)
-  const d = all.find((x) => x.dm === dm) ?? null
+  const d = all.find((x) => x.dm === 'junior') ?? null
   useEffect(() => {
-    if (!d) draftStore.create({ dm, ...(agent ? { agent } : {}) })
-  }, [d, dm, agent])
+    if (!d) draftStore.create({ dm: 'junior' })
+  }, [d])
   return d
 }

@@ -97,7 +97,6 @@ const ROWS: Row[] = [
   { name: 'Junior posted its review', item: item({ ...reviewReq, ...handed('watching'), tasks: review('posted') }), tab: 'waiting', filters: ['up-next', 'reviews'] },
   { name: 'you said it waits on Niraj', item: item(manual, { override: { turn: 'others', note: 'Niraj', at: T0 } }), tab: 'waiting', filters: ['up-next'] },
   { name: 'you follow up on someone', item: item({ kind: 'job-hit', source: 'job', reason: 'found', ask: 'follow-up' }), tab: 'waiting', filters: ['up-next'] },
-  { name: 'a team waits on the world', item: item(manual, { team: { state: 'waiting', at: T0 } }), tab: 'waiting', filters: ['up-next'] },
 ]
 
 test('every fixture lands in exactly one of the three tabs, with its filters', () => {

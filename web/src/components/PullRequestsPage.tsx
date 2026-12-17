@@ -1,6 +1,6 @@
 /**
  * Pull requests (.docs/redesign-b2-plan.md, Phase 4): yours and the ones
- * waiting on your review, one page, one button a row. A row an agent is on
+ * waiting on your review, one page, one button a row. A row Junior is on
  * says so and opens its thread. The button hands the PR to Junior in plain
  * words ("Review #477 for me"), the same as typing it: Junior reads it back
  * and starts the thread. Anything that goes out (a push, a comment, a merge)
@@ -8,10 +8,9 @@
  */
 import { ExternalLink } from 'lucide-react'
 import { useMemo } from 'react'
-import { JUNIOR_DM, findDm } from '../../../core/junior/dms.js'
+import { findDm } from '../../../core/junior/dms.js'
 import type { ScoredItem } from '../../../core/work/types.js'
 import type { SessionSummary } from '../../../shared/protocol.js'
-import { useChatAgents } from '../chatAgents.js'
 import { itemHash, useSessions } from '../hooks.js'
 import { useInbox } from '../inboxStore.js'
 import { usePersona } from '../junior.js'
@@ -50,7 +49,6 @@ function workingOn(i: ScoredItem, sessions: readonly SessionSummary[]): SessionS
 export function PullRequestsPage({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const inbox = useInbox()
   const sessions = useSessions()
-  const agents = useChatAgents()
   const persona = usePersona()
   const openThread = useOpenThread()
 
@@ -62,12 +60,10 @@ export function PullRequestsPage({ onNavigate }: { onNavigate: (hash: string) =>
     }
   }, [inbox.items])
 
-  const labelOf = (agent?: string) => (agent ? agents.find((a) => a.name === agent)?.label ?? agent : persona.name)
-  const colourOf = (agent?: string) => (agent ? agents.find((a) => a.name === agent)?.colour ?? undefined : undefined)
 
   /** Hand a PR to Junior in words, as if typed: Junior reads it back and starts the thread. */
   const handOff = (text: string) => {
-    const dm = findDm(sessions, JUNIOR_DM)
+    const dm = findDm(sessions)
     // Before Junior's chat exists, its first box opens instead: nothing is sent for you.
     if (dm) store.send({ type: 'user_message', sessionId: dm.id, text })
     onNavigate('/junior')
@@ -94,8 +90,8 @@ export function PullRequestsPage({ onNavigate }: { onNavigate: (hash: string) =>
         </a>
         {on ? (
           <button type="button" className="prOn" onClick={() => openThread(on.id)} title={on.title}>
-            <JuniorFace mood={on.waiting ? 'needs' : 'working'} size={18} motion="still" colour={colourOf(on.agent)} decorative />
-            {on.waiting ? `${labelOf(on.agent)} needs you` : `${labelOf(on.agent)} is on it`}
+            <JuniorFace mood={on.waiting ? 'needs' : 'working'} size={18} motion="still" decorative />
+            {on.waiting ? `${persona.name} needs you` : `${persona.name} is on it`}
           </button>
         ) : review ? (
           <button type="button" className="btn primary sm" onClick={() => handOff(`Review ${ref} for me. ${i.url}`)}>

@@ -175,12 +175,6 @@ const needs = () =>
         { id: 'p', title: 'Fix the auth test flake', waitingOn: 'mcp__junior__Bash', at: NEED_NOW - 2 * HOUR },
         { id: 'u', title: 'Tidy the docs', at: NEED_NOW - 3 * HOUR },
       ],
-      teams: [
-        { runId: 'r1', leadSessionId: 'l1', label: 'Retries', goal: 'Rate-limit webhook retries', state: 'proposed', steps: 4, team: 'Build', budgetUsd: 3, at: NEED_NOW - 4 * HOUR },
-        { runId: 'r2', leadSessionId: 'l2', label: 'Sleep', goal: '', state: 'gate', steps: 3, team: null, budgetUsd: 5, reason: 'review the diff before the push goes out to the shared branch today', at: NEED_NOW - 5 * HOUR },
-        { runId: 'r3', leadSessionId: 'l3', label: 'Cache', goal: 'Cache', state: 'revision', steps: 2, team: null, budgetUsd: 1, reason: 'one more step for tests', at: NEED_NOW - 6 * HOUR },
-        { runId: 'r4', leadSessionId: 'l4', label: 'Goalless', goal: '', state: 'proposed', steps: 1, team: null, budgetUsd: 1, at: NEED_NOW - 7 * HOUR },
-      ],
       sends: [
         { sessionId: 's1', origin: 'the Babysit job', titles: ['PR #486'], at: NEED_NOW - 8 * HOUR },
         { sessionId: 's2', origin: 'the Babysit job', titles: ['PR #486', 'a reply to Marcus', 'a comment'], at: NEED_NOW - 9 * HOUR },
@@ -195,10 +189,6 @@ test('Needs you rows lead with a move over what they are about', () => {
     ['session:u', "Answer Junior's chat", 'Tidy the docs'],
     ['session:p', "Answer Junior's chat · Permission: Bash", 'Fix the auth test flake'],
     ['session:q', "Answer Junior's question", 'Fix the flake'],
-    ['plan:r4', "Review Junior's plan · 1 step", 'Goalless'],
-    ['revision:r3', "Review Junior's plan change · one more step for tests", 'Cache'],
-    ['gate:r2', 'Approve the team step · review the diff before the push goes out…', 'Sleep'],
-    ['plan:r1', "Review Junior's plan · 4 steps · Build", 'Rate-limit webhook retries'],
     ['sends:s2', 'Approve 3 sends · from the Babysit job', 'PR #486 and 2 more'],
     ['sends:s1', 'Approve the send · from the Babysit job', 'PR #486'],
   ])

@@ -8,22 +8,21 @@ import { shortActionId } from '../../core/actions/view.js'
 import type { StoredSession } from '../../core/store/types.js'
 import { budgetFor, humanSpan, localMidnight, scheduleOf } from '../../core/job/schedule.js'
 import type { JobRunStatus } from '../../core/job/types.js'
-import { frameTeamMessage } from '../teams.js'
-import type { AgentCan, SessionEvent } from '../../shared/protocol.js'
+import { frameJuniorMessage } from '../../core/sessions/frame.js'
+import type { SessionEvent } from '../../shared/protocol.js'
 import type { McpServers } from '../providers/types.js'
 import { serverOf } from '../../core/actions/sort.js'
 import { ownServersOf } from '../../core/actions/own.js'
 import { resultText } from '../../core/actions/link.js'
 import { browserHub, WorkspaceRuntime } from '../workspace/runtime.js'
 import { errText } from '../errors.js'
-import { armDispatch, disarmDispatch, DISPATCH_MODEL, DISPATCH_TIMEOUT_MS, holdIfAction, isTeamWorker, moveAction, onActionChain } from './actions-hold.js'
+import { armDispatch, disarmDispatch, DISPATCH_MODEL, DISPATCH_TIMEOUT_MS, holdIfAction, moveAction, onActionChain } from './actions-hold.js'
 import { getOrRevive } from './sessions.js'
 import { actionsChanged, noteActionEvent } from './actions-record.js'
 import { folderMcpServers, jobLimits, jobProject, jobQuery } from '../jobs/preview.js'
 import { ledger } from '../jobs/queue.js'
 import { makeScanMcp } from '../jobs/scan-mcp.js'
 import { broadcast, broadcastSessionList, invalidateInbox } from '../ws/send.js'
-import { teamRunOf, workerSpec } from '../team-run/state.js'
 
 /**
  * Send-back notes to the session that drafted the action, under exactly the
@@ -32,8 +31,6 @@ import { teamRunOf, workerSpec } from '../team-run/state.js'
  *   built by jobQuery like the run itself, the same grants, the same
  *   fence, the hold wrap, so the redraft is held for approval again and can
  *   do nothing the job couldn't. One still running gets them when it ends.
- * - a team worker: revived as a worker (its tools, its permission mode, the
- *   hold veto), only while its run is still known; otherwise not at all.
  * Whatever happens is kept on the record, so the card can say whether they arrived.
  */
 export async function deliverSendBack(rt: WorkspaceRuntime, rec: ActionRecord): Promise<void> {
@@ -53,8 +50,8 @@ export async function deliverSendBack(rt: WorkspaceRuntime, rec: ActionRecord): 
         delivery = `not delivered: ${errText(err)}`
       }
     }
-  } else if (rec.teamRunId && !isTeamWorker(rt, row.id)) {
-    delivery = 'not delivered: its team run is over, so its worker can no longer be resumed under the run’s constraints'
+  } else if (rec.teamRunId) {
+    delivery = 'not delivered: it was drafted in a team run, and team runs are gone'
   } else if (!row.sdkSessionId && !rt.live.has(row.id)) delivery = 'not delivered: the session never started, so there is nothing to resume'
   else {
     try {
@@ -74,7 +71,7 @@ export async function deliverSendBack(rt: WorkspaceRuntime, rec: ActionRecord): 
 /**
  * A chat's approved action settled: tell the chat, so Junior carries on with
  * the link in hand instead of waiting on a send it can't see. Chats only: a
- * job run or a task has ended by now, and a team hands its work in.
+ * job run or a task has ended by now.
  */
 async function tellChat(rt: WorkspaceRuntime, rec: ActionRecord): Promise<void> {
   const row = rt.rows.get(rec.sessionId)
@@ -160,7 +157,7 @@ function continueJobRun(rt: WorkspaceRuntime, row: StoredSession, text: string, 
         const d = await fence(toolName, input, ctx)
         return d.allow ? holdIfAction(rt, row, toolName, input, { ...(ctx?.toolUseId ? { toolUseId: ctx.toolUseId } : {}), own }) : d
       }
-      spec.prompt = frameTeamMessage('junior', text)
+      spec.prompt = frameJuniorMessage(text)
       spec.resume = row.sdkSessionId ?? undefined
       let seq = await rt.store.events.lastSeq(row.id)
       const emit = (event: SessionEvent, persist = true) => {
@@ -226,8 +223,7 @@ export async function deliverPendingSendBacks(rt: WorkspaceRuntime, sessionId: s
 /**
  * Where a dispatch run gets its connector: the drafting session's folder, its
  * folder's own MCP server of that name (as a job run loads them, passed
- * explicitly, the project's settings and hooks never loaded), a team worker's
- * agent-declared server, and the user's own config (user-scope servers and
+ * explicitly, the project's settings and hooks never loaded), and the user's own config (user-scope servers and
  * claude.ai connectors).
  */
 async function dispatchOrigin(rt: WorkspaceRuntime, rec: ActionRecord): Promise<{ cwd: string; mcpServers: McpServers }> {
@@ -249,13 +245,6 @@ async function dispatchOrigin(rt: WorkspaceRuntime, rec: ActionRecord): Promise<
   const servers: McpServers = {}
   const folder = await folderMcpServers(rt, cwd).catch(() => null)
   if (folder?.servers[server]) servers[server] = folder.servers[server]
-  // A team worker's agent file may declare the server itself (extrasFor loads it the same way).
-  const run = row ? teamRunOf(rt, row.id) : undefined
-  const worker = run && row && run.leadSessionId !== row.id ? [...run.workers].reverse().find((w) => w.sessionId === row.id) : undefined
-  if (run && worker) {
-    const ext = rt.provider.agentTools(workerSpec(run, worker).can as AgentCan[]).mcpServers as McpServers | undefined
-    if (ext?.[server]) servers[server] = ext[server]
-  }
   return { cwd, mcpServers: servers }
 }
 

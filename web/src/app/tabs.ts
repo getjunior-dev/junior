@@ -21,10 +21,10 @@ export const PLACE_ICON: Record<Place, ComponentType<LucideProps>> = {
 }
 
 /** The sections whose list is the panel: on a phone, their bottom-bar tab opens it as a sheet. */
-export const MOBILE_SHEETS: readonly RailSection[] = ['agents', 'inbox', 'sessions', 'terminals', 'changes']
+export const MOBILE_SHEETS: readonly RailSection[] = ['inbox', 'sessions', 'terminals', 'changes']
 export const SHEET_LABEL: Record<RailSection, string> = {
   junior: 'Junior',
-  agents: 'Agents',
+  dm: 'Chat',
   inbox: 'Tasks',
   sessions: 'Chats',
   artifacts: 'Artifacts',
@@ -40,7 +40,7 @@ export const draftKey = (id: string) => `draft:${id}`
 export const draftRoute = (id: string) => `/new/${id}`
 
 /** Things whose tab is named from a store (or remembered), not from a live session or shell. */
-const DOC_KINDS: readonly TabKind[] = ['item', 'artifact', 'job', 'job-form', 'change', 'run', 'dm']
+const DOC_KINDS: readonly TabKind[] = ['item', 'artifact', 'job', 'job-form', 'change', 'dm']
 
 export function kindOfKey(key: string): TabKind | null {
   const cut = key.indexOf(':')
@@ -69,9 +69,8 @@ export const GENERIC: Record<TabKind, string> = {
   job: 'Job',
   'job-form': 'Job',
   change: 'File',
-  run: 'Team run',
   place: 'Page',
-  dm: 'Agent',
+  dm: 'Junior',
 }
 
 /**
@@ -82,15 +81,16 @@ export function sectionOf(route: Route): RailSection | null {
   switch (route.page) {
     case 'junior':
       return 'junior'
-    case 'agents':
-      return 'agents'
+    case 'dm':
+      return 'dm'
+    case 'junior-about':
+      return 'junior'
     case 'inbox':
     case 'item':
       return 'inbox'
     case 'home':
     case 'session':
     case 'draft':
-    case 'run':
       return 'sessions'
     case 'terminal':
     case 'terminals':

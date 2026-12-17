@@ -3,7 +3,6 @@ import type { SessionSummary, SessionsUsage } from '../../../../shared/protocol.
 import { money } from '../../usageFormat.js'
 import { useCheckouts } from '../../hooks.js'
 import { checkoutOf } from '../../checkouts.js'
-import { TEAM_STATE } from './ItemPlans.js'
 import type { ItemTask } from '../../../../core/work/tasks.js'
 import { relTime } from '../../itemUi.js'
 import { taskVerb } from './useItemTasks.js'
@@ -96,8 +95,8 @@ export function ItemSessionsTab({ tasks, chats, handedOff, spend, checkouts, onC
       ) : (
         <div className="sxRows">
           {chats.map(({ s, role }) => {
-            const kind = role === 'brief' || s.kind === 'brief' ? 'brief run' : s.teamRun ? (s.teamRun.role === 'lead' ? 'team lead' : 'team worker') : s.kind === 'job-run' ? 'job run' : 'chat'
-            const state = s.teamRun?.role === 'lead' ? TEAM_STATE[s.teamRun.state] : s.status === 'running' ? 'running' : s.status === 'error' ? 'stopped on an error' : null
+            const kind = role === 'brief' || s.kind === 'brief' ? 'brief run' : s.kind === 'job-run' ? 'job run' : 'chat'
+            const state = s.status === 'running' ? 'running' : s.status === 'error' ? 'stopped on an error' : null
             const branch = checkoutOf(checkouts, s.checkoutId)?.branch
             const cost = spend?.bySession[s.id]?.cost
             return (

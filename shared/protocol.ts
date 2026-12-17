@@ -9,7 +9,6 @@
 
 export * from './protocol/workspace.js'
 export * from './protocol/library.js'
-export * from './protocol/team-runs.js'
 export * from './protocol/session.js'
 export * from './protocol/sdk.js'
 export * from './protocol/catalog.js'

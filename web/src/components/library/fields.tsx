@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { LibrarySource, LibraryKind } from '../../../../shared/protocol.js'
 
-export type Filter = 'all' | LibrarySource | 'team'
+export type Filter = 'all' | LibrarySource
 
 export const SOURCE_LABEL: Record<Filter, string> = {
   all: 'All',
@@ -10,15 +10,13 @@ export const SOURCE_LABEL: Record<Filter, string> = {
   personal: 'Personal',
   project: 'Projects',
   plugin: 'Plugins',
-  team: 'Teams',
 }
 
-export const SOURCE_HINT: Record<LibrarySource | 'team', (kind: LibraryKind) => string> = {
+export const SOURCE_HINT: Record<LibrarySource, (kind: LibraryKind) => string> = {
   workspace: (k) => `This workspace’s own — its sessions load them as ${k === 'skill' ? '/junior:<name>' : 'junior:<name>'}.`,
   personal: () => 'Yours, in every Claude Code session on this machine.',
   project: () => 'Checked into the project — for everyone who works in it.',
   plugin: () => 'From an installed plugin — read-only; updates replace them.',
-  team: () => 'The agents team runs are made of. Chats don’t see these.',
 }
 
 /** The phone's way back from an editor to the list (hidden where both show at once). */

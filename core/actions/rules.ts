@@ -3,12 +3,12 @@
  * leaving this machine, and the per-tool overrides the Actions page writes.
  * One file, so the whole claim "this is what counts" is readable at once.
  *
- * The frontmatter is the same small YAML subset team recipes use, read
+ * The frontmatter is the small YAML subset in core/yaml.ts, read
  * strictly: an unknown key or kind, or a pattern that doesn't parse, is an
  * error. A bad file never crashes anything: the defaults stand in and the
  * page says why.
  */
-import { parseYaml, YamlError, type YamlValue } from '../teams/recipe.js'
+import { parseYaml, YamlError, type YamlValue } from '../yaml.js'
 import { parsePattern, type BashPattern } from './bash.js'
 import { isActionKind, type ActionKind } from './types.js'
 

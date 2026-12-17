@@ -26,7 +26,7 @@ export type InboxSnapshot = {
   notices: string[]
   /** Today's footer: items that went done since local midnight and are still done */
   landedToday?: number
-  /** broken things that are not items, a failed job, a paused team run, for Needs you now */
+  /** broken things that are not items, a failed job, for Needs you now */
   alerts?: InboxAlert[]
   /** rows in the status tabs, so the sidebar can count them before they're opened */
   counts?: { snoozed: number; archived: number }
@@ -35,13 +35,11 @@ export type InboxSnapshot = {
 /** Something broke that isn't a work item; links to where it can be fixed. */
 export type InboxAlert = {
   id: string
-  kind: 'job' | 'team'
+  kind: 'job'
   title: string
   detail?: string
   /** the job to open */
   jobId?: string
-  /** the session to open (a team run's lead) */
-  sessionId?: string
   at: number
 }
 

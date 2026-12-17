@@ -6,8 +6,7 @@
  * The server sends the newest page on a paged `subscribe` (a `history` frame
  * with `firstSeq` and `hasEarlier`) and each older page on request
  * (`session_events_page`). Seqs are dense from 1, so an event's place in the
- * whole log is `firstSeq - 1 + index`: what transcript keys and team-run
- * dividers count in.
+ * whole log is `firstSeq - 1 + index`: what transcript keys count in.
  */
 import type { SessionEvent } from '../../shared/protocol.js'
 

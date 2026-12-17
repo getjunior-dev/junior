@@ -117,9 +117,8 @@ export function useAwayWindow(workspaceId: string): SeenState {
 
 // The day: one read, kept current.
 
-/** What in the session list moves the page: who runs, who waits, which team step. */
-const sessionsKey = (ss: readonly SessionSummary[]) =>
-  ss.map((s) => `${s.id}:${s.status}:${s.waiting ? 1 : 0}:${s.teamRun?.state ?? ''}:${s.teamRun?.rev ?? ''}`).join('|')
+/** What in the session list moves the page: who runs, who waits. */
+const sessionsKey = (ss: readonly SessionSummary[]) => ss.map((s) => `${s.id}:${s.status}:${s.waiting ? 1 : 0}`).join('|')
 
 /** `open: false` reads the day without opening it (no carry-overs, no morning draft): the sidebar's read. */
 export function useJuniorDay(win: SeenState, opts: { open?: boolean } = {}): { day: JuniorDay | null; error: string | null; reload: () => void } {
@@ -236,9 +235,8 @@ export function useRailMood(pendingActions: number): Mood {
   const stuckAlerts = inbox.alerts.length > 0
   return useMemo(() => {
     const blocked = sessions.filter((s) => s.waiting).length
-    const teams = sessions.filter((s) => s.teamRun?.role === 'lead' && (s.teamRun.state === 'proposed' || s.teamRun.state === 'gate')).length
     return railMood({
-      needs: blocked + teams + pendingActions,
+      needs: blocked + pendingActions,
       stuck: stuckAlerts || sessions.some((s) => s.status === 'error'),
       working: sessions.some(isWorking),
     })

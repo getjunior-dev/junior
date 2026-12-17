@@ -4,7 +4,6 @@ import { runtimes } from './workspace/runtime.js'
 import { runDueJobs } from './jobs/queue.js'
 import { tickActions } from './session/actions-send.js'
 import { errText } from './errors.js'
-import { wakeTeamGoals } from './team-run/mcp.js'
 import { invalidateInbox } from './ws/send.js'
 import { SCHEDULER_TICK_MS } from './jobs/scheduler.js'
 import { INBOX_KEEP_WARM_MS, syncInbox } from './inbox/sync.js'
@@ -32,8 +31,6 @@ export function startTicks() {
       runDueJobs(rt).catch((err) => log('error', 'scheduler', `tick failed: ${err}`, { workspace: rt.meta.id }))
       // Queued actions: expire the stale, send what a lost timer left due.
       tickActions(rt).catch((err) => log('error', 'actions', `tick failed: ${errText(err)}`, { workspace: rt.meta.id }))
-      // Goals asleep on the world: time's up, Junior looks again.
-      wakeTeamGoals(rt).catch((err) => log('error', 'teams', `goal wake failed: ${errText(err)}`, { workspace: rt.meta.id }))
       // Learnings unused for 28 days go (at most every 6 hours; never throws).
       void sweepLearningsTick(rt)
       rt.store.items

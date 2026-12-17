@@ -10,7 +10,7 @@
  */
 import { MAX_WORDS, wordCount } from '../work/next.js'
 
-/** Every row opens the session that waits: a held chat, a team's lead, the thread that drafted the sends (a job's run too). */
+/** Every row opens the session that waits: a held chat, the thread that drafted the sends (a job's run too). */
 export type NeedsTarget = { kind: 'session'; id: string }
 
 /** A row's first line: the verb in ink, then reasons in mono. Verb first, 15 words or fewer. */
@@ -42,26 +42,9 @@ export type BlockedSource = { id: string; title: string; waitingOn?: string; at:
 /** Actions one session held for your OK: they destroy work (queued actions). */
 export type SendsSource = { sessionId: string; origin: string; titles: string[]; at: number }
 
-/** A team run waiting on you: its card (proposed), a gate, or a change to its plan. */
-export type TeamSource = {
-  runId: string
-  leadSessionId: string
-  label: string
-  goal: string
-  state: 'proposed' | 'gate' | 'revision'
-  steps: number
-  team: string | null
-  budgetUsd: number
-  /** a gate's reason, a revision's why */
-  reason?: string
-  at: number
-}
-
 export type NeedsSources = {
   blocked: readonly BlockedSource[]
-  teams: readonly TeamSource[]
   sends: readonly SendsSource[]
-  // TODO(junior): goal plans waiting on you join here once goals land (feat/goals-and-teams).
 }
 
 /** "Permission: Bash" or "Question": what a held session is waiting on. */
@@ -152,49 +135,6 @@ export function needsRows(s: NeedsSources, now: number): NeedsRow[] {
       target: { kind: 'session', id: b.id },
       since: b.at,
     })
-  }
-  for (const t of byAge(s.teams)) {
-    const target = { kind: 'session' as const, id: t.leadSessionId }
-    if (t.state === 'proposed') {
-      rows.push({
-        key: `plan:${t.runId}`,
-        kind: 'plan',
-        title: `Review my plan: ${t.goal || t.label}`,
-        meta: `${t.steps} ${t.steps === 1 ? 'step' : 'steps'}${t.team ? ` · ${t.team}` : ''}`,
-        right: money(t.budgetUsd),
-        go: 'Review',
-        move: needsMove("Review Junior's plan", [`${t.steps} ${t.steps === 1 ? 'step' : 'steps'}`, t.team]),
-        subject: t.goal || t.label,
-        target,
-        since: t.at,
-      })
-    } else if (t.state === 'gate') {
-      rows.push({
-        key: `gate:${t.runId}`,
-        kind: 'gate',
-        title: `${t.label}: a step waits for your OK`,
-        meta: t.reason ?? '',
-        right: age(t.at, now),
-        go: 'Review',
-        move: needsMove('Approve the team step', [clipReason(t.reason)]),
-        subject: t.label,
-        target,
-        since: t.at,
-      })
-    } else {
-      rows.push({
-        key: `revision:${t.runId}`,
-        kind: 'revision',
-        title: `${t.label}: I'd like to change the plan`,
-        meta: t.reason ?? '',
-        right: age(t.at, now),
-        go: 'Review',
-        move: needsMove("Review Junior's plan change", [clipReason(t.reason)]),
-        subject: t.label,
-        target,
-        since: t.at,
-      })
-    }
   }
   for (const a of byAge(s.sends)) {
     rows.push({

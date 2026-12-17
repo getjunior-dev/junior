@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { SessionAgentScope, useChatAgents } from './chatAgents.js'
 import { useLogUnread } from './juniorLog.js'
 import type { TerminalSummary, WorkflowAgent, WorkflowRun } from '../../shared/protocol.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -40,9 +39,6 @@ import { ShellDock } from './components/Shells.js'
 import { WorkflowDock } from './components/ultracode/WorkflowDock.js'
 import { WorkflowSide } from './components/ultracode/WorkflowSide.js'
 import { WorkflowAgentView } from './components/ultracode/WorkflowAgentView.js'
-import { TeamStrip, TeamDock, TeamSide } from './components/TeamRun.js'
-import { RunHeader, RunsViewToggle, TeamRuns, TeamFiles } from './components/TeamRail.js'
-import { RunFolderPage } from './components/RunFolderPage.js'
 import { JobsPage } from './components/JobsPage.js'
 import { JobFormPage } from './components/JobFormPage.js'
 import { JobPage } from './components/JobPage.js'
@@ -55,7 +51,6 @@ import { type WorkspaceModalMode, WorkspaceModal } from './components/WorkspaceM
 import { useConn, useSessions, useTerminals, useCheckouts, useHashRoute, useEvents, usePaging, useWorkspaces, useBuild, useUpdatePending, useWorkspaceId, useOnboarded } from './hooks.js'
 import { useInbox, inboxStore } from './inboxStore.js'
 import { useArtifacts, artifactStore } from './artifactStore.js'
-import { useModels } from './models.js'
 import { noteSettingsTab, noteReturnHash, closeSettings, openSettings } from './settings.js'
 import { store } from './store.js'
 import { usePanelWidth } from './panelWidth.js'
@@ -70,26 +65,23 @@ import { useGlobalHotkeys } from './app/useGlobalHotkeys.js'
 import { useNewSessionFlow } from './app/useNewSessionFlow.js'
 import { useSessionActions } from './app/useSessionActions.js'
 import { useSessionAgents } from './app/useSessionAgents.js'
-import { useTeamRail } from './app/useTeamRail.js'
 import { useWorkflowRail } from './app/useWorkflows.js'
 import { isWorking } from './sessionModes.js'
 import { useTerminalActions } from './app/useTerminalActions.js'
-import { AgentDmStart } from './components/AgentDmStart.js'
+import { JuniorDmStart } from './components/JuniorDmStart.js'
 import { ChatSide } from './components/ChatSide.js'
 import { useChatSide } from './chatSide.js'
 import { composerDrafts } from './composerDrafts.js'
-import { AddTeammate } from './components/AddTeammate.js'
 import { UpdatePrompt } from './components/UpdatePrompt.js'
 import { FIRST_RUN_STEPS, FirstRun } from './components/FirstRun.js'
 import { useAccount } from './account.js'
 import { pendingSteps, useToured } from './firstRun.js'
-import { JUNIOR_DM, dmAgent, dmKey, findDm } from '../../core/junior/dms.js'
-import { agentThreads } from '../../core/junior/threads.js'
+import { findDm } from '../../core/junior/dms.js'
+import { juniorThreads } from '../../core/junior/threads.js'
 import { TeamRail, TeamSidebar, type SidebarPlace } from './components/TeamSidebar.js'
 import { ThreadSheet } from './components/ThreadSheet.js'
 import { ThreadOpenContext } from './components/ThreadCards.js'
 import { JuniorNeedsDock } from './components/JuniorNeedsDock.js'
-import { AgentPage } from './components/AgentPage.js'
 import { JuniorAgentPage } from './components/JuniorAgentPage.js'
 import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
@@ -112,7 +104,6 @@ export function App() {
   const terminals = useTerminals()
   const checkouts = useCheckouts()
   const drafts = useDrafts()
-  const models = useModels()
   const inbox = useInbox()
   const inboxTabs = useInboxTabs()
   const inboxViews = useInboxViews(inboxTabs)
@@ -127,24 +118,23 @@ export function App() {
   const team = layout === 'team' && !mobileNow
   /** Home in the team layout: Junior's one chat, where `#/junior` (no tab) lands. */
   const juniorHome = team && route.page === 'junior' && !route.tab
-  /** An agent's page (team layout, `/agents/<name>/about`): who it is, its threads, memory and jobs. */
-  const agentPage = team && route.page === 'agents' && !!route.name && route.about ? route.name : null
-  /** A chat with Junior or one of its agents (team layout): threads open beside it. */
-  const dmView = juniorHome || (team && route.page === 'agents' && !agentPage)
+  /** Junior's DM in front: home in the team layout, `#/dm` in either. */
+  const juniorDmShown = juniorHome || route.page === 'dm'
+  /** A chat with Junior (team layout): threads open beside it. */
+  const dmView = team && juniorDmShown
   // A thread open beside Junior's chat: only at home; anywhere else it opens full size.
   const [sheetThread, setSheetThread] = useState<string | null>(null)
   useEffect(() => {
     if (!dmView) setSheetThread(null)
   }, [dmView])
-  // On the Agents page the session in front is the agent's DM, when it has one yet; at home, Junior's.
-  const dmShown = route.page === 'agents' && !agentPage ? findDm(sessions, route.name ?? JUNIOR_DM) : juniorHome ? findDm(sessions, JUNIOR_DM) : undefined
+  // With Junior's DM in front, the session is the DM, once it has one.
+  const dmShown = juniorDmShown ? findDm(sessions) : undefined
   const currentId = route.page === 'session' ? route.id : (dmShown?.id ?? null)
   const currentTerminalId = route.page === 'terminal' ? route.id : null
   const currentDraftId = route.page === 'draft' ? route.id : null
   const events = useEvents(currentId)
   const paging = usePaging(currentId)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [addMateOpen, setAddMateOpen] = useState(false)
   // Fetched once per session for the transcript's turn markers.
   const sessionChanges = useSessionChanges(currentId)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -190,8 +180,6 @@ export function App() {
   const pendingActions = usePendingActions()
   // Junior's name and face, everywhere it shows: the rail and the phone's title.
   const persona = usePersona()
-  const chatAgents = useChatAgents()
-  const chatAgentLabel = (name?: string) => (name ? chatAgents.find((a) => a.name === name)?.label : undefined)
   const juniorMood = useRailMood(pendingActions)
   const [sheet, setSheet] = useState<RailSection | null>(null)
   useEffect(() => setSheet(null), [route, mobile])
@@ -219,7 +207,7 @@ export function App() {
   // the pane shows, the list steps aside for display only (the saved setting stays),
   // and comes back when the pane closes, the window widens, or you ask for it.
   const narrowWindow = useWindowNarrower(1180)
-  const paneShown = browserOpen && (route.page === 'session' || route.page === 'agents') && !!current
+  const paneShown = browserOpen && (route.page === 'session' || juniorDmShown) && !!current
   const [keepPanel, setKeepPanel] = useState(false)
   useEffect(() => {
     if (!paneShown || !narrowWindow) setKeepPanel(false)
@@ -228,14 +216,10 @@ export function App() {
   const panelCollapsed = panelSize.collapsed || panelStepsAside
   const currentCheckout = checkoutOf(checkouts, current?.checkoutId)
   const chatHeaderRef = useRef<HTMLDivElement>(null)
-  const { teamRun, teamSide, setTeamSide, teamTab, setTeamTab, runsView, setRunsView, railOn, runScroll, openTeamRun, teamMarks, teamCheckoutId } = useTeamRail({ current, currentId, events, mobile, navigate, openTab, sessions })
   const { agents, shells, workflows, openAgent, showAgent } = useSessionAgents({ events, current, currentId })
-  // Ultracode runs: the run panel shares the team drawer's slot, so opening one closes the other.
-  const wf = useWorkflowRail({ currentId, workflows, mobile, onOpenSide: () => setTeamSide(false) })
+  // Ultracode runs: the run panel sits beside the chat.
+  const wf = useWorkflowRail({ currentId, workflows, mobile })
   const { closeSide: closeWfSide, closeAgent: closeWfAgent, openAgent: openWfAgentRaw, openRun: openWfRun } = wf
-  useEffect(() => {
-    if (teamSide) closeWfSide()
-  }, [teamSide, closeWfSide])
   // A workflow agent's view and a subagent's take the same place: one at a time.
   useEffect(() => {
     if (openAgent) closeWfAgent()
@@ -325,24 +309,14 @@ export function App() {
   const { pendingDraft, createError, setCreateError, createStep } = useNewSessionFlow({ navigate, replaceTab, openTab, currentTerminalId, currentDraftId })
 
   // Replay the log whenever the selection changes (and after a reconnect);
-  // a visited session gets a tab. A team run is one tab: walking from one of
-  // its members to another (the drawer, the breadcrumb, back/forward) swaps
-  // the session in the tab you're in, unless the member already has its own.
-  const tabsNow = useRef(tabs)
-  tabsNow.current = tabs
-  const lastSession = useRef<string | null>(null)
+  // a visited session gets a tab.
   useEffect(() => {
     if (!currentId) return
     // The newest page only: a long session opens at once, older pages load as you scroll up.
     store.subscribeSession(currentId, { paged: true })
-    const from = lastSession.current
-    lastSession.current = currentId
-    const runOf = (id: string) => sessions.find((s) => s.id === id)?.teamRun?.id
-    const sameTeam = from && from !== currentId && runOf(from) && runOf(from) === runOf(currentId)
-    // A DM lives on the Agents page, not in a tab of its own.
+    // Junior's DM is the pinned first tab, not a tab of its own.
     if (sessions.find((s) => s.id === currentId)?.kind === 'dm') return
-    if (sameTeam && tabsNow.current.includes(from) && !tabsNow.current.includes(currentId)) replaceTab(from, currentId)
-    else openTab(currentId)
+    openTab(currentId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId, conn, openTab])
 
@@ -407,28 +381,10 @@ export function App() {
   /** Where Junior's tab goes: its DM (home in the team layout). */
   const juniorRoute = routeOfKey(JUNIOR_TAB, team)
 
-  // Team layout: the band belongs to one agent (its DM key). Its DM leads, its threads are the
-  // tabs, + starts a thread with it. A chat, a thread or a draft names its agent; a place, an
-  // item or a terminal names none, so the band stays with the agent you were last with.
-  const routeOwner =
-    route.page === 'junior' && !route.tab
-      ? JUNIOR_DM
-      : route.page === 'agents'
-        ? (route.name ?? JUNIOR_DM)
-        : route.page === 'session'
-          ? (() => {
-              const s = sessions.find((x) => x.id === route.id)
-              return s ? dmKey(s.agent) : null
-            })()
-          : route.page === 'draft'
-            ? (currentDraft ? dmKey(currentDraft.agent) : null)
-            : null
-  const lastOwner = useRef(JUNIOR_DM)
-  if (routeOwner) lastOwner.current = routeOwner
-  const owner = team ? lastOwner.current : JUNIOR_DM
-  const ownerTabKey = `dm:${owner}`
-  /** Where the band's first tab goes: the owner's DM. */
-  const ownerRoute = routeOfKey(ownerTabKey, team)
+  // The band is Junior's: its DM leads, its threads are the tabs, + starts a thread.
+  const ownerTabKey = JUNIOR_TAB
+  /** Where the band's first tab goes: Junior's DM. */
+  const ownerRoute = juniorRoute
 
   // A place's tab goes back to where you were in it: an inbox view, a settings tab.
   const placeHashes = useRef(new Map<string, string>())
@@ -440,7 +396,6 @@ export function App() {
   // Empty the band. Drafts go with their tabs: that is the only place they
   // live, and with nothing left open, Junior's page is where you land.
   const closeAllOpenTabs = useCallback(() => {
-    // In an agent's band, "all" is the tabs it shows: another agent's threads stay open in theirs.
     const keys = team ? shownNow.current.filter((k) => k !== ownerTabKey) : [...tabs, ...(preview ? [preview] : [])]
     for (const key of keys) {
       if (key.startsWith('draft:')) draftStore.remove(key.slice(6))
@@ -468,9 +423,7 @@ export function App() {
   const sidebarPlace: SidebarPlace =
     activeTabKey === JUNIOR_TAB
       ? 'junior'
-      : route.page === 'agents'
-        ? { agent: route.name! }
-        : route.page === 'session'
+      : route.page === 'session'
           ? { thread: route.id }
           : route.page === 'item'
             ? (isPr(route.id) ? 'prs' : 'tasks')
@@ -534,10 +487,9 @@ export function App() {
       tabs.flatMap((key): OpenTab[] => {
         if (key.startsWith('draft:')) {
           const d = drafts.find((x) => x.id === key.slice(6))
-          if (d && team && dmKey(d.agent) !== owner) return []
           return d ? [{ key, kind: 'draft', title: draftTitle(d), color: 'var(--stone)', running: false }] : []
         }
-        // An agent's DM leads its own band; it is never one more tab in another's.
+        // Junior's DM leads the band; it is never one more tab in it.
         if (team && key.startsWith('dm:')) return []
         if (key.startsWith('term:')) {
           const t: TerminalSummary | undefined = terminals.find((x) => x.id === key.slice(5))
@@ -552,7 +504,6 @@ export function App() {
           return t ? [t] : []
         }
         const s = sessions.find((x) => x.id === key)
-        if (s && team && dmKey(s.agent) !== owner) return []
         return s
           ? [
               {
@@ -567,7 +518,7 @@ export function App() {
             ]
           : []
       }),
-    [tabs, sessions, terminals, drafts, docTab, worktreeTag, team, owner],
+    [tabs, sessions, terminals, drafts, docTab, worktreeTag, team],
   )
 
   const previewTab = useMemo<OpenTab | null>(() => {
@@ -575,7 +526,7 @@ export function App() {
     return t ? { ...t, preview: true } : null
   }, [preview])
 
-  // The DM that leads the band: Junior's, or the owner's in the team layout. Named and lit like any DM tab, never closed.
+  // The DM that leads the band: Junior's. Named and lit like any DM tab, never closed.
   const juniorTab = useMemo<OpenTab>(
     () => docTab(ownerTabKey) ?? { key: ownerTabKey, kind: 'dm', title: persona.name, color: 'var(--stone)', running: false },
     [docTab, ownerTabKey, persona.name],
@@ -584,17 +535,16 @@ export function App() {
   const shownTabs = useMemo(() => [juniorTab, ...openTabs, ...(previewTab ? [previewTab] : [])], [juniorTab, openTabs, previewTab])
   shownNow.current = shownTabs.map((t) => t.key)
 
-  // The owner's threads, for the band's menu; and + starts one with it, an untouched one reused.
+  // Junior's threads, for the band's menu; and + starts one, an untouched one reused.
   const bandOwner = useMemo<BandOwner | undefined>(() => {
     if (!team) return undefined
-    const { live, earlier } = agentThreads(sessions, dmAgent(owner), NO_NEEDS, Date.now())
+    const { live, earlier } = juniorThreads(sessions, NO_NEEDS, Date.now())
     return { name: juniorTab.title, live, earlier, onOpenThread: (id) => navigate(id) }
-  }, [team, sessions, owner, juniorTab.title, navigate])
+  }, [team, sessions, juniorTab.title, navigate])
   const newThread = useCallback(() => {
-    const agent = dmAgent(owner)
-    const d = draftStore.all().find((x) => !x.home && !x.dm && !x.text.trim() && !x.intent && !x.itemId && x.thread && (x.agent || undefined) === agent) ?? draftStore.create({ thread: true, ...(agent ? { agent } : {}) })
+    const d = draftStore.all().find((x) => !x.home && !x.dm && !x.text.trim() && !x.intent && !x.itemId && x.thread) ?? draftStore.create({ thread: true })
     navigate(draftRoute(d.id))
-  }, [owner, navigate])
+  }, [navigate])
   newFromKeyRef.current = team ? newThread : newSession
 
   // Closing the tab you are on lands you on its neighbour in the band as
@@ -667,8 +617,6 @@ export function App() {
         return () => navigate('/inbox')
       case 'artifact':
         return () => navigate('/artifacts')
-      case 'run':
-        return () => history.back()
       case 'job':
         return () => navigate('/jobs')
       case 'job-form':
@@ -676,8 +624,6 @@ export function App() {
       case 'session':
       case 'draft':
         return () => setSheet('sessions')
-      case 'agents':
-        return () => setSheet('agents')
       case 'terminal':
         return () => setSheet('terminals')
       case 'change':
@@ -689,11 +635,10 @@ export function App() {
     }
   }, [sheet, route, navigate])
 
-  // Brief runs and goal leads are sessions too, but they belong to their item
+  // Brief runs and goal sessions are sessions too, but they belong to their item
   // or goal: the Sessions panel and the palette list only chats.
-  // A team's workers live under their lead (the run rail), not in the list: one row per team, not one per member.
-  // An agent's DM lives on the Agents page, not in the chat list.
-  const chatSessions = useMemo(() => sessions.filter((s) => s.kind !== 'brief' && s.kind !== 'goal' && s.kind !== 'dm' && s.teamRun?.role !== 'worker'), [sessions])
+  // Junior's DM is the pinned first tab, not a row in the chat list.
+  const chatSessions = useMemo(() => sessions.filter((s) => s.kind !== 'brief' && s.kind !== 'goal' && s.kind !== 'dm'), [sessions])
   const dmsWaiting = sessions.filter((s) => s.kind === 'dm' && s.waiting).length
   // The page tabs. In the team layout they ride in the top bar, one row with the workspaces (TopBar's
   // slot), in the browser and in Junior.app; the classic layout keeps them at the top of the page.
@@ -736,7 +681,7 @@ export function App() {
   // The Actions page is a list and a detail side by side: it needs the room, so no panel beside it.
   // Junior's page is one centred column: no panel beside it either.
   const panel =
-    team || !panelSection || panelSection === 'actions' || panelSection === 'goals' || panelSection === 'junior' ? null : (
+    team || !panelSection || panelSection === 'actions' || panelSection === 'goals' || panelSection === 'junior' || panelSection === 'dm' ? null : (
       <AppPanel
         panelSection={panelSection}
         terminals={terminals}
@@ -759,7 +704,6 @@ export function App() {
         chatSessions={chatSessions}
         current={current}
         currentId={currentId}
-        teamRun={teamRun}
         drafts={drafts}
         currentDraftId={currentDraftId}
         discardDraft={discardDraft}
@@ -817,11 +761,8 @@ export function App() {
               taskCount={inbox.items.length}
               prCount={inbox.items.filter((i) => i.reason === 'your-pr' || i.reason === 'review-requested').length}
               onJunior={() => navigate('/junior')}
-              onAgent={(name) => navigate(`/agents/${encodeURIComponent(name)}`)}
               onThread={(id) => navigate(id)}
-              owner={owner}
               onPlace={(place) => navigate(place === 'tasks' ? '/inbox' : `/${place}`)}
-              onNewAgent={() => setAddMateOpen(true)}
               onSearch={() => setPaletteOpen(true)}
               onUsage={() => navigate('/usage')}
               onSettings={() => openSettings()}
@@ -833,7 +774,7 @@ export function App() {
           active={mobile ? sheet ?? railActive : railActive}
           collapsed={mobile ? !sheet : undefined}
           inboxCount={inbox.items.length}
-          agentsCount={dmsWaiting}
+          dmCount={dmsWaiting}
           runningCount={runningCount}
           terminalCount={terminals.filter((t) => t.status === 'running').length}
           changedCount={changes.projects.reduce((n, p) => n + p.checkouts.reduce((m, c) => m + c.files.length, 0), 0)}
@@ -869,12 +810,8 @@ export function App() {
               <PullRequestsPage onNavigate={navigate} />
             ) : route.page === 'usage' ? (
               <UsagePage />
-            ) : agentPage ? (
-              agentPage === JUNIOR_DM ? (
-                <JuniorAgentPage onNavigate={navigate} />
-              ) : (
-                <AgentPage key={agentPage} name={agentPage} onNavigate={navigate} />
-              )
+            ) : route.page === 'junior-about' ? (
+              <JuniorAgentPage onNavigate={navigate} />
             ) : route.page === 'junior' && !juniorHome ? (
               <JuniorPage key={route.tab ?? 'home'} initialTab={route.tab} onNavigate={navigate} onDispatch={dispatchById} onCreate={create} createError={createError} createStep={createStep} />
             ) : route.page === 'inbox' ? (
@@ -919,14 +856,6 @@ export function App() {
               <ArtifactsPage onOpen={(id) => navigate(`/artifact/${id}`)} onPin={(id, title) => pin(`artifact:${id}`, title)} />
             ) : route.page === 'artifact' ? (
               <ArtifactPage key={route.id} id={route.id} onNavigate={navigate} onDirty={pinCurrent} />
-            ) : route.page === 'run' ? (
-              <RunFolderPage
-                key={route.runId}
-                runId={route.runId}
-                path={route.path}
-                rev={sessions.find((s) => s.teamRun?.id === route.runId)?.teamRun?.rev ?? 0}
-                onNavigate={navigate}
-              />
             ) : route.page === 'changes' ? (
               <div className="termHome">
                 <div className="glow green" aria-hidden="true" />
@@ -962,15 +891,15 @@ export function App() {
               ) : (
                 <div id="empty">This draft was discarded.</div>
               )
-            ) : route.page === 'home' || route.page === 'goals' ? null : (route.page === 'agents' || juniorHome) && !current ? (
-              <AgentDmStart key={route.page === 'agents' ? (route.name ?? JUNIOR_DM) : JUNIOR_DM} dm={route.page === 'agents' ? (route.name ?? JUNIOR_DM) : JUNIOR_DM} onCreate={create} createError={createError} createStep={createStep} />
+            ) : route.page === 'home' || route.page === 'goals' ? null : juniorDmShown && !current ? (
+              <JuniorDmStart onCreate={create} createError={createError} createStep={createStep} />
             ) : current ? (
-              <div className={`sessRow${(teamRun && teamSide) || wf.sideRun ? ' withSide' : ''}${browserOpen ? ' withBrowser' : ''}`}>
+              <div className={`sessRow${wf.sideRun ? ' withSide' : ''}${browserOpen ? ' withBrowser' : ''}`}>
               <div className={`sessCol${current.kind === 'dm' ? ' dm' : ''}`}>
-              <SessionAgentScope agent={current.agent}>
+              <>
                 <ChatHeader
                   current={current}
-                  onAbout={team && current.kind === 'dm' ? () => navigate(`/agents/${encodeURIComponent(current.agent || JUNIOR_DM)}/about`) : undefined}
+                  onAbout={team && current.kind === 'dm' ? () => navigate('/junior/about') : undefined}
                   chatHeaderRef={chatHeaderRef}
                   currentCheckout={currentCheckout}
                   newTerminalIn={newTerminalIn}
@@ -982,32 +911,9 @@ export function App() {
                   onNavigate={navigate}
                   onRename={renameSession}
                   onDelete={deleteSession}
-                  // A bar of its own under the header (a team run's, a background agent's) needs the header to stay a bar.
-                  floating={!teamRun && !openAgent && !wf.agentView}
+                  // A bar of its own under the header (a background agent's) needs the header to stay a bar.
+                  floating={!openAgent && !wf.agentView}
                 />
-                {railOn && teamRun ? (
-                  <RunHeader
-                    run={teamRun}
-                    sessionId={current.id}
-                    sessions={sessions}
-                    models={models}
-                    current={runScroll.current}
-                    onJump={runScroll.jump}
-                    sideOpen={teamSide}
-                    onToggleSide={() => setTeamSide((o) => !o)}
-                    onOpenRun={openTeamRun}
-                  />
-                ) : teamRun && (
-                  <TeamStrip
-                    run={teamRun}
-                    sessionId={current.id}
-                    sessions={sessions}
-                    models={models}
-                    sideOpen={teamSide}
-                    onToggleSide={() => setTeamSide((o) => !o)}
-                    onNavigate={navigate}
-                  />
-                )}
                 {wf.agentView ? (
                   <WorkflowAgentView
                     key={`${current.id}:${wf.agentView.run.toolUseId}:${wf.agentView.index}`}
@@ -1032,7 +938,7 @@ export function App() {
                   events={events}
                   turns={sessionChanges?.turns}
                   chat={current.kind === 'dm'}
-                  brief={!openAgent && current.startedBy && sessions.find((x) => x.id === current.startedBy)?.kind === 'dm' ? { from: persona.name, to: chatAgentLabel(current.agent) ?? persona.name } : undefined}
+                  brief={!openAgent && current.startedBy && sessions.find((x) => x.id === current.startedBy)?.kind === 'dm' ? { from: persona.name, to: persona.name } : undefined}
                   onRespond={respond}
                   onNavigate={navigate}
                   agents={agents}
@@ -1041,7 +947,6 @@ export function App() {
                   onOpenAgent={showAgent}
                   lead={openAgent && <AgentBrief run={openAgent} from={spawnerOf(agents, openAgent)} />}
                   tail={openAgent && <AgentOutcome run={openAgent} to={spawnerOf(agents, openAgent)} />}
-                  marks={openAgent ? undefined : teamMarks}
                   speaker={!openAgent && (current.provider ?? 'claude') === 'claude' ? { status: current.status } : undefined}
                   workflows={workflows}
                   onOpenWorkflow={onOpenWorkflow}
@@ -1052,7 +957,6 @@ export function App() {
                 {!openAgent && <AgentDock agents={agents} onOpen={showAgent} onStop={stopAgent} />}
                 {!openAgent && <ShellDock sessionId={current.id} shells={shells} onStop={stopShell} />}
                 {!openAgent && <WorkflowDock workflows={workflows} onDetails={openWfRun} onStop={stopWorkflow} />}
-                {teamRun && current.teamRun?.role === 'lead' && !openAgent && <TeamDock run={teamRun} onDetails={() => setTeamSide((o) => !o)} onNavigate={navigate} />}
                 {openAgent ? (
                   <AgentComposer key={`agent-composer-${openAgent.toolUseId}`} run={openAgent} onSend={(text) => messageAgent(openAgent, text)} />
                 ) : currentCheckout?.state === 'removed' ? (
@@ -1088,7 +992,7 @@ export function App() {
                 )}
                 </>
                 )}
-              </SessionAgentScope>
+              </>
               </div>
               {dmView && sheetThread && (
                 <ThreadSheet sessionId={sheetThread} onClose={() => setSheetThread(null)} onFull={() => navigate(sheetThread)} onNavigate={navigate} />
@@ -1107,20 +1011,6 @@ export function App() {
                   onOpenAgent={(run, agent) => openWfAgent(run.toolUseId, agent)}
                 />
               )}
-              {teamRun && teamSide && !wf.sideRun && (
-                <TeamSide
-                  run={teamRun}
-                  lead={current.teamRun?.role === 'lead'}
-                  models={models}
-                  onClose={() => setTeamSide(false)}
-                  onNavigate={navigate}
-                  tab={teamTab}
-                  onTab={setTeamTab}
-                  runsTools={<RunsViewToggle view={runsView} onView={setRunsView} />}
-                  runs={railOn ? <TeamRuns view={runsView} run={teamRun} sessionId={current.id} sessions={sessions} models={models} current={runScroll.current} onOpenRun={openTeamRun} /> : undefined}
-                  files={railOn ? <TeamFiles run={teamRun} checkoutId={teamCheckoutId} onNavigate={navigate} onOpenRun={openTeamRun} /> : undefined}
-                />
-              )}
               </div>
             ) : (
               <div id="empty">Session not found — it may have been deleted.</div>
@@ -1133,17 +1023,6 @@ export function App() {
 
       <UpdatePrompt />
       {!mobile && <FirstRun navigate={navigate} />}
-
-      <AddTeammate
-        open={addMateOpen}
-        onClose={() => setAddMateOpen(false)}
-        onContinue={({ text, title }) => {
-          // A thread of its own, not Junior's chat: the setup talk stays out of Junior's context.
-          // Junior reads the teammate back there, asks the rest and writes its file. An empty cwd is the default project.
-          const d = draftStore.create({ thread: true, label: title, text })
-          create(d.id, { title, cwd: '', firstMessage: text })
-        }}
-      />
 
       <CommandPalette
         open={paletteOpen}

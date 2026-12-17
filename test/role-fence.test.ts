@@ -5,8 +5,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bashWrites, redirectTargets, roleFenceDecision, type RoleFence } from '../core/teams/fence.js'
-import { roleWrites } from '../core/teams/writes.js'
+import { bashWrites, redirectTargets, roleFenceDecision, type RoleFence } from '../core/sessions/role-fence.js'
 
 const reviewer: RoleFence = { write: false, role: 'reviewer' }
 const builder: RoleFence = { write: true, role: 'implementer' }
@@ -142,9 +141,4 @@ test('an independent reviewer may not read the goal ledger or session transcript
   }
   assert.deepEqual(roleFenceDecision(f, 'Read', { file_path: '/repo/src/parser.ts' }), { allow: true })
   assert.deepEqual(roleFenceDecision(f, 'Bash', { command: 'git diff main...HEAD' }), { allow: true })
-})
-
-test('roleWrites: only a builder changes files', () => {
-  assert.equal(roleWrites('builder'), true)
-  for (const r of ['lead', 'reviewer', 'tester'] as const) assert.equal(roleWrites(r), false, r)
 })

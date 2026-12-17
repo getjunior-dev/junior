@@ -7,7 +7,6 @@ import { handoffOp } from './handoff-ops.js'
 import { type Ask, ASK_ORDER } from '../core/work/asks.js'
 import { WorkspaceRuntime } from './workspace/runtime.js'
 import { VERSION } from './config.js'
-import { teamLeadTools } from './team-run/mcp.js'
 import { createManualOp, editManualOp, itemDetailOp, listItemsOp, resolveItemOp, sessionContextOp, upsertItemOp } from './items-ops.js'
 import { addToTodayOp, ensureToday, removeFromTodayOp, savePersonaOp, todayJson, todayView } from './junior-ops.js'
 import { errText } from './errors.js'
@@ -61,9 +60,6 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
     // transports, one explanation of it.
     instructions: JUNIOR_MCP_INSTRUCTIONS,
     tools: [
-      // Teams v2: any chat can become a lead (list_teams, propose_team, split_step, submit_step).
-      ...teamLeadTools(rt),
-      // Goals are team runs with a done-when (propose_team's `goal`).
       tool(
         'list_work_items',
         'Read the ranked junior queue: work items with their score, group, and rankWhy (why it ranked). Open items by default — pass status to read the done, snoozed or archived lists instead. Optional filters narrow by source or kind.',
@@ -227,12 +223,11 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       ),
       tool(
         'draft_job',
-        'Draft a job: a standing assignment one agent does on a schedule. By default (mode thread) each run is a thread from the owning agent\'s DM, sent the instruction as a job run, and it reports back to that DM like any thread. Mode scan is a headless run that only files matches as work items (or writes a digest). It is saved OFF as a draft: only the user can enable it, from the job page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
+        'Draft a job: a standing assignment Junior does on a schedule. By default (mode thread) each run is a thread from Junior\'s DM, sent the instruction as a job run, and it reports back to that DM like any thread. Mode scan is a headless run that only files matches as work items (or writes a digest). It is saved OFF as a draft: only the user can enable it, from the job page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
         {
           title: z.string().describe('a short name, e.g. "Anirudha’s PRs"'),
           schedule: z.string().describe('a 5-field cron line in local time: "0 * * * *" hourly, "0 9 * * 1-5" weekdays at 9'),
           instruction: z.string().describe('what each run does: where to look, what counts, what to do about it and what to report — written for the run, which sees only this'),
-          agent: z.string().optional().describe('the agent that owns the job and does its runs: its label (Debugger), file name or full name, or "Junior"; default = the agent of this chat, else Junior'),
           mode: z.enum(['thread', 'scan']).optional().describe('thread (default): each run is a thread from the owner\'s DM that reports back. scan: a headless run that only files items or a digest (needs tools)'),
           project: z.string().optional().describe('the project folder runs work in: an id or a name; default = the default project'),
           tools: z
@@ -251,8 +246,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
         },
         async (args) => {
           try {
-            const caller = sessionId ? rt.rows.get(sessionId) : undefined
-            return okResult(draftJobText(await draftJobOp(rt, args, { agent: caller?.agent ?? null }), true))
+            return okResult(draftJobText(await draftJobOp(rt, args), true))
           } catch (err) {
             return errResult(`not drafted: ${errText(err)}`)
           }
@@ -517,7 +511,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
         'Note something you learned about how the user works, with the receipt that taught you. Only from their own edits, rejections or corrections: they rewrote your diff, turned down a send, or told you to do it another way. Never from your own guesses or from what the code merely shows. The first time it is a quiet note the user never sees. The same words and scope seen again on another day become a proposal, shown as a card the user keeps or undoes. Nothing is kept until they press Keep, and nothing here goes into a prompt until then. One short imperative sentence ("Run pnpm test:unit, not pnpm test, in acme/web").',
         {
           text: z.string().describe('the learning, one short sentence; reuse the exact words when you see it again'),
-          scope: z.string().optional().describe('global; repo:<owner>/<repo> when it holds in one repo only; agent:<name> (agent:reviewer) for how one of the user\'s agents should do its job; default global'),
+          scope: z.string().optional().describe('global; repo:<owner>/<repo> when it holds in one repo only; default global'),
           source: z.string().describe('the receipt: what showed it, e.g. pr:acme/web#3235, slack:<channel>/<ts>, session:<id>, path/to/file.ts:42'),
         },
         async (args) => {
@@ -623,7 +617,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       // addressed by its name (the handle `/rename` sets). Local work, so no card.
       tool(
         'start_session',
-        'Start new chat sessions, one per task, each opened with its prompt as a message from this chat. This is how you hand a task to one of the user\'s agents: give `agent` (Reviewer, Babysitter, …) and the session is a thread that talks as that agent, with its instructions and memory. Without `agent` it is plain Junior. Use it too when the user hands you several things to do in parallel ("start 3 sessions: one for X, one for Y…"). Each is a normal chat the user can open and type into. Give each a short unique name (what /rename sets); you address it by that name later with message_session and read_session. A session runs in this chat\'s folder unless you give it a worktree branch, which keeps parallel edits apart. Write each prompt as a full hand-off: the session starts with none of this chat\'s context.',
+        'Start new chat sessions, one per task, each opened with its prompt as a message from this chat. This is how you hand a task off to a thread of its own. Use it too when the user hands you several things to do in parallel ("start 3 sessions: one for X, one for Y…"). Each is a normal chat the user can open and type into. Give each a short unique name (what /rename sets); you address it by that name later with message_session and read_session. A session runs in this chat\'s folder unless you give it a worktree branch, which keeps parallel edits apart. Write each prompt as a full hand-off: the session starts with none of this chat\'s context.',
         {
           sessions: z
             .array(
@@ -633,7 +627,6 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
                 prompt: z.string().describe('the first message: the task, with every bit of context it needs'),
                 mode: z.enum(['normal', 'plan']).optional().describe('plan: it plans and waits for the user to approve before editing'),
                 worktree: z.string().optional().describe('a branch name: run in a new worktree on that branch instead of this folder'),
-                agent: z.string().optional().describe('the agent this thread talks as: its label (Reviewer), file name or full name; omit for plain Junior'),
                 attachments: ATTACHMENTS_ARG,
               }),
             )

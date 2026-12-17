@@ -8,19 +8,14 @@ import { Field, SOURCE_HINT } from './fields.js'
 
 // New: a template now, or a session that writes it with you
 
-const TEAM_TARGET = 'team'
-
 export function NewForm({
   kind,
   targets,
-  onTeamAgent,
   onCancel,
   onCreated,
 }: {
   kind: LibraryKind
   targets: LibraryTarget[]
-  /** agents only: hand over to the team-agent form */
-  onTeamAgent?: () => void
   onCancel: () => void
   onCreated: (path: string) => void
 }) {
@@ -71,7 +66,7 @@ export function NewForm({
           </Field>
           <Field
             label="Where"
-            hint={target === TEAM_TARGET ? SOURCE_HINT.team(kind) : t ? SOURCE_HINT[t.id === 'workspace' ? 'workspace' : t.id === 'personal' ? 'personal' : 'project'](kind) : undefined}
+            hint={t ? SOURCE_HINT[t.id === 'workspace' ? 'workspace' : t.id === 'personal' ? 'personal' : 'project'](kind) : undefined}
           >
             <Select className="teamSel" aria-label="Where" value={target} onValueChange={setTarget}>
               {targets.map((x) => (
@@ -79,11 +74,6 @@ export function NewForm({
                   {x.id.startsWith('project:') ? `Project · ${x.label}` : x.label}
                 </SelectItem>
               ))}
-              {onTeamAgent && (
-                <SelectItem value={TEAM_TARGET} description="A team run's cast — not a chat subagent">
-                  Teams
-                </SelectItem>
-              )}
             </Select>
           </Field>
         </div>
@@ -91,12 +81,6 @@ export function NewForm({
       <footer className="lbFoot">
         {error && <span className="lbErr">{error}</span>}
         <span className="sp" />
-        {target === TEAM_TARGET && onTeamAgent ? (
-          <button type="button" className="btn primary" onClick={onTeamAgent}>
-            Continue to the team form
-          </button>
-        ) : (
-          <>
         <button
           type="button"
           className="btn"
@@ -109,8 +93,6 @@ export function NewForm({
         <button type="button" className="btn primary" disabled={busy || !slug} onClick={() => void create()}>
           {busy ? 'Creating…' : `Create ${noun}`}
         </button>
-          </>
-        )}
       </footer>
     </div>
   )

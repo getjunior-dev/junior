@@ -60,22 +60,3 @@ export const selfApproval = (command: string): boolean => /\/api\/(approvals\b|a
 
 /** A push: the only command whose verdict needs the branch the shell is on (a force push to the default one destroys). */
 export const needsBranch = (command: string): boolean => /\bgit\b[\s\S]*\bpush\b/.test(command)
-
-/**
- * A chat agent whose `tools` line leaves Bash out (core/junior/agents.ts
- * shellSendOnly) keeps a shell for sends only. True when every part of the
- * command sorts as a send (a `cd` first aside); the send itself is then judged
- * like any chat's. A command only the shell knows is not one.
- */
-export function sendOnlyShell(command: string, sortPart: (part: string) => SortedAction | null): boolean {
-  const parts = splitCommand(command).filter((p) => p.length > 0)
-  let sends = 0
-  for (const part of parts) {
-    const w = unwrap(part)
-    if (w[0] === 'cd') continue
-    if (unknownCommand(part) || scriptOf(part) !== null) return false
-    if (!sortPart(part.join(' '))) return false
-    sends++
-  }
-  return sends > 0
-}

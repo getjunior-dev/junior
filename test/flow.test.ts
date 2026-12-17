@@ -86,17 +86,6 @@ test('a follow-up waits on someone else', () => {
   assert.equal(flow(item({ source: 'slack', kind: 'job-hit', ask: 'follow-up' })), 'new/others')
 })
 
-test('team runs: proposed, gate, running, paused, done', () => {
-  const t = (state: NonNullable<FlowSignals['team']>['state']) => flow(item(), { team: { state, at: NOW } })
-  assert.equal(t('proposed'), 'ready/me (approve the team)')
-  assert.equal(t('gate'), 'working/me (approve the step)')
-  assert.equal(t('running'), 'working/ai')
-  assert.equal(t('paused'), 'working/me (resume the team) !team paused')
-  assert.equal(t('done'), 'review/me (review result)')
-  // a stopped run hands back to the session rules
-  assert.equal(flow(item(), { team: { state: 'stopped', at: NOW } }), 'new/me')
-})
-
 test('an override holds until something newer happens to the item', () => {
   const override = { turn: 'others' as const, note: 'Niraj to confirm the copy', at: NOW - HOUR }
   const f = flowOf(item(), { override })
@@ -136,7 +125,6 @@ const running = { running: true, waiting: false, error: false, at: NOW }
 test('the table: each item lands in the first tab that matches', () => {
   const cases: [string, TabItem, OpenTab][] = [
     ['a session on a prompt', scored({}, { session: { ...running, waiting: true } }), 'needs'],
-    ['a team step to approve', scored({}, { team: { state: 'gate', at: NOW } }), 'needs'],
     ['an action to approve', scored({}, { actions: { pending: 1, at: NOW } }), 'needs'],
     ['red CI, even with reviewers', scored({ source: 'github', kind: 'own-pr-open', ciFailing: true }), 'needs'],
     ['a failed brief', scored({}, { brief: { status: 'failed', at: NOW } }), 'needs'],
@@ -146,7 +134,6 @@ test('the table: each item lands in the first tab that matches', () => {
     ['a Slack reply', scored({ source: 'slack', kind: 'slack-reply-pending' }), 'people'],
     ['arrived an hour ago', scored({ ingestedAt: NOW - HOUR, createdAt: iso(NOW - HOUR) }), 'new'],
     ['a brief is ready', scored({}, { brief: { status: 'ready', at: NOW - HOUR } }), 'ready'],
-    ['a team waits for approval', scored({}, { team: { state: 'proposed', at: NOW } }), 'ready'],
     ['briefing', scored({ ingestedAt: NOW - HOUR }, { brief: { status: 'running', at: NOW } }), 'ai'],
     ['a session running', scored({}, { session: running }), 'ai'],
     ['a session finished', scored({}, { session: { ...running, running: false } }), 'review'],

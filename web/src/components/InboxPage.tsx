@@ -508,7 +508,7 @@ export function InboxPage({ view, tabs, views, onDispatch, onRefineJob, onOpenIt
                   <SessionRow key={s.id} session={s} project={projectName(s.projectId)} onOpen={() => onNavigate(s.id)} />
                 ))}
                 {alerts.map((a) => (
-                  <AlertRow key={a.id} alert={a} onOpen={() => onNavigate(a.jobId ? `/jobs/${encodeURIComponent(a.jobId)}` : a.sessionId ?? '/inbox')} />
+                  <AlertRow key={a.id} alert={a} onOpen={() => onNavigate(a.jobId ? `/jobs/${encodeURIComponent(a.jobId)}` : '/inbox')} />
                 ))}
                 {entries.map((e) => (
                   <WorkRowWithSessions

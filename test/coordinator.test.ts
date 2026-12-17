@@ -1,31 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agentDmAppend, agentLines, COORDINATOR_DISALLOWED, coordinatorAppend, threadAppend } from '../core/junior/coordinator.js'
+import { COORDINATOR_DISALLOWED, coordinatorAppend, threadAppend } from '../core/junior/coordinator.js'
 import { addPin } from '../core/junior/pins.js'
 
-const agents = [
-  { name: 'junior:reviewer', label: 'Reviewer', description: 'First pass on a diff or PR.' },
-  { name: 'junior:babysitter', label: 'Babysitter', description: 'Watches your PRs.' },
-]
-
-test('the coordinator block lists the agents and the rules', () => {
-  const text = coordinatorAppend({ juniorName: 'Junior', agents, pins: [] })
-  assert.match(text, /## You run the user's team/)
-  assert.match(text, /- Reviewer: First pass on a diff or PR\. \(agent: "Reviewer"\)/)
-  assert.match(text, /- Babysitter: Watches your PRs\./)
-  assert.match(text, /start_session with `agent`/)
+test('the coordinator block hands work to threads, by the rules', () => {
+  const text = coordinatorAppend({ juniorName: 'Junior', pins: [] })
+  assert.match(text, /## You coordinate the user's work/)
+  assert.match(text, /Hand each task to a thread with start_session\. One thread per task\. The thread is you, Junior, with every tool\./)
   assert.match(text, /the user's exact words, in quotes/)
   assert.match(text, /"Context from Junior:"/)
-  assert.match(text, /Reading it back: <the task>\. <what waits for the user>\. I gave it to <Agent>\./)
+  assert.match(text, /Reading it back: <the task>\. <what waits for the user>\."/)
   assert.match(text, /Added to the <title> thread\./)
   assert.match(text, /call pin_note/)
-  assert.match(text, /When no agent fits, start the thread without `agent`/)
   assert.match(text, /"Pointers:"/)
   assert.match(text, /"Done when:"/)
   assert.match(text, /read_work_log/)
   assert.match(text, /Forward every image and file the user attached in `attachments`/)
   assert.doesNotMatch(text, /do it yourself/)
   assert.doesNotMatch(text, /## Pinned notes/)
+})
+
+test('the coordinator names no other agents or teammates', () => {
+  const text = coordinatorAppend({ juniorName: 'Junior', pins: [] })
+  assert.doesNotMatch(text, /`agent`|teammate|their agents|the user's team/i)
 })
 
 test("Junior's chat can't edit or run commands; reads stay", () => {
@@ -41,28 +38,11 @@ test('a thread leads each reply with a sentence that stands alone', () => {
 })
 
 test("the persona's name is the one used", () => {
-  assert.match(coordinatorAppend({ juniorName: 'Robin', agents, pins: [] }), /"Context from Robin:"/)
+  assert.match(coordinatorAppend({ juniorName: 'Robin', pins: [] }), /"Context from Robin:"/)
 })
 
 test('active pins ride along', () => {
   const { pins } = addPin([], { text: 'Onboarding belongs to another team', scope: 'always' }, Date.now())
-  const text = coordinatorAppend({ juniorName: 'Junior', agents, pins })
+  const text = coordinatorAppend({ juniorName: 'Junior', pins })
   assert.match(text, /## Pinned notes\n.*\n- Onboarding belongs to another team \(standing; p-/)
-})
-
-test('no agents yet: threads run as plain Junior', () => {
-  assert.match(agentLines([]), /start each thread as plain you, without `agent`/)
-})
-
-test("an agent's DM hands real work to threads that talk as the same agent", () => {
-  const text = agentDmAppend('Junior · CPO', 'CPO')
-  assert.match(text, /## Your DM hands work to threads/)
-  assert.match(text, /edits a file, runs more than a quick command, or is over a minute of work is a thread/)
-  assert.match(text, /start_session and `agent: "CPO"`/)
-  assert.match(text, /Small questions and quick reads stay here/)
-  assert.match(text, /"Context from Junior · CPO:"/)
-})
-
-test("a thread from an agent's DM names that agent as who started it", () => {
-  assert.match(threadAppend('Junior · CPO'), /Junior · CPO started this chat/)
 })

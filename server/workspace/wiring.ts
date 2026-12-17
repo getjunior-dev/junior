@@ -11,7 +11,6 @@ import { markInterruptedRuns } from '../jobs/run.js'
 import { migrateJobProjects, seedJobTemplates, syncJobFiles } from '../jobs/ops.js'
 import { bootBriefs } from '../brief-run.js'
 import { errText } from '../errors.js'
-import { loadTeamRuns } from '../team-run/state.js'
 import { probeConnectors, probeModels } from './probes.js'
 import { recoverActions } from '../session/actions-send.js'
 import { backfillActions } from '../session/actions-record.js'
@@ -68,8 +67,6 @@ export async function initRuntime(rt: WorkspaceRuntime): Promise<void> {
   if (await jobsEnabled(rt)) await seedJobTemplates(rt)
   else await syncJobFiles(rt, { force: true }).catch(() => {})
   await bootBriefs(rt)
-  await rt.teamLibrary.seed().catch((err) => log('error', 'teams', `could not seed agents and teams: ${err}`, { workspace: rt.meta.id }))
-  await loadTeamRuns(rt)
   // The last snapshot makes the first page load instant, but only while it
   // is still fresh, and only in today's shape: one saved before stage/turn
   // carries no flows, one before the inbox tabs no counts, and serving either

@@ -2,7 +2,7 @@
  * The repo contract: `<project>/.junior/junior.md`, checked into the repo, so
  * one teammate writes it and every Junior on the team reads it (plan item
  * `repo-contract-core`, pillar P4). Its frontmatter is the same small YAML
- * subset team recipes and learnings use, read strictly:
+ * subset learnings use (core/yaml.ts), read strictly:
  *
  *   ---
  *   reviewers:
@@ -40,7 +40,7 @@
  *
  * Pure: the file's text comes in, no I/O.
  */
-import { parseYaml, YamlError, type YamlValue } from '../teams/recipe.js'
+import { parseYaml, YamlError, type YamlValue } from '../yaml.js'
 import { stripInvisible } from '../../shared/juniorContext.js'
 
 /** Where the contract lives, from the project's root. */

@@ -1,6 +1,5 @@
 import { Activity, FileDiff, FileText, Folder, Globe, Info, MessagesSquare } from 'lucide-react'
 import { useMemo, type ReactNode, type RefObject } from 'react'
-import { useScopedAgent } from '../chatAgents.js'
 import { JuniorFace } from '../components/JuniorFace.js'
 import { PinThreadButton } from '../components/PinThread.js'
 import { ThreadTitle } from '../components/ThreadTitle.js'
@@ -48,7 +47,7 @@ type HeaderProps = {
   mobile: boolean
   browserOpen: boolean
   onNavigate: (hash: string) => void
-  /** Team layout: the face opens the agent's page instead of its card in the sidebar. */
+  /** Team layout: the face opens Junior's page instead of its card in the sidebar. */
   onAbout?: () => void
   /** A thread's ⋯ menu: Rename and Delete go through the app's session actions. */
   onRename: (sessionId: string, title: string) => void
@@ -67,12 +66,12 @@ type HeaderProps = {
 export function ChatHeader(props: HeaderProps) {
   const { current, chatHeaderRef, currentCheckout, newTerminalIn, agents, openAgent, showAgent, mobile, onNavigate, onRename, onDelete } = props
   const shown = shownStatus(current)
-  const { colour, shape, name } = useScopedAgent()
+  const { name } = usePersona()
   if (!mobile) return <TopBar {...props} />
   return (
     <div id="chatHeader" ref={chatHeaderRef}>
       <span className="chFace" title={name}>
-        <JuniorFace size={18} motion="still" colour={colour} shape={shape} decorative />
+        <JuniorFace size={18} motion="still" decorative />
       </span>
       {current.kind === 'dm' ? (
         <span id="chatTitle" title={current.title}>
@@ -110,7 +109,6 @@ const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents, browserOpen, onAbout, onRename, onDelete, floating = false }: HeaderProps) {
   const dm = current.kind === 'dm'
   const shown = shownStatus(current)
-  const { agent, colour, shape } = useScopedAgent()
   const persona = usePersona()
   const side = useChatSide(current.id)
   const events = useEvents(current.id)
@@ -131,8 +129,8 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
         : state === 'error'
           ? 'Stopped with an error'
           : null
-  const label = agent?.label ?? persona.name
-  const sub = dm ? agent?.description || (agent ? null : JUNIOR_LINE) : null
+  const label = persona.name
+  const sub = dm ? JUNIOR_LINE : null
   const about = () => (onAbout ? onAbout() : chatSide.toggle(current.id, 'agent'))
   const mood = state === 'needs' ? 'needs' : state === 'working' ? 'working' : state === 'error' ? 'stuck' : 'hello'
   const status = line && (
@@ -148,18 +146,12 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
   )
   return (
     <div id="chatHeader" ref={chatHeaderRef} className={`chTop${dm ? ' dm' : ''}${floating ? ' float' : ''}`}>
-      {/* Floating, an agent's own chat: its tab already carries its face and name, so nothing repeats them here; About moves to the tools. */}
+      {/* Floating, Junior's own chat: its tab already carries its face and name, so nothing repeats them here; About moves to the tools. */}
       {dm && floating ? null : dm ? (
         <button type="button" className={`chWho${side === 'agent' ? ' on' : ''}`} title={`About ${label}`} aria-label={`About ${label}`} onClick={about}>
-          <JuniorFace size={36} motion="still" mood={mood} colour={colour} shape={shape} decorative />
+          <JuniorFace size={36} motion="still" mood={mood} decorative />
           <span className="chNames">
             <span className="chName">
-              {label !== persona.name && (
-                <>
-                  <span className="jr">{persona.name}</span>
-                  <span className="jrSep"> · </span>
-                </>
-              )}
               <b>{label}</b>
             </span>
             {sub && <span className="chSub">{sub}</span>}
@@ -167,7 +159,7 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
         </button>
       ) : (
         <span className="chWho thread">
-          <JuniorFace size={20} motion="still" mood={mood} colour={colour} shape={shape} decorative />
+          <JuniorFace size={20} motion="still" mood={mood} decorative />
           <span className="chNames">
             <ThreadTitle session={current} onRename={onRename} onDelete={onDelete} className="chName" />
           </span>

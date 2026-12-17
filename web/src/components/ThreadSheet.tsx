@@ -8,7 +8,6 @@ import { Maximize2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { threadState } from '../../../core/junior/threads.js'
 import type { EffortLevel, ImageAttachment, Mention, PermissionBehavior, QuestionAnswers } from '../../../shared/protocol.js'
-import { SessionAgentScope, useChatAgents } from '../chatAgents.js'
 import { composerDrafts } from '../composerDrafts.js'
 import { useEvents, usePaging, useSessions } from '../hooks.js'
 import { usePersona } from '../junior.js'
@@ -36,7 +35,6 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numer
 
 export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
   const sessions = useSessions()
-  const agents = useChatAgents()
   const persona = usePersona()
   const s = sessions.find((x) => x.id === sessionId) ?? null
   const events = useEvents(sessionId)
@@ -50,7 +48,7 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
   const ops = useMemo(
     () => ({
       respond: (requestId: string, behavior: PermissionBehavior, answers?: QuestionAnswers) => store.send({ type: 'permission_response', sessionId, requestId, behavior, answers }),
-      message: (text: string, images?: ImageAttachment[], mentions?: Mention[], _mode?: 'goal', files?: string[]) =>
+      message: (text: string, images?: ImageAttachment[], mentions?: Mention[], files?: string[]) =>
         store.send({ type: 'user_message', sessionId, text, images, ...(files ? { files } : {}), mentions }),
     }),
     [sessionId],
@@ -72,13 +70,12 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
     )
   }
 
-  const agent = s.agent ? agents.find((a) => a.name === s.agent) : undefined
-  const who = agent?.label ?? persona.name
+  const who = persona.name
   const state = threadState(s)
   const firstAt = events.length ? undefined : s.updatedAt
 
   return (
-    <SessionAgentScope agent={s.agent}>
+    <>
     <aside
       ref={sheetRef}
       className="threadSheet"
@@ -97,7 +94,7 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
         />
       )}
       <header className="tshHead">
-        <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={36} motion="wander" colour={agent?.colour ?? undefined} shape={agent?.shape ?? undefined} decorative />
+        <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={36} motion="wander" decorative />
         <span className="tshT">
           <b>{s.title}</b>
           <span>
@@ -149,6 +146,6 @@ export function ThreadSheet({ sessionId, onClose, onFull, onNavigate }: Props) {
         onFastModeChange={(fastMode) => store.send({ type: 'set_fast_mode', sessionId, fastMode })}
       />
     </aside>
-    </SessionAgentScope>
+    </>
   )
 }

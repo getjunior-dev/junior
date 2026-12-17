@@ -1,15 +1,11 @@
 import { Lock, Check, Copy, Sparkles, FolderOpen, Trash2, FileText } from 'lucide-react'
-import * as Switch from '@radix-ui/react-switch'
-import { agentFace, agentTitle, labelOf } from '../../../../core/junior/agents.js'
-import { usePersona } from '../../junior.js'
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { type LibraryEntry, AGENT_COLORS, type AgentEntry, type TeamLibraryResponse } from '../../../../shared/protocol.js'
-import { readFields, setField, bodyOf, setBody, slugName } from '../../../../shared/skillFile.js'
+import { type LibraryEntry, AGENT_COLORS } from '../../../../shared/protocol.js'
+import { readFields, setField, bodyOf, setBody } from '../../../../shared/skillFile.js'
 import { type LibraryFile, readLibraryFile, writeLibraryFile, removeLibraryItem, askClaude, improvePrompt, openLibraryFolder } from '../../library.js'
 import { usePickableModels } from '../../models.js'
-import { AGENT_HEX, type TeamLibrary, teamsCall } from '../../teams.js'
+import { AGENT_HEX } from '../../agentColors.js'
 import { Select, SelectItem } from '../../ui/Select.js'
-import { type AgentDraft, draftFromEntry, blankDraft, agentProblem, agentBody, AgentForm } from '../AgentForm.js'
 import { Markdown } from '../Markdown.js'
 import { ConfirmDialog } from '../../ui/ConfirmDialog.js'
 import { BackToList, Field } from './fields.js'
@@ -298,30 +294,13 @@ export function EntryEditor({
   )
 }
 
-/** An agent file's own keys: model, tools, colour, and whether a chat can talk as it (core/junior/agents.ts). */
+/** An agent file's own keys: model, tools, colour. */
 function AgentFields({ fields, readOnly, onSet }: { fields: Record<string, string>; readOnly: boolean; onSet: (key: string, value: string | null) => void }) {
   const models = usePickableModels().filter((m) => m.id !== 'default')
-  const persona = usePersona()
-  const chat = /^(true|yes|on)$/i.test(fields.chat ?? '')
   const model = fields.model ?? ''
   const ids = [...MODEL_ALIASES, ...models.map((m) => m.id).filter((id) => !MODEL_ALIASES.includes(id))]
   return (
     <>
-      <Field label="Chat" hint={`On: pick it in a new chat's composer, and ${persona.name} talks as ${agentTitle(persona.name, fields.label || labelOf(fields.name ?? ''))}.`}>
-        <Switch.Root className="uiSwitch" checked={chat} disabled={readOnly} onCheckedChange={(on) => onSet('chat', on ? 'true' : null)} aria-label="Chat with this agent">
-          <Switch.Thumb className="uiSwitchThumb" />
-        </Switch.Root>
-      </Field>
-      {chat && (
-        <>
-          <Field label="Label" hint={`Shown after the name: ${persona.name} · Label.`}>
-            <input className="teamInp wide" value={fields.label ?? ''} disabled={readOnly} placeholder={labelOf(fields.name ?? '')} onChange={(e) => onSet('label', e.target.value)} />
-          </Field>
-          <Field label="Skills" hint="Comma-separated. The only skills it loads in a chat. Empty = every skill.">
-            <input className="teamInp wide mono" value={fields.skills ?? ''} disabled={readOnly} placeholder="all skills" onChange={(e) => onSet('skills', e.target.value)} />
-          </Field>
-        </>
-      )}
       <Field label="Model" hint="Unset follows Claude Code’s subagent default; inherit uses the chat’s model.">
         <Select className="teamSel" aria-label="Model" value={model} disabled={readOnly} onValueChange={(v) => onSet('model', v || null)}>
           <SelectItem value="">Default</SelectItem>
@@ -336,15 +315,15 @@ function AgentFields({ fields, readOnly, onSet }: { fields: Record<string, strin
       <Field label="Tools" hint="Comma-separated, e.g. Read, Grep, Glob, Bash. Empty = every tool the chat has.">
         <input className="teamInp wide mono" value={fields.tools ?? ''} disabled={readOnly} placeholder="all tools" onChange={(e) => onSet('tools', e.target.value)} />
       </Field>
-      <Field label="Colour" hint={chat ? 'The colour of its face in a chat. Orange is kept for “needs you”.' : undefined}>
+      <Field label="Colour">
         <span className="lbColors">
           <button type="button" className={`lbColor none${!fields.color ? ' on' : ''}`} disabled={readOnly} title="None" aria-label="No colour" onClick={() => onSet('color', null)} />
-          {AGENT_COLORS.filter((c) => !chat || agentFace(c)).map((c) => (
+          {AGENT_COLORS.map((c) => (
             <button
               key={c}
               type="button"
               className={`lbColor${fields.color === c ? ' on' : ''}`}
-              style={{ background: chat ? agentFace(c)! : AGENT_HEX[c] }}
+              style={{ background: AGENT_HEX[c] }}
               disabled={readOnly}
               title={c}
               aria-label={c}
@@ -354,88 +333,5 @@ function AgentFields({ fields, readOnly, onSet }: { fields: Record<string, strin
         </span>
       </Field>
     </>
-  )
-}
-
-// A team agent: the team form, saved through the teams API (server/teams.ts)
-
-export function TeamAgentEditor({
-  entry,
-  taken,
-  onBack,
-  onDirty,
-  onSaved,
-}: {
-  /** null: a new one */
-  entry: AgentEntry | null
-  onBack: () => void
-  taken: AgentEntry[]
-  onDirty: (d: boolean) => void
-  onSaved: (l: TeamLibrary, name: string) => void
-}) {
-  const [agent, setAgent] = useState<AgentDraft>(() => (entry ? draftFromEntry(entry) : blankDraft(taken)))
-  const [dirty, setDirty] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const problem = agentProblem(agent)
-  useEffect(() => {
-    onDirty(dirty)
-  }, [dirty, onDirty])
-
-  async function save() {
-    setBusy(true)
-    setError(null)
-    try {
-      const b = await teamsCall<TeamLibraryResponse>('PUT', 'agent', agentBody(agent))
-      if (!b.ok) throw new Error(b.error)
-      setDirty(false)
-      // A new file is named after its label; find it by that, or by being the one that wasn't there.
-      const name = entry?.name ?? b.agents.find((a) => !taken.some((t) => t.name === a.name))?.name ?? slugName(agent.label)
-      onSaved({ teams: b.teams, agents: b.agents, dir: b.dir }, name)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="lbEditor">
-      <header className="lbHead">
-        <BackToList onBack={onBack} />
-        <div className="lbHeadT">
-          <div className="lbHeadName">
-            <span className="lbSwatch" style={{ background: AGENT_HEX[agent.color] }} aria-hidden="true" />
-            <span>{entry?.label ?? (agent.label || 'New team agent')}</span>
-            <span className="lbSrc team">Teams</span>
-            {entry && entry.status !== 'yours' && (
-              <span className="lbSrc">{entry.status === 'default' ? 'Junior default' : entry.status === 'edited' ? 'edited default' : 'newer default available'}</span>
-            )}
-          </div>
-          <div className="lbHeadSub">
-            {entry ? (entry.usedBy.length ? `Used by ${entry.usedBy.join(', ')}` : 'No team uses it yet') : 'A team run’s cast — a recipe step names it'} · teams are under Teams
-          </div>
-        </div>
-      </header>
-      <div className="lbBody">
-        <AgentForm
-          agent={agent}
-          usedBy={entry?.usedBy ?? []}
-          onChange={(patch) => {
-            setAgent((a) => ({ ...a, ...patch }))
-            setDirty(true)
-          }}
-        />
-      </div>
-      <footer className="lbFoot">
-        <span className="mono lbHint">{entry ? `agents/${entry.name}.md` : ''}</span>
-        <span className="sp" />
-        {(error || problem) && <span className={`lbErr${!error && problem?.quiet ? ' quiet' : ''}`}>{error ?? problem?.message}</span>}
-        {dirty && <span className="lbDirty">Unsaved</span>}
-        <button type="button" className="btn primary" disabled={busy || !dirty || !!problem} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save agent'}
-        </button>
-      </footer>
-    </div>
   )
 }

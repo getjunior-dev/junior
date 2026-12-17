@@ -1,9 +1,8 @@
 /**
  * The page tabs' rules, as keys (pure, so tests read it). Two kinds of tab:
  *
- * - a *thing* gets a tab of its own: Junior's DM, an agent's DM, a chat or
- *   thread, a work item or PR, an artifact, a run, a job, a changed file, a
- *   terminal, a draft. Its key is a session id, or `<kind>:<id>`.
+ * - a *thing* gets a tab of its own: Junior's DM, a chat or thread, a work
+ *   item or PR, an artifact, a job, a changed file, a terminal, a draft. Its key is a session id, or `<kind>:<id>`.
  * - a *place* (Tasks, PRs, Artifacts, Jobs, Usage, Settings…) shares the one preview
  *   tab, replaced by the next place, until a double-click or starting work in
  *   it keeps it. Its key is `page:<place>`.
@@ -15,10 +14,9 @@
 export type TabRoute =
   | { page: 'home' | 'goals' | 'inbox' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | 'terminals' | 'changes' }
   | { page: 'junior'; tab?: string }
-  | { page: 'agents'; name?: string }
+  | { page: 'dm' | 'junior-about' }
   | { page: 'session' | 'draft' | 'terminal' | 'item' | 'artifact' | 'job'; id: string }
   | { page: 'job-form'; id: string | null }
-  | { page: 'run'; runId: string; path?: string }
   | { page: 'change'; checkoutId: string; path: string }
 
 const JUNIOR_DM = 'junior'
@@ -53,8 +51,10 @@ export function tabKeyOf(route: TabRoute, team: boolean): string | null {
   switch (route.page) {
     case 'junior':
       return team && !route.tab ? JUNIOR_TAB : placeKey('junior')
-    case 'agents':
-      return `dm:${route.name ?? JUNIOR_DM}`
+    case 'dm':
+      return JUNIOR_TAB
+    case 'junior-about':
+      return placeKey('junior')
     case 'session':
       return route.id
     case 'draft':
@@ -65,8 +65,6 @@ export function tabKeyOf(route: TabRoute, team: boolean): string | null {
       return `item:${route.id}`
     case 'artifact':
       return `artifact:${route.id}`
-    case 'run':
-      return `run:${route.runId}`
     case 'job':
       return `job:${route.id}`
     case 'job-form':
@@ -90,7 +88,7 @@ export function tabKeyOf(route: TabRoute, team: boolean): string | null {
 
 /** The route a tab key points back at, the inverse of `tabKeyOf`. */
 export function routeOfKey(key: string, team: boolean): string {
-  if (key === JUNIOR_TAB) return team ? '/junior' : `/agents/${JUNIOR_DM}`
+  if (key === JUNIOR_TAB) return team ? '/junior' : '/dm'
   const cut = key.indexOf(':')
   const id = cut === -1 ? '' : key.slice(cut + 1)
   switch (cut === -1 ? '' : key.slice(0, cut)) {
@@ -102,8 +100,6 @@ export function routeOfKey(key: string, team: boolean): string {
       return `/item/${encodeURIComponent(id)}`
     case 'artifact':
       return `/artifact/${id}`
-    case 'run':
-      return `/run/${id}/plan.md`
     case 'job':
       return `/jobs/${encodeURIComponent(id)}`
     case 'job-form':
@@ -111,7 +107,8 @@ export function routeOfKey(key: string, team: boolean): string {
     case 'change':
       return `/change/${id}`
     case 'dm':
-      return `/agents/${encodeURIComponent(id)}`
+      // Only Junior's DM is left; an old agent DM's tab opens Junior's.
+      return team ? '/junior' : '/dm'
     case 'page':
       return id === 'settings' ? '/settings' : `/${id}`
     default:

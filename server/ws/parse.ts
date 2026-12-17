@@ -108,7 +108,6 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         mode: isSessionMode(m.mode) ? m.mode : undefined,
         // An agent this build doesn't know is dropped: the session runs on Claude.
         provider: isProviderId(m.provider) ? m.provider : undefined,
-        agent: typeof m.agent === 'string' && /^[\w:.-]{1,120}$/.test(m.agent) ? m.agent : undefined,
         ...(m.dm === true ? { dm: true } : {}),
         itemId: typeof m.itemId === 'string' && m.itemId ? m.itemId : undefined,
         ...(isMessageVia(m.via) ? { via: m.via } : {}),
@@ -162,7 +161,6 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
             images: imageAttachments(m.images),
             files: Array.isArray(m.files) ? (m.files as unknown[]).map((f) => (typeof f === 'string' ? f : '')) : undefined,
             mentions: mentionList(m.mentions),
-            ...(m.mode === 'goal' ? { mode: 'goal' as const } : {}),
             ...(isMessageVia(m.via) ? { via: m.via } : {}),
           }
         : null

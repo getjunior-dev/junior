@@ -12,8 +12,8 @@ struct ThreadView: View {
             // Who handed it over, under the bar: a scroll view right under the bar lets iOS fold it away.
             HStack(spacing: 6) {
                 if from?.isDM == true {
-                    AgentFace(client: client, agent: from?.agent, size: 16)
-                    Text("Thread · from \(client.label(of: from?.agent))")
+                    JuniorFaceView(client: client, size: 16)
+                    Text("Thread · from \(client.persona.name)")
                 } else {
                     Text("Thread")
                 }
@@ -80,7 +80,7 @@ struct ThreadCard: View {
         let state = ThreadState(session)
         NavigationLink(value: Route.thread(session.id)) {
             HStack(spacing: 10) {
-                AgentFace(client: client, agent: session.agent, mood: state == .you ? .needs : state == .working ? .working : .hello, size: 28)
+                JuniorFaceView(client: client, mood: state == .you ? .needs : state == .working ? .working : .hello, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title).font(Theme.sans(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2)
                     HStack(spacing: 6) {

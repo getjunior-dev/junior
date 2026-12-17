@@ -81,7 +81,7 @@ export async function contextForSession(rt: WorkspaceRuntime, row: Pick<StoredSe
   try {
     const project = row.projectId ? ((await rt.store.projects.list()).find((p) => p.id === row.projectId) ?? null) : null
     const files = await loadContextFiles(workspaceDir(rt.meta.id), project)
-    const load = withLearnings(files, await learningsForSession(rt, project, { sessionId: row.id, agent: row.agent ?? null }))
+    const load = withLearnings(files, await learningsForSession(rt, project, { sessionId: row.id }))
     noteSessionContext(rt, row.id, load)
     return load
   } catch (err) {

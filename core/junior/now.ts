@@ -52,8 +52,6 @@ export type NowCandidate = {
   /** its item is on today's plan */
   onPlan: boolean
   todo: TodoProgress | null
-  /** a team run's place: step n of m */
-  team: { n: number; of: number } | null
 }
 
 export type NowLine =
@@ -65,6 +63,6 @@ export function pickNow(running: readonly NowCandidate[]): NowLine {
   if (!running.length) return { idle: true }
   const best = [...running].sort((a, b) => Number(b.onPlan) - Number(a.onPlan) || b.updatedAt - a.updatedAt)[0]
   const label = best.todo?.activity ?? lowerFirst(best.title.trim() || 'working')
-  const step = best.todo ? { n: best.todo.n, of: best.todo.of } : best.team
+  const step = best.todo ? { n: best.todo.n, of: best.todo.of } : null
   return { idle: false, label, step, more: running.length - 1, target: best.target }
 }

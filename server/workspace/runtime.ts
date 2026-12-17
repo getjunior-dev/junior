@@ -11,10 +11,7 @@ import { TerminalManager } from '../terminals.js'
 import { FileIndexes } from '../files.js'
 import { ArtifactIndex } from '../artifacts.js'
 import { BrowserHub, browserGate, makeBrowserMcp, ShotStore, type BrowserGate } from '../browser.js'
-import { TeamLibrary } from '../teams.js'
 import { JobFiles, renameLegacyFolders } from '../job-files.js'
-import type { Action as TeamAction, TeamRun } from '../../core/teams/engine.js'
-import type { TeamRunSummary } from '../../core/teams/summary.js'
 import { ActionsFile } from '../actions-file.js'
 import { CardSpecs } from '../card-specs.js'
 import { ActionTracker } from '../../core/actions/track.js'
@@ -22,7 +19,6 @@ import type { TreeChange } from '../git.js'
 import { log } from '../log.js'
 import { openSqliteStore } from '../../core/store/sqlite.js'
 import { ensureWorkspacePlugin } from '../library.js'
-import { seedChatAgents } from '../chat-agents.js'
 import { LiveSession, type SessionExtras } from '../session/live-session.js'
 import type { QueuedRun } from '../jobs/queue.js'
 import type { JobPreview } from '../jobs/preview.js'
@@ -144,8 +140,6 @@ export class WorkspaceRuntime {
   /** DM session id → its latest line, plain text (core/junior/last-line.ts): the sidebar's conversation rows */
   readonly lastLine = new Map<string, string>()
 
-  // Teams (server/teams.ts): agents and recipes are files; runs persist in the team-run store (core/store/sqlite-team-runs.ts).
-  readonly teamLibrary: TeamLibrary
   /** the workspace's own skills and agents: a local plugin every chat session loads (server/library.ts) */
   readonly libraryDir: string
   // Jobs are files (server/job-files.ts); rows hold their state.
@@ -154,18 +148,6 @@ export class WorkspaceRuntime {
   jobSyncSig = ''
   /** syncs run one at a time: the tick and an API call can't interleave */
   jobSync: Promise<void> = Promise.resolve()
-  /** runs in memory: every open one (loaded at boot), plus any closed one something asked for since */
-  readonly teamRuns = new Map<string, TeamRun>()
-  /** closed runs boot didn't load, as summaries: what the session list, inbox flow and action log read */
-  readonly teamRunSummaries = new Map<string, TeamRunSummary>()
-  /** run id → its load from the store in flight (ensureTeamRun), so two callers get one object */
-  readonly teamRunLoads = new Map<string, Promise<TeamRun | undefined>>()
-  /** session id → the run it leads or works on, from `teamRuns` and `teamRunSummaries` */
-  readonly sessionTeam = new Map<string, string>()
-  /** run id → the tail of its action chain (withTeamRun) */
-  readonly teamLocks = new Map<string, Promise<unknown>>()
-  /** a team lead's goal verdict or unstick, checked when it called the tool and carried out when its turn ends */
-  readonly leadDecisions = new Map<string, (run: TeamRun) => TeamAction[]>()
   /** sessions whose next spawn starts a fresh Claude session (a checker's clean context) */
   readonly freshNext = new Set<string>()
 
@@ -214,10 +196,8 @@ export class WorkspaceRuntime {
     this.shots = new ShotStore(path.join(workspaceDir(meta.id), 'browser'))
     this.dispatchDir = path.join(workspaceDir(meta.id), 'dispatch')
     this.attachmentsDir = path.join(workspaceDir(meta.id), 'attachments')
-    this.teamLibrary = new TeamLibrary(workspaceDir(meta.id))
     this.libraryDir = path.join(workspaceDir(meta.id), 'library')
     void ensureWorkspacePlugin(this.libraryDir)
-      .then(() => seedChatAgents(this.libraryDir))
       .catch((err) => log('warn', 'library', `could not set up ${this.libraryDir}: ${errText(err)}`))
     this.jobFiles = new JobFiles(workspaceDir(meta.id))
     this.actionsFile = new ActionsFile(workspaceDir(meta.id))

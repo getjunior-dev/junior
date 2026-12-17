@@ -5,7 +5,7 @@ import type { ActionView, JuniorDay, JuniorFocus, JuniorSeen, ScoredItem, Sessio
 import { type AddedBy, carryOver, dayKey, draftPlan, isOwner, matchItem, type Owner, type PlanItem, type PlanRow, planRows, type PlanSession, type PlanView, shortRef } from '../core/junior/today.js'
 import { type NowCandidate, pickNow, todoProgress, type TodoProgress } from '../core/junior/now.js'
 import { startOfDay } from '../core/work/due.js'
-import { needsRows, type SendsSource, type TeamSource } from '../core/junior/needs.js'
+import { needsRows, type SendsSource } from '../core/junior/needs.js'
 import { servedMoves } from '../core/junior/row-move.js'
 import { briefFacts, type FactRun } from '../core/junior/facts.js'
 import { canDoFill, firstOffers, type OfferItem } from '../core/junior/offers.js'
@@ -17,7 +17,6 @@ import { WorkspaceRuntime } from './workspace/runtime.js'
 import { broadcast } from './ws/send.js'
 import { pExecFile } from './config.js'
 import { getInbox, slackConnected } from './inbox/sync.js'
-import { inTeamRun } from './team-run/state.js'
 import { createManualOp } from './items-ops.js'
 import { errText } from './errors.js'
 import { actionViews } from './session/actions-record.js'
@@ -60,10 +59,9 @@ export function userFirstName(): Promise<string | null> {
   return youName
 }
 
-/** "the Mentions job", "the Build team", or the session's title, where a send came from. */
+/** "the Mentions job", or the session's title, where a send came from. */
 function sendOrigin(v: ActionView): string {
   if (v.sessionKind === 'job-run') return v.jobTitle ? `the ${v.jobTitle} job` : 'a job'
-  if (v.teamRunId) return v.teamLabel ? `the ${v.teamLabel} team` : 'a team'
   return v.sessionTitle ?? 'a session'
 }
 
@@ -141,25 +139,13 @@ export async function todayView(rt: WorkspaceRuntime, date: string): Promise<Pla
   }
   const sessions: PlanSession[] = []
   for (const [sessionId, itemId] of rt.sessionItem) {
-    if (!items.has(itemId) || inTeamRun(rt, sessionId)) continue
+    if (!items.has(itemId)) continue
     const row = rt.rows.get(sessionId)
     const l = rt.live.get(sessionId)
     if (!row || row.kind !== 'chat') continue
     const running = isRunning(l?.status)
     const todo = running ? await sessionProgress(rt, sessionId) : null
     sessions.push({ id: sessionId, itemId, running, waiting: !!l?.waiting, step: todo ? { n: todo.n, of: todo.of } : null, activity: todo?.activity ?? null, updatedAt: row.updatedAt })
-  }
-  for (const run of rt.teamRuns.values()) {
-    if (!items.has(run.itemId) || run.state === 'done' || run.state === 'stopped') continue
-    sessions.push({
-      id: run.leadSessionId,
-      itemId: run.itemId,
-      running: run.state === 'running',
-      waiting: run.state === 'proposed' || run.state === 'gate' || !!run.revision,
-      step: { n: Math.min(run.step + 1, run.recipe.steps.length), of: run.recipe.steps.length },
-      activity: null,
-      updatedAt: rt.rows.get(run.leadSessionId)?.updatedAt ?? run.createdAt,
-    })
   }
   const projects = new Map((await rt.store.projects.list()).map((p) => [p.id, p.name]))
   return planRows({ date, entries, items, sessions, projectName: (id) => (id ? projects.get(id) : undefined) })
@@ -279,27 +265,10 @@ export async function juniorDayOp(rt: WorkspaceRuntime, q: { since: number; away
   const projects = await rt.store.projects.list()
   const plan = await todayView(rt, await ensureToday(rt, now))
 
-  // Needs you: held sessions, team runs waiting on you, sends waiting for your OK.
+  // Needs you: held sessions, sends waiting for your OK.
   const blocked = rows
     .filter((r) => rt.live.get(r.id)?.waiting)
     .map((r) => ({ id: r.id, title: r.title, waitingOn: rt.live.get(r.id)?.waitingOn, at: r.updatedAt }))
-  const teams: TeamSource[] = []
-  for (const run of rt.teamRuns.values()) {
-    const state = run.revision ? 'revision' : run.state === 'proposed' ? 'proposed' : run.state === 'gate' ? 'gate' : null
-    if (!state) continue
-    teams.push({
-      runId: run.id,
-      leadSessionId: run.leadSessionId,
-      label: run.title,
-      goal: run.card.goal,
-      state,
-      steps: run.recipe.steps.length,
-      team: run.recipe.label || run.team,
-      budgetUsd: run.card.budgetUsd || run.budgetUsd,
-      ...(state === 'revision' ? { reason: run.revision?.why } : run.reason ? { reason: run.reason } : {}),
-      at: rt.rows.get(run.leadSessionId)?.updatedAt ?? run.createdAt,
-    })
-  }
   const sends = new Map<string, SendsSource>()
   const heldFor = new Map<string, number>()
   for (const v of await actionViews(rt, await rt.store.actions.list({ status: ['needs_you'], limit: 500 }))) {
@@ -311,7 +280,7 @@ export async function juniorDayOp(rt: WorkspaceRuntime, q: { since: number; away
     s.at = Math.min(s.at, at)
     sends.set(v.sessionId, s)
   }
-  const needs = needsRows({ blocked, teams, sends: [...sends.values()] }, now)
+  const needs = needsRows({ blocked, sends: [...sends.values()] }, now)
 
   // Each row's next move, with what the item can't say itself: a chat on a prompt, sends held for it.
   const blockedFor = new Set<string>()
@@ -335,27 +304,16 @@ export async function juniorDayOp(rt: WorkspaceRuntime, q: { since: number; away
   const sent = (await rt.store.actions.list({ since, status: ['succeeded'], limit: 1000 })).length
   const facts = briefFacts({ since, away: q.away, items, runs, jobTitles, sent })
 
-  // Right now: team runs count once (at their lead), job runs by their job, chats by their own todo list.
+  // Right now: job runs by their job, chats by their own todo list.
   const onPlan = new Set(plan.rows.map((r) => r.itemId))
   const running: NowCandidate[] = []
-  for (const run of rt.teamRuns.values()) {
-    if (run.state !== 'running') continue
-    running.push({
-      target: { kind: 'session', id: run.leadSessionId },
-      title: run.card.goal || run.title,
-      updatedAt: rt.rows.get(run.leadSessionId)?.updatedAt ?? run.createdAt,
-      onPlan: onPlan.has(run.itemId),
-      todo: null,
-      team: { n: Math.min(run.step + 1, run.recipe.steps.length), of: run.recipe.steps.length },
-    })
-  }
   for (const r of rows) {
-    if (r.kind !== 'chat' || !isRunning(rt.live.get(r.id)?.status) || inTeamRun(rt, r.id)) continue
+    if (r.kind !== 'chat' || !isRunning(rt.live.get(r.id)?.status)) continue
     const itemId = rt.sessionItem.get(r.id)
-    running.push({ target: { kind: 'session', id: r.id }, title: r.title, updatedAt: r.updatedAt, onPlan: !!itemId && onPlan.has(itemId), todo: await sessionProgress(rt, r.id), team: null })
+    running.push({ target: { kind: 'session', id: r.id }, title: r.title, updatedAt: r.updatedAt, onPlan: !!itemId && onPlan.has(itemId), todo: await sessionProgress(rt, r.id) })
   }
   for (const jobId of rt.runningJobs) {
-    running.push({ target: { kind: 'job', id: jobId }, title: `running the ${jobTitles.get(jobId) ?? 'scheduled'} job`, updatedAt: now, onPlan: false, todo: null, team: null })
+    running.push({ target: { kind: 'job', id: jobId }, title: `running the ${jobTitles.get(jobId) ?? 'scheduled'} job`, updatedAt: now, onPlan: false, todo: null })
   }
 
   const firstOpen = await isFirstOpen(rt)

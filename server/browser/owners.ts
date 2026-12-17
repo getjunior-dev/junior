@@ -1,5 +1,4 @@
 import { browserHub, runtimes } from '../workspace/runtime.js'
-import { teamRunOf } from '../team-run/state.js'
 import { workspaceBrowserProfile } from '../settings-ops.js'
 import { broadcast } from '../ws/send.js'
 import { browserProfiles } from './profiles.js'
@@ -14,11 +13,9 @@ export function installBrowserOwners() {
   browserHub.setResolver((sessionId): TabOwner | null => {
     for (const rt of runtimes.values()) {
       if (!rt.rows.has(sessionId)) continue
-      const run = teamRunOf(rt, sessionId)
       return {
         store: rt.store.browserTabs,
         defaultProfile: () => workspaceBrowserProfile(rt),
-        leadSessionId: run && run.leadSessionId !== sessionId ? run.leadSessionId : null,
         broadcast: (msg) => broadcast(rt, msg),
       }
     }

@@ -1,8 +1,7 @@
 /**
  * The old goals engine's vocabulary. The engine is retired and its code is
  * gone; its goal_* tables stay as history, and the store that reads them
- * (core/store/sqlite-goals.ts) still types its rows with these. Goals today
- * are team runs with a done-when (core/teams).
+ * (core/store/sqlite-goals.ts) still types its rows with these.
  *
  * Browser-safe, no I/O.
  */

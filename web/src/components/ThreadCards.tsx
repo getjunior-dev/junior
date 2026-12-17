@@ -1,13 +1,12 @@
 /**
  * Threads in Junior's chat (.docs/redesign-b2-plan.md): where Junior handed a
- * task to an agent (start_session) or added to one (message_session), one card
+ * task to a thread (start_session) or added to one (message_session), one card
  * per thread, kept current from the session list: working, needs you, ready.
  * A click opens the thread beside the chat (ThreadOpenContext), or full size
  * where there is no chat to sit beside.
  */
 import { createContext, useContext } from 'react'
 import { threadState, type ThreadState } from '../../../core/junior/threads.js'
-import { useChatAgents } from '../chatAgents.js'
 import { useSessions } from '../hooks.js'
 import { usePersona } from '../junior.js'
 import type { TranscriptItem } from '../transcript.js'
@@ -96,10 +95,9 @@ export function ThreadCards({ tools }: { tools: readonly TranscriptItem[] }) {
 
 export const STATE_WORDS: Record<ThreadState, string> = { you: 'Needs you', working: 'Working', stopped: 'Stopped', ready: 'Ready for you' }
 
-/** One thread, live: its agent's face, title, and whose turn it is. */
+/** One thread, live: Junior's face, title, and whose turn it is. */
 export function ThreadCard({ id, fallbackTitle, attached = 0 }: { id: string; fallbackTitle?: string; attached?: number }) {
   const sessions = useSessions()
-  const agents = useChatAgents()
   const persona = usePersona()
   const open = useOpenThread()
   const s = sessions.find((x) => x.id === id)
@@ -113,7 +111,6 @@ export function ThreadCard({ id, fallbackTitle, attached = 0 }: { id: string; fa
       </div>
     )
   }
-  const agent = s.agent ? agents.find((a) => a.name === s.agent) : undefined
   const state = threadState(s)
   const pinned = !!s.pinned
   // The card opens the thread; the pin beside it (on hover, or always once pinned) and right-click pin it to the sidebar.
@@ -121,11 +118,11 @@ export function ThreadCard({ id, fallbackTitle, attached = 0 }: { id: string; fa
     <ThreadPinMenu id={id} pinned={pinned}>
       <div className={`threadCard ${state}${pinned ? ' pinned' : ''}`}>
         <button type="button" className="tcMain" onClick={() => open(id)}>
-          <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={28} motion="still" colour={agent?.colour ?? undefined} shape={agent?.shape ?? undefined} decorative />
+          <JuniorFace mood={state === 'you' ? 'needs' : state === 'working' ? 'working' : state === 'stopped' ? 'stuck' : 'hello'} size={28} motion="still" decorative />
           <span className="tcT">
             <b>{s.title}</b>
             <span>
-              {agent?.label ?? persona.name}
+              {persona.name}
               {attachedWords(attached)}
             </span>
           </span>

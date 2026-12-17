@@ -1,21 +1,50 @@
 /**
- * Junior's own page, laid out like every agent's (AgentPage.tsx): who it is
- * (the name you can change), the jobs it owns (every job without `agent:` is
- * Junior's), what it has learned about how you work (global learnings and
- * any scoped `agent:junior`), and its memory (`<workspace>/memory.md`, read
+ * Junior's own page: who it is (the name you can change), its jobs (every job
+ * is Junior's), what it has learned about how you work (workspace learnings;
+ * an old `agent:<name>` scope counts as workspace), and its memory (`<workspace>/memory.md`, read
  * only here: Junior writes it, you edit the file by hand).
  */
 import { MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { JUNIOR_DM } from '../../../core/junior/dms.js'
+import { describeCron } from '../../../core/job/cron.js'
+import type { Job } from '../../../core/job/types.js'
 import { cleanName, DEFAULT_NAME, NAME_MAX } from '../../../core/junior/persona.js'
 import type { MemoryLine } from '../../../core/junior/memory.js'
-import type { MemoryResponse } from '../../../shared/protocol.js'
+import type { JobsResponse, MemoryResponse } from '../../../shared/protocol.js'
 import { savePersona, usePersona } from '../junior.js'
 import { useLearnings } from '../learnings.js'
 import { openNotebook } from '../settings.js'
-import { JobLine, useJobs } from './AgentPage.js'
 import { JuniorFace } from './JuniorFace.js'
+
+function useJobs(): Job[] {
+  const [jobs, setJobs] = useState<Job[]>([])
+  useEffect(() => {
+    let live = true
+    fetch('/api/jobs')
+      .then((r) => r.json() as Promise<JobsResponse>)
+      .then((b) => live && b.ok && setJobs(b.jobs))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  return jobs
+}
+
+/** One job on Junior's page: its title, when it runs, on or off. */
+function JobLine({ job, onNavigate }: { job: Job; onNavigate: (hash: string) => void }) {
+  return (
+    <li>
+      <button type="button" className="agJob" onClick={() => onNavigate(`/jobs/${encodeURIComponent(job.id)}`)}>
+        <span className="tcT">
+          <b>{job.title}</b>
+          <span>{describeCron(job.schedule)}</span>
+        </span>
+        <span className={`tcState ${job.enabled ? '' : 'ready'}`}>{job.enabled ? 'On' : 'Off'}</span>
+      </button>
+    </li>
+  )
+}
 
 function useMemory(): { lines: MemoryLine[]; path: string } | null {
   const [memory, setMemory] = useState<{ lines: MemoryLine[]; path: string } | null>(null)
@@ -49,12 +78,10 @@ export function JuniorAgentPage({ onNavigate }: { onNavigate: (hash: string) => 
     setError(typeof r === 'string' ? r : null)
   }
 
-  const scopes = new Set(['global', `agent:${JUNIOR_DM}`, `agent:${persona.name.toLowerCase()}`])
-  const mine = (learnings ?? []).filter((l) => scopes.has(l.scope))
+  const mine = (learnings ?? []).filter((l) => l.scope === 'global' || l.scope.startsWith('agent:'))
   const kept = mine.filter((l) => l.status === 'kept')
   const proposed = mine.filter((l) => l.status === 'proposed')
-  // A job with no owner is Junior's.
-  const myJobs = jobs.filter((j) => !j.agent || j.agent === JUNIOR_DM)
+  const myJobs = jobs
 
   return (
     <div className="page agentPage">
@@ -65,11 +92,11 @@ export function JuniorAgentPage({ onNavigate }: { onNavigate: (hash: string) => 
             <h1>{persona.name}</h1>
             <p>Your junior engineer. Runs on your Mac.</p>
           </div>
-          <button type="button" className="btn" onClick={() => onNavigate(`/agents/${JUNIOR_DM}`)}>
+          <button type="button" className="btn" onClick={() => onNavigate('/dm')}>
             <MessageSquare size={14} aria-hidden="true" /> Message {persona.name}
           </button>
         </header>
-        <p className="agRoute">Your main agent. You tell {persona.name}, and {persona.name} hands work to your other agents as threads.</p>
+        <p className="agRoute">You tell {persona.name}, and {persona.name} works each task in a thread of its own.</p>
 
         <h2 className="agH">About</h2>
         <section className="agPanel agAbout">

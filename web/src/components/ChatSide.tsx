@@ -14,10 +14,7 @@ import { useEvents, useSessions } from '../hooks.js'
 import { contextUse, money, tokens } from '../usageFormat.js'
 import { AgentCard } from './Agents.js'
 import { JuniorFace } from './JuniorFace.js'
-import { useChatAgent } from '../chatAgents.js'
-import { EFFORT_LABEL, findModel, useModels } from '../models.js'
 import { usePersona } from '../junior.js'
-import { agentTitle } from '../../../core/junior/agents.js'
 import { useSessionSpend } from './SessionCost.js'
 import { ChangeFileRows, useChangesPoll } from './ChangesPanel.js'
 import { CheckoutMenu } from './CheckoutMenu.js'
@@ -86,7 +83,7 @@ export function ChatSide({ session, tab, agents, openAgent, showAgent, onNavigat
         {tab === 'changes' ? (
           <SideChanges cc={changed} onNavigate={onNavigate} onPin={onPin} newTerminalIn={newTerminalIn} />
         ) : tab === 'agent' ? (
-          <AgentAbout session={session} onNavigate={onNavigate} />
+          <JuniorAbout onNavigate={onNavigate} />
         ) : tab === 'threads' ? (
           threads.length === 0 ? (
             <div className="csEmpty">No threads yet. Work handed off from this chat shows up here.</div>
@@ -164,60 +161,16 @@ function SideStats({ session }: { session: SessionSummary }) {
   )
 }
 
-/**
- * Who this chat talks as, opened from a DM's pill: the face, what it's for, and
- * what it may use (core/junior/agents.ts). Plain Junior has no agent file, so
- * it shows the persona and where to change it.
- */
-function AgentAbout({ session, onNavigate }: { session: SessionSummary; onNavigate: (hash: string) => void }) {
-  const agent = useChatAgent(session.agent)
+/** Who this chat talks to, opened from a DM's pill: Junior, and where to change it. */
+function JuniorAbout({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const persona = usePersona()
-  // The model this chat actually runs, and whether the agent's file asks for it or leaves it to the chat.
-  const models = useModels()
-  const running = findModel(models, session.model)?.name ?? session.model
-  const effort = session.effort ? ` · ${EFFORT_LABEL[session.effort].toLowerCase()}` : ''
-  if (!agent)
-    return (
-      <div className="csAbout">
-        <JuniorFace size={56} motion="still" decorative />
-        <div className="nm">{persona.name}</div>
-        <p>Your junior engineer. It runs on your Mac, plans first, and asks before anything goes out.</p>
-        <button type="button" className="btn sm" onClick={() => onNavigate('/junior')}>
-          Open {persona.name}'s page
-        </button>
-      </div>
-    )
-  const list = (xs: string[] | null, all: string) => (xs ? xs.join(', ') : all)
   return (
     <div className="csAbout">
-      <JuniorFace size={56} motion="still" colour={agent.colour ?? undefined} shape={agent.shape ?? undefined} decorative />
-      <div className="nm">{agentTitle(persona.name, agent.label)}</div>
-      {agent.description && <p>{agent.description}</p>}
-      <dl>
-        <div>
-          <dt>Model</dt>
-          <dd>
-            {running ? `${running}${effort}` : 'set when the chat starts'}
-            <span className="note">{agent.model ? ' · set by the agent' : " · the chat's pick"}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Skills</dt>
-          <dd>{list(agent.skills, 'every skill')}</dd>
-        </div>
-        <div>
-          <dt>Tools</dt>
-          <dd>{list(agent.tools, 'everything a chat has')}</dd>
-        </div>
-        <div>
-          <dt>From</dt>
-          <dd className="mono" title={agent.path}>
-            {agent.scope} · {agent.slug}.md
-          </dd>
-        </div>
-      </dl>
-      <button type="button" className="btn sm" onClick={() => onNavigate('/settings/agents')}>
-        Edit in Settings → Agents
+      <JuniorFace size={56} motion="still" decorative />
+      <div className="nm">{persona.name}</div>
+      <p>Your junior engineer. It runs on your Mac, plans first, and asks before anything goes out.</p>
+      <button type="button" className="btn sm" onClick={() => onNavigate('/junior')}>
+        Open {persona.name}'s page
       </button>
     </div>
   )

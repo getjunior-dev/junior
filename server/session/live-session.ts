@@ -11,13 +11,12 @@ import { snapshotTree } from '../git.js'
 import { log } from '../log.js'
 import { attachedFilesNote } from '../attachments.js'
 import { type MessageVia, notchNote } from '../../core/junior/notch.js'
-import { frameTeamMessage, isCheckCommand } from '../teams.js'
-import { GOAL_MODE_MARK, ULTRACODE_OFF_NOTE, ULTRACODE_ON_NOTE } from '../../shared/juniorContext.js'
+import { ULTRACODE_OFF_NOTE, ULTRACODE_ON_NOTE } from '../../shared/juniorContext.js'
 import { WORKFLOW_TOOL } from '../../core/workflows/fold.js'
 import { BROWSER_SERVER } from '../../core/browser/policy.js'
 import { readOnlyCommand } from '../../core/actions/commands.js'
 import { frameAgentRelay } from '../../core/agents/relay.js'
-import { frameSessionMessage } from '../../core/sessions/frame.js'
+import { frameJuniorMessage, frameSessionMessage } from '../../core/sessions/frame.js'
 import { AsyncQueue } from './async-queue.js'
 import { browserHub, WorkspaceRuntime } from '../workspace/runtime.js'
 import { BRIEF_DISALLOWED_TOOLS, briefBashAllowed } from './brief-tools.js'
@@ -30,11 +29,9 @@ import { noteCommands, toCommandInfo } from '../workspace/probes.js'
 import { noteBrowserTurn, slimToolImages } from './summaries.js'
 import { syncCheckouts } from './checkouts.js'
 import { onBriefSessionEnded, onBriefTurnDone } from '../brief-run.js'
-import { noteTeamSpend } from '../team-run/ops.js'
 import { endTaskSession } from '../tasks/runner.js'
 import { resolveMentions } from './mentions.js'
-import { classifyEffect, SESSION_TOOLS, sessionScoped, TEAM_TOOLS, JUNIOR_READ_TOOLS } from './effects.js'
-import { teamRunOf } from '../team-run/state.js'
+import { classifyEffect, SESSION_TOOLS, sessionScoped, JUNIOR_READ_TOOLS } from './effects.js'
 import { noteActionEvent } from './actions-record.js'
 import { lineOf } from '../../core/junior/last-line.js'
 import { blockedText, reportsUp } from '../../core/junior/thread-wake.js'
@@ -57,21 +54,21 @@ const BROWSER_PREFIX = `mcp__${BROWSER_SERVER}__`
 export type SessionExtras = {
   systemAppend?: string
   mcp?: Record<string, ReturnType<typeof createSdkMcpServer>>
-  /** tools the subprocess never gets (a team worker's policy) */
+  /** tools the subprocess never gets (Junior's DM: no edits or shell) */
   disallowedTools?: string[]
-  /** extra inline (flag-layer) settings, e.g. a team worker's compaction window */
+  /** extra inline (flag-layer) settings, e.g. a DM's compaction window */
   settings?: Record<string, unknown>
-  /** hard stop for this subprocess: the SDK ends the query past it (a team's remaining budget) */
+  /** hard stop for this subprocess: the SDK ends the query past it (a job run's or a task's budget) */
   maxBudgetUsd?: number
-  /** the only built-in tools the subprocess gets (a team worker's lean toolset) */
+  /** the only built-in tools the subprocess gets (a lean, fixed toolset) */
   tools?: string[]
   /** load only the MCP servers passed here, none of the user's other connectors or plugins */
   strictMcpConfig?: boolean
-  /** plain MCP server configs passed through (e.g. the user's chrome-devtools for a browser-allowed agent) */
+  /** plain MCP server configs passed through*/
   externalMcp?: Record<string, Record<string, unknown>>
-  /** the only skills the session loads (a chat agent's `skills` line) */
+  /** the only skills the session loads */
   skills?: string[]
-  /** the model when the row has none (a chat agent's `model`) */
+  /** the model when the row has none */
   model?: string
 }
 
@@ -191,7 +188,7 @@ export class LiveSession {
       // Ultracode: big jobs go out as Workflow runs (.docs/ultracode.md). Claude chats only, set at creation.
       ...(row.ultracode ? { ultracode: true } : {}),
       ...(extras.settings ? { settings: extras.settings } : {}),
-      // A team member's backstop: the agent stops mid-turn past it, where our
+      // A run's backstop: the agent stops mid-turn past it, where our
       // own accounting (per result) would only notice afterwards.
       ...(extras.maxBudgetUsd ? { maxBudgetUsd: extras.maxBudgetUsd } : {}),
       // How much this session asks. 'gated' is ours, enforced in requestPermission;
@@ -207,9 +204,9 @@ export class LiveSession {
       // A named session starts with that name in Claude Code too, as if `/rename` had set it.
       ...(row.name ? { title: row.name } : {}),
       // The workspace's own skills and agents, for a chat. Not for briefs, job
-      // runs or team workers: each runs a lean, fixed toolset on purpose.
+      // runs or tasks: each runs a lean, fixed toolset on purpose.
       ...(row.kind === 'chat' && !extras.tools ? { plugins: [rt.libraryDir] } : {}),
-      // A read-only worker or brief is fenced, and a job run or a team worker
+      // A brief is fenced, and a job run or a task
       // holds its outbound calls for you (core/actions/queue.ts), a hook, so
       // no mode or ~/.claude allow rule skips either. Chats keep asking now,
       // through `approve` below. Only the servers registered in-process above
@@ -370,18 +367,14 @@ export class LiveSession {
             this.libraryTouched = false
             reloadLibraryEverywhere(this.rt)
           }
-          // Team spend: total_cost_usd is cumulative for this subprocess, so
-          // the turn's cost is the difference from the last result it sent.
-          // Tracked for every session, so a chat that becomes a lead mid-way
-          // books what it spends from then on (what came before, proposeTeamOp
-          // read from its log).
+          // The turn's cost: total_cost_usd is cumulative for this subprocess, so
+          // it is the difference from the last result it sent.
           // A resumed subprocess may carry on from the log's last result
           // (costSeeded), or start over: costStep tells which.
           await this.costSeeded
           const step = costStep(ev.record, this.costSeen)
           this.costSeen = step.seen
           const delta = step.delta
-          if (this.rt.sessionTeam.has(this.row.id)) void noteTeamSpend(this.rt, this.row.id, delta, ev.overBudget)
           // A thread job's run waits on this turn: it ends the run's slot (server/jobs/thread-run.ts).
           if (this.rt.jobThreads.has(this.row.id)) {
             const said = (ev.record as { result?: unknown }).result
@@ -513,7 +506,7 @@ export class LiveSession {
   }
 
   /** `opts.files` are already claimed into this session's folder (claimSessionFiles). */
-  async sendUserMessage(text: string, images?: ImageAttachment[], mentions?: Mention[], opts: { from?: string; fromSession?: string; mode?: 'goal'; files?: FileRef[]; report?: true; job?: JobRunMark; via?: MessageVia } = {}) {
+  async sendUserMessage(text: string, images?: ImageAttachment[], mentions?: Mention[], opts: { from?: string; fromSession?: string; files?: FileRef[]; report?: true; job?: JobRunMark; via?: MessageVia } = {}) {
     // Mentions are resolved now, against this session's folder, so the event
     // log records what the model was actually given (and why a file wasn't).
     const attached = mentions?.length ? await resolveMentions(this.rt, this.row.cwd, mentions) : null
@@ -521,9 +514,8 @@ export class LiveSession {
     await this.beginTurn()
     // The key this turn's file checkpoint is kept under, on the log so the transcript can offer a rewind to it.
     const messageId = this.turnId()
-    this.emit({ kind: 'local_user', text, images, ...(opts.files?.length ? { files: opts.files } : {}), mentions: attached?.resolved, ...(opts.from ? { from: opts.from } : {}), ...(opts.fromSession ? { fromSession: opts.fromSession } : {}), ...(opts.report ? { report: true as const } : {}), ...(opts.mode ? { mode: opts.mode } : {}), ...(opts.job ? { job: opts.job } : {}), ...(opts.via ? { via: opts.via } : {}), ...(messageId ? { messageId } : {}) }, true)
-    // A message from Junior or a teammate is framed for the model; the transcript keeps the raw text and a badge.
-    // One sent in Goal mode says so, so Junior goes straight to a goal card.
+    this.emit({ kind: 'local_user', text, images, ...(opts.files?.length ? { files: opts.files } : {}), mentions: attached?.resolved, ...(opts.from ? { from: opts.from } : {}), ...(opts.fromSession ? { fromSession: opts.fromSession } : {}), ...(opts.report ? { report: true as const } : {}), ...(opts.job ? { job: opts.job } : {}), ...(opts.via ? { via: opts.via } : {}), ...(messageId ? { messageId } : {}) }, true)
+    // A message from Junior itself is framed for the model; the transcript keeps the raw text and a badge.
     const filesNote = attachedFilesNote(this.rt.attachmentsDir, this.row.id, opts.files ?? [], opts.from)
     // Another chat's message (start_session / message_session) names that chat, so it never reads as the user.
     // A thread's report to its DM comes framed already (core/junior/thread-wake.ts).
@@ -538,7 +530,7 @@ export class LiveSession {
     // The last message in wins: the user typing here keeps this turn out of the DM; the DM's next message reports again.
     this.turnReportsUp = reportsUp(this.row.startedBy, opts.fromSession)
     // A job's run is framed as the job's (core/job/thread.ts), never the user's or the DM's.
-    const modelText = opts.report ? text : opts.job ? frameJobMessage(opts.job, text) : sender && text ? frameSessionMessage(sender, text) : opts.from && text ? frameTeamMessage(opts.from, text) : opts.mode === 'goal' ? `${GOAL_MODE_MARK}${text}` : text
+    const modelText = opts.report ? text : opts.job ? frameJobMessage(opts.job, text) : sender && text ? frameSessionMessage(sender, text) : opts.from && text ? frameJuniorMessage(text) : text
     this.setStatus('running')
     this.watchTurn()
     void this.rt.store.sessions.touch(this.row.id)
@@ -611,10 +603,6 @@ export class LiveSession {
     if (JUNIOR_READ_TOOLS.has(toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
     }
-    // Team runs: Junior's own team tools only record and route, the card is
-    // the approval. A worker that can't edit runs read-only git/gh unattended,
-    // and any worker runs the project's own checks without a click.
-    if (TEAM_TOOLS.has(toolName)) return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
     // Other chats: starting and messaging them is local work (server/session/spawn-ops.ts).
     if (SESSION_TOOLS.has(toolName)) return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
     // The browser pane: the gate in the veto (server/browser/gate.ts) decided
@@ -624,24 +612,6 @@ export class LiveSession {
       const why = browserHub.page(this.row.id).takeAsk(toolName, toolInput)
       if (why) return this.askUser(toolName, toolInput, { ...opts, description: why }, effect)
       return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
-    }
-    const run = teamRunOf(this.rt, this.row.id)
-    if (run && run.leadSessionId !== this.row.id && toolName === 'Bash') {
-      const ws = run.workers.filter((w) => w.sessionId === this.row.id)
-      const writes = ws.some((w) => run.recipe.steps.find((s) => s.id === w.stepId)?.output === 'change')
-      if (!writes && briefBashAllowed(toolInput)) return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
-      if (run.checkCmds?.length && isCheckCommand(String(toolInput.command ?? ''), run.checkCmds)) {
-        return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
-      }
-    }
-    // The level on the team card. Outbound calls have already met the veto (sent without
-    // asking, or asked about when they destroy work), so what reaches here stays on this
-    // machine: except a connector write nothing recognised as an action, which still asks.
-    if (run && run.leadSessionId !== this.row.id) {
-      const level = run.card.permissions ?? 'local'
-      if (level !== 'ask' && (toolName === 'Bash' || effect !== 'external-write')) {
-        return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
-      }
     }
     // A task session is headless: the push policy and the hold have vetoed already,
     // so it may edit inside its worktree, run the shell, and hand in.
@@ -683,8 +653,8 @@ export class LiveSession {
     }
     // The session's mode. Reads and lookups never ask. A chat runs at 'auto' (one
     // policy, core/actions/policy.ts: the veto has judged its sends already); a
-    // Codex chat at 'gated', where this is the one gate it can't skip. A team
-    // worker at 'acceptEdits' adds read-only shell; the SDK lets edits through.
+    // Codex chat at 'gated', where this is the one gate it can't skip. At
+    // 'acceptEdits' read-only shell runs too; the SDK lets edits through.
     if (effect === 'read') return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
     const mode = this.row.permissionMode ?? 'default'
     if ((mode === 'acceptEdits' || mode === 'auto') && toolName === 'Bash' && readOnlyCommand(String(toolInput.command ?? ''))) {
@@ -925,7 +895,7 @@ export class LiveSession {
     broadcastSessionList(this.rt)
   }
 
-  /** Write a line of Junior's own into this transcript (a team paused, a stage began). */
+  /** Write a line of Junior's own into this transcript (a job run's line in the DM). */
   notice(text: string, thread?: string) {
     this.emit({ kind: 'notice', text, ...(thread ? { thread } : {}) }, true)
   }

@@ -25,8 +25,8 @@ export function useSessionActions({ currentId, currentDraftId, navigate, closeTa
   )
 
   const sendMessage = useCallback(
-    (text: string, images?: ImageAttachment[], mentions?: Mention[], mode?: 'goal', files?: string[]) => {
-      if (currentId) store.send({ type: 'user_message', sessionId: currentId, text, images, ...(files ? { files } : {}), mentions, ...(mode ? { mode } : {}) })
+    (text: string, images?: ImageAttachment[], mentions?: Mention[], files?: string[]) => {
+      if (currentId) store.send({ type: 'user_message', sessionId: currentId, text, images, ...(files ? { files } : {}), mentions })
     },
     [currentId],
   )

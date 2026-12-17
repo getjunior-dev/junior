@@ -97,8 +97,6 @@ export type TranscriptItem =
       from?: string
       /** the session that sent it, when one did */
       fromSession?: string
-      /** sent in Goal mode */
-      mode?: 'goal'
       /** sent by a job's run, not the user */
       job?: JobRunMark
       /** sent from the notch: spoken there, or typed there (core/junior/notch.ts) */
@@ -254,7 +252,7 @@ export function buildTranscript(
         }
         // A thread's report to this DM: the notice line above it already says so.
         if (ev.report) break
-        if (!scope) items.push({ key: `u${i}`, kind: 'user', text: ev.text, images: ev.images, ...(ev.files?.length ? { files: ev.files } : {}), mentions: ev.mentions, from: ev.from, ...(ev.fromSession ? { fromSession: ev.fromSession } : {}), ...(ev.mode ? { mode: ev.mode } : {}), ...(ev.job ? { job: ev.job } : {}), ...(ev.via ? { via: ev.via } : {}) })
+        if (!scope) items.push({ key: `u${i}`, kind: 'user', text: ev.text, images: ev.images, ...(ev.files?.length ? { files: ev.files } : {}), mentions: ev.mentions, from: ev.from, ...(ev.fromSession ? { fromSession: ev.fromSession } : {}), ...(ev.job ? { job: ev.job } : {}), ...(ev.via ? { via: ev.via } : {}) })
         break
       }
       case 'error':

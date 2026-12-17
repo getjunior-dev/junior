@@ -10,7 +10,7 @@ struct RootView: View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
             if let client {
-                TeamView(client: client, onForget: { forget(notice: nil) })
+                HomeView(client: client, onForget: { forget(notice: nil) })
                     .onChange(of: client.unpaired) { _, gone in
                         if gone { forget(notice: "This phone is no longer paired. Scan the new QR code on your Mac.") }
                     }

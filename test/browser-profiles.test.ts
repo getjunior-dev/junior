@@ -252,11 +252,10 @@ test('hub: a tab is in its own pick, else its lead’s, its job’s, the workspa
   let wsDefault = 'work'
   const hub = new BrowserHub()
   hub.setResolver((id) =>
-    id === 'nobody' ? null : { store: tabs, defaultProfile: async () => wsDefault, leadSessionId: id === 'worker' ? 'picked' : null, broadcast: () => {} },
+    id === 'nobody' ? null : { store: tabs, defaultProfile: async () => wsDefault, broadcast: () => {} },
   )
   hub.fallbackProfile('job-run', 'pendo')
   assert.deepEqual(await hub.resolve('picked'), { profile: 'pendo', explicit: true, missing: null })
-  assert.equal((await hub.resolve('worker')).profile, 'pendo')
   assert.equal((await hub.resolve('job-run')).profile, 'pendo')
   assert.equal((await hub.resolve('plain')).profile, 'work')
   assert.equal((await hub.resolve('nobody')).profile, 'default')
@@ -273,7 +272,7 @@ test('hub: every call names the profile; the tab is remembered, announced, switc
   await withHost(
     (f) => (f.verb === 'open' ? { url: f.url, title: 'T', status: 200 } : f.op === 'sites' ? { sites: [{ site: 'google.com', cookies: 9, persistent: 4, expiresAt: null }] } : null),
     async (hub, host, seen) => {
-      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', leadSessionId: null, broadcast: (m) => told.push(m) }))
+      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', broadcast: (m) => told.push(m) }))
       await hub.call('s1', { verb: 'state' })
       assert.equal(seen.at(-1)!.profile, 'default')
       // the app says where the tab is: remembered at once, written a moment later, announced
@@ -413,7 +412,7 @@ test('take over: while the user holds the tab every tool but browser_profiles wa
   await withHost(
     (f) => (f.verb === 'state' ? { exists: true, url: 'http://localhost:3000/', title: 'App', loading: false, viewport: null, colorScheme: null, profile: 'default', popup: null, dialog: null } : null),
     async (hub) => {
-      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', leadSessionId: null, broadcast: (m) => told.push(m) }))
+      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', broadcast: (m) => told.push(m) }))
       const server = makeBrowserMcp({ hub, shots: new ShotStore(mkdtempSync(path.join(os.tmpdir(), 'junior-shots-'))), sessionId: 't1', mode: 'chat' })
       const tools = (server.instance as unknown as { _registeredTools: Record<string, { handler?: (a: unknown, e: unknown) => Promise<{ isError?: boolean; content: { text?: string }[] }>; callback?: (a: unknown, e: unknown) => Promise<{ isError?: boolean; content: { text?: string }[] }> }> })._registeredTools
       const call = (name: string, args: unknown = {}) => {
@@ -555,7 +554,7 @@ test('steps: a call puts its step on the tab while it runs, and the pane hears i
       return facts(f) ?? {}
     },
     async (hub, host) => {
-      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', leadSessionId: null, broadcast: (m) => told.push(m) }))
+      hub.setResolver(() => ({ store: tabs, defaultProfile: async () => 'default', broadcast: (m) => told.push(m) }))
       host.send(JSON.stringify({ type: 'tab', sessionId: 'st1', profile: 'default', url: 'http://localhost:3000/', title: 'App', viewport: null, colorScheme: null }))
       await sleep(30)
       const call = toolsOf(makeBrowserMcp({ hub, shots: new ShotStore(mkdtempSync(path.join(os.tmpdir(), 'junior-shots-'))), sessionId: 'st1', mode: 'chat' }))

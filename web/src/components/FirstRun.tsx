@@ -3,17 +3,16 @@
  * one step a page. Header: junior · setup, and Skip setup. Footer: Back, the
  * step dots with "n / N", and Not now. Step 1 is your Junior account
  * (AccountStep). On a Mac that never ran Junior, the tour follows: what
- * Junior is (MeetStep), its team and how a hand-off goes (TeamStep), and
+ * Junior is (MeetStep), how a hand-off goes (TeamStep), and
  * what it can see here, handed to Junior's first message to set up in chat
  * (SetupStep). No form fields past the account: setup is a conversation.
  */
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Tabs from '@radix-ui/react-tabs'
-import { ArrowRight, ChevronLeft, Plus } from 'lucide-react'
+import { ArrowRight, ChevronLeft } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import type { AccountField, JuniorDayResponse, JuniorSeen, ProjectSuggestionsResponse } from '../../../shared/protocol.js'
 import { type AccountError, logIn, signUp, skipAccount, useAccount } from '../account.js'
-import { useChatAgents } from '../chatAgents.js'
 import { type FirstRunStep, markToured, pendingSteps, tourPending, useToured } from '../firstRun.js'
 import { useOnboarded, useWorkspaces } from '../hooks.js'
 import { usePersona } from '../junior.js'
@@ -175,42 +174,22 @@ function MeetStep() {
 
 /** How a hand-off goes, one short line a step. */
 const HANDOFF = ['You hand it off in one line', 'It works in a thread', 'It reports back to you'] as const
-/** Teammates the list shows before "and n more". */
-const TEAM_SHOWN = 5
-
-/** Tour 2: the team (Junior first, then every chat agent) and how a hand-off goes. */
+/** Tour 2: Junior and how a hand-off goes. */
 function TeamStep() {
   const persona = usePersona()
-  const agents = useChatAgents()
-  const shown = agents.slice(0, TEAM_SHOWN)
-  const more = agents.length - shown.length
   return (
     <div className="frAccount">
       <Dialog.Title asChild>
-        <h2 className="frTitle">{persona.name} has a team</h2>
+        <h2 className="frTitle">Hand off the work to {persona.name}</h2>
       </Dialog.Title>
       <p id="fr-sub" className="frSub">
-        Real work goes to threads and named agents. You can message any of them.
+        You chat with {persona.name}. Real work goes to threads.
       </p>
       <ul className="frTeam">
         <li>
           <JuniorFace shape={persona.shape} colour={persona.colour} size={30} mood="hello" motion="still" decorative />
           <b>{persona.name}</b>
           <span>Your main chat. Hand it anything.</span>
-        </li>
-        {shown.map((a) => (
-          <li key={a.name}>
-            <JuniorFace shape={a.shape ?? persona.shape} colour={a.colour ?? persona.colour} size={30} mood="hello" motion="still" decorative />
-            <b>{a.label}</b>
-            <span>{a.description}</span>
-          </li>
-        ))}
-        <li className="frTeamAdd">
-          <i aria-hidden>
-            <Plus size={14} />
-          </i>
-          <b>Add a teammate</b>
-          <span>{more > 0 ? `${more} more in the sidebar. Add your own any time.` : 'Any time, from the sidebar.'}</span>
         </li>
       </ul>
       <ol className="frFlow" aria-label="How a hand-off goes">

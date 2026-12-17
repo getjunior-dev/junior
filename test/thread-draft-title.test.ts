@@ -16,7 +16,7 @@ const { draftStore, draftTitle } = await import('../web/src/drafts.js')
 
 test('a new thread draft has no label, so its first message names the session', () => {
   draftStore.bind('fresh')
-  const d = draftStore.create({ thread: true, agent: 'junior:debugger' })
+  const d = draftStore.create({ thread: true })
   assert.equal(d.label, undefined)
   assert.equal(draftTitle(d), 'New thread')
   assert.equal(draftTitle({ ...d, text: 'Fix the flaky auth test\nmore' }), 'Fix the flaky auth test')

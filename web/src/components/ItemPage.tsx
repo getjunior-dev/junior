@@ -790,7 +790,7 @@ export function ItemPage({ id, onDispatch, onNavigate, onDirty }: Props) {
           setProject={setProject}
         />
 
-        <ItemPlans linkedSessions={linkedSessions} links={links} onNavigate={onNavigate} />
+        <ItemPlans links={links} onNavigate={onNavigate} />
 
         {/* Outbound actions: what those sessions did that left this machine. */}
         {itemActions.actions.some((a) => !a.hidden) && (

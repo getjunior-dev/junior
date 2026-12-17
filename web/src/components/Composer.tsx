@@ -13,7 +13,6 @@ import type {
 } from '../../../shared/protocol.js'
 import { composerDrafts, useComposerDraft } from '../composerDrafts.js'
 import { usePersona } from '../junior.js'
-import { useScopedAgent } from '../chatAgents.js'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/Menu.js'
 import { PromptBox } from './PromptBox.js'
 import { PromptHead } from './PromptHead.js'
@@ -37,8 +36,7 @@ type Props = {
   ultracode?: boolean
   /** The agent the session runs on: shown, never changed: a session keeps its agent. */
   provider: ProviderId
-  /** `mode: 'goal'`: sent in Goal mode */
-  onSend: (text: string, images?: ImageAttachment[], mentions?: Mention[], mode?: 'goal', files?: string[]) => void
+  onSend: (text: string, images?: ImageAttachment[], mentions?: Mention[], files?: string[]) => void
   /** Plan mode on or off: here only off: the Planning chip's way out */
   onPlanningChange: (planning: boolean) => void
   /** Ultracode on or off: here only off: the Ultracode chip's way out. Runs already going carry on. */
@@ -48,7 +46,7 @@ type Props = {
   onInterrupt: () => void
   onModelChange: (model: string | undefined, effort: EffortLevel | undefined) => void
   onFastModeChange: (fastMode: boolean) => void
-  /** An agent's DM: the empty box says who you're messaging rather than "Steer the session…". */
+  /** Junior's DM: the empty box says who you're messaging rather than "Steer the session…". */
   dm?: boolean
   /** The empty box's words, when the default doesn't fit ("Reply to Reviewer…"). */
   placeholder?: string
@@ -90,7 +88,6 @@ export function Composer({
   const [projects, setProjects] = useState<Project[]>([])
   const running = status === 'running' || status === 'starting'
   const persona = usePersona()
-  const { agent } = useScopedAgent()
   // Plan and Ultracode are Claude's; another agent never shows their chips.
   const claude = (provider ?? 'claude') === 'claude'
   const showPlanning = !!planning && claude
@@ -129,7 +126,7 @@ export function Composer({
               : showUltracode
                 ? `Describe a big job. ${persona.name} splits it across agents and checks the results.`
                 : dm
-                  ? `Message ${agent?.label ?? persona.name}…`
+                  ? `Message ${persona.name}…`
                   : 'Steer the session…'
         }
         sendTitle="Send (Enter)"
@@ -146,10 +143,10 @@ export function Composer({
             : undefined
         }
         onSubmit={(trimmed, images, mentions, files) => {
-          onSend(trimmed, images, mentions, undefined, files)
+          onSend(trimmed, images, mentions, files)
           setText('')
         }}
-        // No mode picker once a session has started: Junior can plan, start a goal or set up a job from
+        // No mode picker once a session has started: Junior can plan or set up a job from
         // what you say. Plan mode and Ultracode still show while they hold, each with a way out.
         status={
           showPlanning || ultracodeChip ? (

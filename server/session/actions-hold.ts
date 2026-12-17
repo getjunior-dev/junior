@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { StoredSession } from '../../core/store/types.js'
-import { type RoleFence, roleFenceDecision } from '../../core/teams/fence.js'
+import { type RoleFence, roleFenceDecision } from '../../core/sessions/role-fence.js'
 import type { ToolVeto, VetoDecision } from '../providers/types.js'
 import { log } from '../log.js'
 import { type ActionMove, canonJson, heldEntry, heldRecord, holdable, isArgsObject, move, queuedMessage, sendDelay } from '../../core/actions/queue.js'
-import { type BranchScope, needsBranch, selfApproval, sendOnlyShell, shellVerdict } from '../../core/actions/policy.js'
-import { shellSendOnly } from '../../core/junior/agents.js'
-import { chatAgentNamed } from '../chat-agents.js'
+import { type BranchScope, needsBranch, selfApproval, shellVerdict } from '../../core/actions/policy.js'
 import { currentBranch } from '../git.js'
 import { defaultBranch } from '../worktrees.js'
 import { taskRunVerdict } from '../../core/babysit/policy.js'
@@ -16,7 +14,6 @@ import { shortActionId } from '../../core/actions/view.js'
 import type { ActionRecord } from '../../core/actions/types.js'
 import type { ActionVerb } from '../../shared/protocol.js'
 import { browserGateFor, WorkspaceRuntime } from '../workspace/runtime.js'
-import { teamRunOf, workerSpec } from '../team-run/state.js'
 import { actionContext, actionsChanged, sortForWorkspace, toolHints } from './actions-record.js'
 import { errText } from '../errors.js'
 import { invalidateInbox } from '../ws/send.js'
@@ -24,8 +21,7 @@ import { deliverSendBack, dispatchAction } from './actions-send.js'
 import { protectedEdit, protectedReason } from '../../core/work/contract-apply.js'
 import { readRepoContract } from '../repo-contract.js'
 
-// One policy (core/actions/policy.ts): in a chat, a job run, a team's sessions
-// or a task run, a send goes out on its own and is recorded (a Sent card, a
+// One policy (core/actions/policy.ts): in a chat, a job run or a task run, a send goes out on its own and is recorded (a Sent card, a
 // line in Junior's log). Only a call that destroys work waits for the user:
 // in a chat it asks (the permission card); in a run nobody watches it is held
 // (core/actions/queue.ts): the agent is told "queued as #a1b2c3", and the call
@@ -38,15 +34,10 @@ export const DISPATCH_MODEL = 'haiku'
 /** A dispatch run that hasn't finished by now is stopped (and, if the call was let through, marked unknown). */
 export const DISPATCH_TIMEOUT_MS = 3 * 60_000
 
-export const isTeamWorker = (rt: WorkspaceRuntime, sessionId: string): boolean => {
-  const run = teamRunOf(rt, sessionId)
-  return !!run && run.leadSessionId !== sessionId
-}
-
-/** Every Claude chat, a team's lead and workers included: someone can answer a permission card there. */
+/** Every Claude chat: someone can answer a permission card there. */
 const chatHoldsSends = (row: StoredSession): boolean => row.provider === 'claude' && row.kind === 'chat'
 
-/** Does the policy judge this session's calls? Chats (team leads and workers included), job runs and task runs. */
+/** Does the policy judge this session's calls? Chats, job runs and task runs. */
 const holdsActions = (rt: WorkspaceRuntime, row: StoredSession): boolean =>
   row.provider === 'claude' && (row.kind === 'job-run' || rt.taskRuns.has(row.id) || chatHoldsSends(row))
 
@@ -57,18 +48,14 @@ async function branchScope(cwd: string): Promise<BranchScope> {
 }
 
 /**
- * The role fence a session runs under (core/teams/fence.ts), or null: a team
- * worker on a step that isn't the change step is read-only, and so is a brief.
+ * The role fence a session runs under (core/sessions/role-fence.ts), or null:
+ * a brief is read-only.
  */
-function roleFenceOf(rt: WorkspaceRuntime, row: StoredSession): RoleFence | null {
+function roleFenceOf(row: StoredSession): RoleFence | null {
   if (row.kind === 'brief') return { write: false, role: 'brief' }
   // A session the retired goals engine started: read-only if anything revives it.
   if (row.kind === 'goal') return { write: false, role: 'lead' }
-  const run = teamRunOf(rt, row.id)
-  const worker = run && run.leadSessionId !== row.id ? [...run.workers].reverse().find((w) => w.sessionId === row.id) : undefined
-  if (!run || !worker) return null
-  const { writes } = workerSpec(run, worker)
-  return { write: writes, role: (worker.agent || 'worker').toLowerCase() }
+  return null
 }
 
 /**
@@ -84,7 +71,7 @@ export type HoldContext = { toolUseId?: string; own: ReadonlySet<string> }
  * session with neither. `own`: the servers it registered in-process.
  */
 export function sessionVeto(rt: WorkspaceRuntime, row: StoredSession, own: ReadonlySet<string>): { veto?: ToolVeto } {
-  const fence = roleFenceOf(rt, row)
+  const fence = roleFenceOf(row)
   const chat = row.kind === 'chat' && row.provider === 'claude'
   if (!fence && !chat && !holdsActions(rt, row)) return {}
   return {
@@ -97,15 +84,6 @@ export function sessionVeto(rt: WorkspaceRuntime, row: StoredSession, own: Reado
       if (toolName === 'Bash' && isArgsObject(input) && selfApproval(String(input.command ?? ''))) {
         log('info', 'actions', 'refused a command that approves through junior’s API', { session: row.id, workspace: rt.meta.id })
         return { allow: false, reason: 'Only the user approves held calls, in the app.' }
-      }
-      // An agent whose tools leave Bash out keeps a shell for the sends the user asks for, nothing else.
-      if (toolName === 'Bash' && chat && row.agent && isArgsObject(input) && shellSendOnly(await chatAgentNamed(rt, row.agent))) {
-        const sort = sortForWorkspace(rt, own)
-        let send = false
-        try {
-          send = sendOnlyShell(String(input.command ?? ''), (part) => sort('Bash', { command: part }))
-        } catch {}
-        if (!send) return { allow: false, reason: 'Your shell here runs sends only (gh, git push): this agent has no shell for other work. Say which agent fits better.' }
       }
       // The browser on a signed-in site: a commit click asks, a password is refused (server/browser/gate.ts).
       const gate = await browserGateFor(row, { mode: 'chat' })(toolName, input)

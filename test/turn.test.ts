@@ -71,9 +71,6 @@ const ROWS: Row[] = [
   { name: 'Junior paused on you', item: item({ ...manual, ...handed('needs-you') }), want: 'junior-asks' },
   { name: 'first pass ready', item: item({ kind: 'review-requested', reason: 'review-requested', ask: 'review', peopleWaiting: 1, group: 'blocking', ...handed('watching'), tasks: review('ready') }), want: 'first-pass-ready' },
   { name: 'first pass ready, you paused Junior since', item: item({ kind: 'review-requested', reason: 'review-requested', ask: 'review', handoff: 'paused', junior: junior('paused'), tasks: review('ready') }), want: 'first-pass-ready' },
-  { name: 'team gate', item: item(manual, { team: { state: 'gate', at: T0 } }), want: 'junior-asks' },
-  { name: 'team proposed', item: item(manual, { team: { state: 'proposed', at: T0 } }), want: 'junior-asks' },
-  { name: 'team on a budget pause', item: item(manual, { team: { state: 'paused', at: T0 } }), want: 'junior-asks' },
   { name: 'a session asks, read off the flow', item: item(manual, { session: { running: true, waiting: true, error: false, at: T0 } }), want: 'junior-asks' },
   { name: 'a task you own waits', item: item({ ...manual, tasks: tasks({ needsYou: 1 }) }), want: 'task-on-you' },
   { name: 'a brief failed', item: item(manual, { brief: { status: 'failed', at: T0 } }), want: 'broken' },
@@ -84,7 +81,6 @@ const ROWS: Row[] = [
   { name: 'Junior fixes red CI on your PR', item: item({ ...ownPr('own-pr-open', { ciFailing: true }), ...handed('working') }), want: 'junior-task' },
   { name: 'a dispatched session runs', item: item(manual, { session: { running: true, waiting: false, error: false, at: T0 } }), want: 'junior-run' },
   { name: 'a brief is being written', item: item(manual, { brief: { status: 'running', at: T0 } }), want: 'junior-run' },
-  { name: 'a team runs', item: item(manual, { team: { state: 'running', at: T0 } }), want: 'junior-run' },
   { name: 'you said Junior has it', item: item(manual, { override: { turn: 'ai', at: T0 } }), want: 'set-with-junior' },
 
   // you said someone else has it
@@ -110,15 +106,14 @@ const ROWS: Row[] = [
   // a run finished
   { name: 'a session finished', item: item(manual, { session: { running: false, waiting: false, error: false, at: T0 } }), want: 'result-ready' },
   { name: 'a brief is ready', item: item(manual, { brief: { status: 'ready', at: T0 } }), want: 'result-ready' },
-  { name: 'a team is done', item: item(manual, { team: { state: 'done', at: T0, toAccept: true } }), want: 'result-ready' },
 
   // someone else has the next move
   { name: 'Junior posted its review', item: item({ kind: 'review-requested', reason: 'review-requested', ask: 'review', peopleWaiting: 1, ...handed('watching'), tasks: review('posted') }), want: 'review-posted' },
   { name: 'your PR waits on review', item: item(ownPr('own-pr-open')), want: 'reviewers' },
   { name: 'your PR, stale', item: item(ownPr('own-pr-stale')), want: 'reviewers' },
   { name: 'your PR waits on review, handed off', item: item({ ...ownPr('own-pr-open'), ...handed('watching') }), want: 'reviewers' },
+  { name: 'it waits on the world', item: item({ ...manual, flow: { stage: 'working', turn: 'others', since: T0 } }), want: 'world' },
   { name: 'you follow up on someone', item: item({ kind: 'job-hit', source: 'job', reason: 'found', ask: 'follow-up' }), want: 'follow-up' },
-  { name: 'a team waits on the world', item: item(manual, { team: { state: 'waiting', at: T0 } }), want: 'world' },
 
   // Junior watches it
   { name: 'review request handed off, before the first pass', item: item({ kind: 'review-requested', reason: 'review-requested', ask: 'review', peopleWaiting: 1, group: 'blocking', ...handed('watching') }), want: 'junior-watching' },
@@ -211,9 +206,6 @@ const DIFFERENCES: Record<string, string> = {
   'archived, Junior was paused on you': 'closed is nobody’s move; the page only lists open items',
   // flow-held asks: needs.ts shows the held session, gate or plan as its own line, not this item's row
   'sends held, read off the flow': 'needs.ts lists the held sends as their own line, not the item row',
-  'team gate': 'needs.ts lists the gate as its own line, not the item row',
-  'team proposed': 'needs.ts lists the plan as its own line, not the item row',
-  'team on a budget pause': 'a budget pause waits on you; today no Needs you line shows it',
   'a session asks, read off the flow': 'needs.ts lists the held session as its own line, not the item row',
   'a task you own waits': 'a task on you is yours; today Needs you reads only Junior’s hand-off state',
   'a brief failed': 'something broke and only you can restart it; today it sits in Up next',
@@ -231,7 +223,6 @@ const DIFFERENCES: Record<string, string> = {
   // a run finished
   'a session finished': 'a finished run waits for you to read it; today it sits in Up next',
   'a brief is ready': 'a ready brief waits for you to read it; today it sits in Up next',
-  'a team is done': 'a done team waits for your accept; today it sits in Up next',
   // a person asked you
   'review requested': 'a person waits on you; today it sits in Up next under Someone is waiting',
   'review request, Junior set it aside': 'Junior set it aside, so the review is yours; today it sits in Up next',
@@ -285,7 +276,6 @@ test('a question or an approval in the newest message puts the item with you, wh
     // a fresh review ask after Junior posted: Junior's review watch takes the next pass too
     ['Junior posted its review', 'person-asks', 'junior-watching'],
     ['you follow up on someone', 'person-asks', 'person-asks'],
-    ['a team waits on the world', 'person-asks', 'person-asks'],
     ['handed off, not picked up yet', 'person-asks', 'person-asks'],
     ['a mention', 'person-asks', 'person-asks'],
     ['you paused Junior', 'person-asks', 'person-asks'],
@@ -296,7 +286,6 @@ test('a question or an approval in the newest message puts the item with you, wh
     ['done', 'closed', 'closed'],
     ['a chat on a prompt', 'session-blocked', 'session-blocked'],
     ['Junior runs a task', 'junior-task', 'junior-task'],
-    ['a team runs', 'junior-run', 'junior-run'],
     ['you said it waits on Niraj', 'set-waiting', 'set-waiting'],
     ['your PR, CI red, handed off', 'junior-fixing', 'junior-fixing'],
     ['your PR, approved', 'merge', 'merge'],

@@ -1,4 +1,3 @@
-import type { SessionTeamRun } from './team-runs.js'
 import type { ProviderId, SessionKind, SessionStatus } from './workspace.js'
 
 /**
@@ -31,12 +30,11 @@ export type PermissionMode = 'default' | 'acceptEdits' | 'auto' | 'bypassPermiss
  * - `normal`: starts right away
  * - `plan`: reads and writes a plan, edits nothing, until you approve the plan (the SDK's `plan`
  *   mode); then it codes in the same session at its permission mode. Stored on the session.
- * - `goal`: the message is a goal, Junior proposes a team run with a done-when. One message at a time.
  * - `ultracode`: Claude Code's ultracode for the whole session (`settings.ultracode`): big jobs are
  *   orchestrated as Workflow runs that fan out to many agents (.docs/ultracode.md). Stored on the session.
  */
-export type SessionMode = 'normal' | 'plan' | 'goal' | 'ultracode'
-export const SESSION_MODES: readonly SessionMode[] = ['normal', 'plan', 'goal', 'ultracode']
+export type SessionMode = 'normal' | 'plan' | 'ultracode'
+export const SESSION_MODES: readonly SessionMode[] = ['normal', 'plan', 'ultracode']
 export const isSessionMode = (v: unknown): v is SessionMode => SESSION_MODES.includes(v as SessionMode)
 
 /**
@@ -93,8 +91,6 @@ export type SessionSummary = {
   name?: string
   /** the session that started this one, when one did */
   startedBy?: string
-  /** the chat agent it talks as (`junior:explainer`); look it up in the chat agents list. Absent = plain Junior. */
-  agent?: string
   cwd: string
   /** the project the session runs in; absent only on rows older than projects */
   projectId?: string
@@ -141,8 +137,6 @@ export type SessionSummary = {
   updatedAt: number
   /** A DM's latest line, plain text: what the agent last said, or "You: …". Absent = not a DM, or nothing said yet. */
   lastLine?: string
-  /** the team run this session leads or works on */
-  teamRun?: SessionTeamRun
   /** The user's context files loaded into its system prompt at its last spawn. Absent = none, or not spawned since boot. */
   contextFiles?: SessionContextFiles
 }

@@ -3,13 +3,9 @@
  * line, asking what you're working on. The face reacts to the box under it
  * (ChatComposer), the halo spins while a worktree is made, and it nods "On
  * it." when you send.
- * A chat agent (picked in the box, or fixed in its DM) wears its colour and
- * asks its own question (agentOpener).
  * A connected agent (Codex) gets a plain heading instead.
  */
-import { AgentEyebrow } from './AgentEyebrow.js'
 import { useEffect, useMemo, useState, type ComponentProps } from 'react'
-import { agentOpener } from '../../../core/junior/agents.js'
 import { sessionAsk } from '../../../core/junior/greeting.js'
 import { usePersona, useYouName } from '../junior.js'
 import { ChatComposer, type ComposerTop } from './ChatComposer.js'
@@ -50,7 +46,7 @@ type Props = Omit<ComponentProps<typeof ChatComposer>, 'top' | 'id'>
 const RIDGE = ridge(2)
 const RIDGE_INKS = ['--dot-wash-top', '--dot-wash-bottom']
 
-/** A draft tab, or an agent's DM before its first message: the composer that becomes a session on first send. */
+/** A draft tab, or Junior's DM before its first message: the composer that becomes a session on first send. */
 export function NewSessionComposer(props: Props) {
   return <ChatComposer {...props} id="newSessionHome" top={(s) => <Greeting s={s} />} />
 }
@@ -60,7 +56,7 @@ function Greeting({ s }: { s: ComposerTop }) {
   const you = useYouName()
   // Junior's line in the bubble: a greeting by time of day, then the question; "On it." once you send.
   const { greet, ask } = useMemo(() => sessionAsk(Date.now(), persona.voice, you), [persona.voice, you])
-  const question = s.job ? 'Tell me about the job.' : s.goal ? 'Tell me about the goal.' : s.dispatched ? 'Anything I should know before I start?' : s.agent ? agentOpener(s.agent).ask : ask
+  const question = s.job ? 'Tell me about the job.' : s.dispatched ? 'Anything I should know before I start?' : ask
   const said = useTyped(s.handoff ? 'On it.' : `${greet} ${question}`)
   // The whole line is always there, the untyped tail hidden, so the heading never grows or re-wraps while it types.
   const [[g, gRest], [q, qRest]] = splitTyped(s.handoff ? ['On it.', ''] : [greet, ` ${question}`], said.length)
@@ -72,9 +68,8 @@ function Greeting({ s }: { s: ComposerTop }) {
         // Junior is Claude here: it asks, its face beside the line, and the face reacts to you.
         <div className={`nsWho${s.handoff ? ' handoff' : ''}`}>
           <span className="nsFace">
-            <JuniorHalo mood={s.mood} spin={s.mood === 'working'} look={s.look} agent={s.agent} />
+            <JuniorHalo mood={s.mood} spin={s.mood === 'working'} look={s.look} />
           </span>
-          <AgentEyebrow agent={s.agent} onClear={s.clearAgent} />
           <h2 className="nsLine" aria-label={s.handoff ? 'On it.' : `${greet} ${question}`}>
             <span aria-hidden="true">
               {s.handoff ? (
@@ -97,7 +92,7 @@ function Greeting({ s }: { s: ComposerTop }) {
         </div>
       ) : (
         // A connected agent (Codex) gets the plain heading.
-        <h2>{s.job ? 'Tell me about the job.' : s.goal ? 'Tell me about the goal.' : s.dispatched ? 'Dispatching.' : 'What are we working on?'}</h2>
+        <h2>{s.job ? 'Tell me about the job.' : s.dispatched ? 'Dispatching.' : 'What are we working on?'}</h2>
       )}
     </>
   )

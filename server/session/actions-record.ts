@@ -9,13 +9,12 @@ import { actionTitle, countedText } from '../../core/actions/describe.js'
 import { shortActionId } from '../../core/actions/view.js'
 import { planCard } from '../../core/cards/spec.js'
 import { WorkspaceRuntime } from '../workspace/runtime.js'
-import { teamRunLabel, teamRunOf } from '../team-run/state.js'
 import { errText } from '../errors.js'
 import { fireAndLog } from '../supervise.js'
 import { broadcast } from '../ws/send.js'
 
 // Outbound actions (core/actions, record only).
-// Every persisted event of a Claude session, chat, brief, team worker, job
+// Every persisted event of a Claude session, chat, brief, job
 // run: passes through its tracker; what leaves this machine becomes a record
 // with a card. Permissions are untouched: this only jobs.
 
@@ -53,7 +52,7 @@ export function actionContext(rt: WorkspaceRuntime, row: StoredSession): TrackCo
     sessionKind: row.kind,
     permissionMode: row.permissionMode,
     jobId: row.jobId,
-    teamRunId: teamRunOf(rt, row.id)?.id ?? null,
+    teamRunId: null,
     itemId: rt.sessionItem.get(row.id) ?? null,
     ruleFor: (toolUseId) => {
       const key = `${row.id}:${toolUseId}`
@@ -76,7 +75,7 @@ export function noteActionEvent(rt: WorkspaceRuntime, row: StoredSession, ev: Se
     t = new ActionTracker(actionContext(rt, row), sortForWorkspace(rt, TRACKER_OWN))
     rt.actionTrackers.set(row.id, t)
   } else {
-    // A session's mode, item and team can change mid-life; a record reads them as they are now.
+    // A session's mode and item can change mid-life; a record reads them as they are now.
     Object.assign(t.ctx, actionContext(rt, row))
   }
   let ops: ActionOp[]
@@ -160,7 +159,6 @@ export async function actionViews(rt: WorkspaceRuntime, records: ActionRecord[])
   const rules = rt.actionsFile.current().rules
   const specs = rt.cardSpecs.current().specs
   return records.map((a) => {
-    const teamLabel = a.teamRunId ? teamRunLabel(rt, a.teamRunId) : undefined
     const itemId = itemOf(a)
     const row = rt.rows.get(a.sessionId)
     return {
@@ -172,7 +170,6 @@ export async function actionViews(rt: WorkspaceRuntime, records: ActionRecord[])
       ...(history.has(a.id) ? { history: history.get(a.id) } : {}),
       ...(row ? { sessionTitle: row.title } : {}),
       ...(a.jobId && jobTitles.has(a.jobId) ? { jobTitle: jobTitles.get(a.jobId) } : {}),
-      ...(teamLabel !== undefined ? { teamLabel } : {}),
       ...(itemId && itemTitles.has(itemId) ? { itemTitle: itemTitles.get(itemId) } : {}),
       ...(overriddenOff(a, rules) ? { hidden: true } : {}),
       // An MCP tool's send reads by its card spec; Bash keeps its command view.

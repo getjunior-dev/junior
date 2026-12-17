@@ -1,6 +1,5 @@
 /**
- * Jobs as files: one markdown file per job in the workspace folder, like
- * agents and teams.
+ * Jobs as files: one markdown file per job in the workspace folder.
  *
  *   <workspace>/jobs/<slug>.md       frontmatter = what the code enforces,
  *                                    body = the instruction
@@ -44,7 +43,6 @@ import type { LibrarySource } from '../shared/protocol.js'
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterValue } from './artifacts.js'
 import { WORKSPACE_PLUGIN } from './library.js'
 import { defaultPlaybook } from './briefs.js'
-import { slugify } from './teams.js'
 
 /** Everything a job file says. */
 export type JobFileSpec = {
@@ -70,9 +68,7 @@ export type JobFileSpec = {
   skills?: string[]
   /** subagents a run may hand work to, named the same way */
   agents?: string[]
-  /** the chat agent that owns the job and does its runs (`junior:debugger`); omitted = Junior */
-  agent?: string
-  /** thread: each run is a thread from the owner's DM; scan (default): a headless run that files items */
+  /** thread: each run is a thread from Junior's DM; scan (default): a headless run that files items */
   mode?: JobMode
   /** how it files: reason, labels, tiers (core/job/filing.ts) */
   filing?: JobFiling
@@ -80,6 +76,14 @@ export type JobFileSpec = {
   browser?: JobBrowser
   instruction: string
 }
+
+/** A title → a file name: lowercase words joined by dashes, at most 48 characters. */
+export const slugify = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
 
 export const JOB_FILE_KEYS = [
   'id', 'title', 'schedule', 'agent', 'mode', 'project', 'tools', 'skills', 'agents', 'model', 'output', 'catch_up',
@@ -175,9 +179,8 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
   const modeRaw = str(d.mode) || 'scan'
   if (!JOB_MODES.includes(modeRaw as JobMode)) errors.push(`mode must be one of: ${JOB_MODES.join(', ')}`)
   const mode: JobMode = modeRaw === 'thread' ? 'thread' : 'scan'
-  const agent = str(d.agent)
-  if (Array.isArray(d.agent)) errors.push('agent must be one chat agent, e.g. agent: junior:debugger — list helpers under agents')
-  else if (agent && !LIBRARY_NAME_RE.test(agent)) errors.push(`agent: "${agent}" is not a name — write it as Claude calls it, e.g. junior:debugger`)
+  // `agent:` named a chat agent that owned the job. There is one agent now,
+  // Junior, so an old file's `agent:` still parses and is ignored.
 
   const toolLines = Array.isArray(d.tools) ? d.tools : str(d.tools) ? [str(d.tools)] : []
   const tools = grantsFromLines(toolLines, errors)
@@ -185,7 +188,7 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
   // the browser is an integration of its own: a job may need nothing else.
   // A thread job's run is a chat, with the chat's tools and policy: it grants none of its own.
   if (mode === 'thread') {
-    if (tools.length) errors.push('tools are for mode: scan — a thread job runs as a chat, with the agent’s own tools')
+    if (tools.length) errors.push('tools are for mode: scan — a thread job runs as a chat, with Junior’s own tools')
     if (browser) errors.push('browser is for mode: scan — a thread job’s chat has the browser pane already')
   } else if (!tools.length && !browser) errors.push('tools must list at least one integration')
 
@@ -245,7 +248,7 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
     if (str(d.output)) errors.push('output is for mode: scan — a thread job reports to its DM')
     if (briefRaw === 'true') errors.push('brief is for mode: scan')
     if (filing) errors.push('reason, labels, tiers and source are for mode: scan')
-    if (skills.length || agents.length) errors.push('skills and agents are for mode: scan — a thread job’s chat uses its agent’s own')
+    if (skills.length || agents.length) errors.push('skills and agents are for mode: scan — a thread job’s chat uses Junior’s own')
   }
 
   const draftRaw = str(d.draft) || 'false'
@@ -255,7 +258,6 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
     id: id || randomUUID(),
     title: str(d.title) || titleCase(name),
     schedule: schedule || '0 9 * * *',
-    ...(agent && !Array.isArray(d.agent) && LIBRARY_NAME_RE.test(agent) ? { agent } : {}),
     ...(mode === 'thread' ? { mode } : {}),
     project: str(d.project),
     tools,
@@ -329,7 +331,6 @@ export function serializeJobFile(s: JobFileSpec): string {
     title: s.title,
     schedule: s.schedule,
   }
-  if (s.agent) data.agent = s.agent
   if (s.mode === 'thread') data.mode = 'thread'
   data.project = s.project
   if (s.mode !== 'thread' || s.tools.length) data.tools = linesFromGrants(s.tools)
@@ -394,16 +395,6 @@ export function checkGrants(
 export type JobLibrary = {
   skills: Map<string, LibrarySource>
   agents: Map<string, LibrarySource>
-}
-
-/**
- * Check a spec's `agent:` (its owner) against the chat agents this workspace
- * offers, by the name a chat stores (`junior:debugger`). Pure.
- */
-export function checkOwner(agent: string | undefined, owners: readonly string[]): string[] {
-  if (!agent || owners.includes(agent)) return []
-  const hint = owners.includes(`${WORKSPACE_PLUGIN}:${agent}`) ? ` — the workspace library's is called ${WORKSPACE_PLUGIN}:${agent}` : ''
-  return [`agent: no chat agent named "${agent}"${hint}${owners.length ? `. Chat agents: ${owners.join(', ')}` : ''}`]
 }
 
 /**

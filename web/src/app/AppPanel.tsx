@@ -1,6 +1,4 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { AgentsPanel } from '../components/AgentsPanel.js'
-import { JUNIOR_DM } from '../../../core/junior/dms.js'
 import type { SessionSummary } from '../../../shared/protocol.js'
 import { ChangesPanel } from '../components/ChangesPanel.js'
 import { useChanges, changeId } from '../changesStore.js'
@@ -8,7 +6,6 @@ import { TerminalsPanel, ArtifactsPanel, InboxTabsPanel, SessionsPanel } from '.
 import { useInboxTabs, resolveView, viewOfItem, type Views } from '../inboxTabs.js'
 import type { RailSection } from '../components/Rail.js'
 import { useDrafts } from '../drafts.js'
-import { useTeamRun } from '../components/TeamRun.js'
 import { useTerminals, type Route } from '../hooks.js'
 import { useInbox, inboxStore } from '../inboxStore.js'
 import { useArtifacts, artifactStore } from '../artifactStore.js'
@@ -37,7 +34,6 @@ export function AppPanel({
   chatSessions,
   current,
   currentId,
-  teamRun,
   drafts,
   currentDraftId,
   discardDraft,
@@ -46,7 +42,7 @@ export function AppPanel({
   setPinned,
   deleteSession,
 }: {
-  panelSection: Exclude<RailSection, 'actions' | 'goals' | 'junior'>
+  panelSection: Exclude<RailSection, 'actions' | 'goals' | 'junior' | 'dm'>
   terminals: ReturnType<typeof useTerminals>
   currentTerminalId: string | null
   terminalCwd: string | undefined
@@ -67,7 +63,6 @@ export function AppPanel({
   chatSessions: readonly SessionSummary[]
   current: SessionSummary | null
   currentId: string | null
-  teamRun: ReturnType<typeof useTeamRun>
   drafts: ReturnType<typeof useDrafts>
   currentDraftId: string | null
   discardDraft: (id: string) => void
@@ -76,14 +71,7 @@ export function AppPanel({
   setPinned: (sessionId: string, pinned: boolean) => void
   deleteSession: (sessionId: string) => void
 }) {
-  return panelSection === 'agents' ? (
-      <AgentsPanel
-        current={route.page === 'agents' ? (route.name ?? JUNIOR_DM) : null}
-        onOpen={(key) => navigate(`/agents/${encodeURIComponent(key)}`)}
-        onPin={(key) => pin(`dm:${key}`)}
-        onSearch={() => setPaletteOpen(true)}
-      />
-    ) : panelSection === 'terminals' ? (
+  return panelSection === 'terminals' ? (
       <TerminalsPanel
         terminals={terminals}
         currentId={currentTerminalId}
@@ -134,7 +122,7 @@ export function AppPanel({
     ) : (
       <SessionsPanel
         sessions={chatSessions}
-        currentId={current?.teamRun?.role === 'worker' && teamRun ? teamRun.leadSessionId : currentId}
+        currentId={currentId}
         drafts={drafts}
         currentDraftId={currentDraftId}
         onSelectDraft={(id) => navigate(draftRoute(id))}

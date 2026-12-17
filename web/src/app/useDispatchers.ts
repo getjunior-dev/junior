@@ -32,7 +32,6 @@ export function useDispatchers({ navigate, pendingDraft, setCreateError, inbox, 
       fastMode: s.fastMode,
       ...(s.mode && s.mode !== 'normal' ? { mode: s.mode } : {}),
       provider: s.provider,
-      ...(s.agent ? { agent: s.agent } : {}),
       ...(dm ? { dm: true } : {}),
       images: s.images,
       ...(s.files ? { files: s.files } : {}),
@@ -48,15 +47,6 @@ export function useDispatchers({ navigate, pendingDraft, setCreateError, inbox, 
     const d = draftStore.findEmptyJob() ?? draftStore.create({ intent: 'job' })
     navigate(draftRoute(d.id))
   }, [navigate])
-
-  // An item becomes a goal the same way: a chat with Junior, linked to the item, opening "New goal:".
-  const goalFrom = useCallback(
-    (item: ScoredItem) => {
-      const d = draftStore.create({ intent: 'goal', itemId: item.id, text: `${item.title} (work item ${item.id})` })
-      navigate(draftRoute(d.id))
-    },
-    [navigate],
-  )
 
   // Thumbs-down on a matched item: the correction lands as appended text on
   // the job's instruction: the rule stays human-readable.
@@ -141,5 +131,5 @@ export function useDispatchers({ navigate, pendingDraft, setCreateError, inbox, 
     [checkouts, navigate],
   )
 
-  return { create, addJob, goalFrom, refineJob, dispatch, dispatchById, continueInMain }
+  return { create, addJob, refineJob, dispatch, dispatchById, continueInMain }
 }

@@ -71,17 +71,6 @@ export interface SessionSignal {
   at: number
 }
 
-/** A team run on the item (core/teams/engine.ts), reduced to what the rule reads. */
-export interface TeamSignal {
-  state: 'proposed' | 'running' | 'gate' | 'waiting' | 'paused' | 'stopped' | 'done'
-  /** epoch ms of its last activity */
-  at: number
-  /** a goal run: questions Junior asked you that are still unanswered */
-  asks?: number
-  /** a goal run: done, waiting on your accept */
-  toAccept?: boolean
-}
-
 /** Queued actions (core/actions/queue.ts) on the item waiting on your approval. */
 export interface ActionsSignal {
   /** how many wait on you */
@@ -93,7 +82,6 @@ export interface ActionsSignal {
 export interface FlowSignals {
   brief?: BriefSignal
   session?: SessionSignal
-  team?: TeamSignal
   actions?: ActionsSignal
   override?: FlowOverride
 }
@@ -126,7 +114,7 @@ export function flowOf(item: FlowItem, signals: FlowSignals = {}): ItemFlow {
   const o = signals.override
   if (!o || derived.stage === 'done') return derived
   // Something that happened after the override (a brief, a session, a queued action) wins.
-  const newest = Math.max(signals.brief?.at ?? 0, signals.session?.at ?? 0, signals.team?.at ?? 0, signals.actions?.at ?? 0)
+  const newest = Math.max(signals.brief?.at ?? 0, signals.session?.at ?? 0, signals.actions?.at ?? 0)
   if (newest > o.at) return derived
   const stage = o.stage ?? derived.stage
   const turn = o.turn ?? derived.turn
@@ -165,26 +153,6 @@ function deriveFlow(item: FlowItem, s: FlowSignals): ItemFlow {
 
   const brief = s.brief
   const session = s.session
-  // A team run is the dispatch, step by step; a stopped one hands back to the session rules.
-  const team = s.team && s.team.state !== 'stopped' ? s.team : undefined
-  if (team && (!brief || team.at >= brief.at)) {
-    // Junior asked you something: whatever the team is doing, it's your turn to answer.
-    if (team.asks && team.state !== 'done') return { stage: 'working', turn: 'me', next: 'answer Junior', since: team.at }
-    switch (team.state) {
-      case 'waiting':
-        return { stage: 'working', turn: 'others', since: team.at }
-      case 'proposed':
-        return { stage: 'ready', turn: 'me', next: 'approve the team', since: team.at }
-      case 'gate':
-        return { stage: 'working', turn: 'me', next: 'approve the step', since: team.at }
-      case 'paused':
-        return { stage: 'working', turn: 'me', next: 'resume the team', broken: 'team paused', since: team.at }
-      case 'running':
-        return { stage: 'working', turn: 'ai', since: team.at }
-      case 'done':
-        return withOwnPr(item, { stage: 'review', turn: 'me', next: team.toAccept ? 'accept the result' : 'review result', since: team.at })
-    }
-  }
   // A session dispatched after the latest brief is the item's newest step.
   if (session && (!brief || session.at >= brief.at)) {
     if (session.error) return { stage: 'review', turn: 'me', next: 'review result', broken: 'session failed', since: session.at }

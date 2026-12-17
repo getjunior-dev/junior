@@ -1,8 +1,5 @@
 import * as RadioGroup from '@radix-ui/react-radio-group'
-import { agentOpener, type ChatAgent } from '../../../core/junior/agents.js'
-import { AgentPicker } from './AgentPicker.js'
-import { useChatAgent } from '../chatAgents.js'
-import { CalendarCheck, Check, CornerDownRight, Folder, GitBranch, LoaderCircle, Plus, Repeat, X } from 'lucide-react'
+import { CalendarCheck, Check, Folder, GitBranch, LoaderCircle, Plus, Repeat, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   MAX_MENTIONS_PER_MESSAGE,
@@ -104,8 +101,6 @@ export type NewSession = {
   mode?: SessionMode
   /** The agent the session runs on for life; absent = Claude. */
   provider?: ProviderId
-  /** The chat agent it talks as (`junior:explainer`); absent = plain Junior. */
-  agent?: string
   images?: ImageAttachment[]
   /** upload ids of files attached to the first message */
   files?: string[]
@@ -121,7 +116,7 @@ export type NewSession = {
 type Props = {
   /** The draft this tab edits; text and folder round-trip through it so they survive a tab switch. */
   draft: Draft
-  onChange: (patch: { text?: string; cwd?: string; label?: string; checkoutId?: string; newBranch?: string; agent?: string }) => void
+  onChange: (patch: { text?: string; cwd?: string; label?: string; checkoutId?: string; newBranch?: string }) => void
   onCreate: (s: NewSession) => void
   /** the last send failed (e.g. the worktree couldn't be made). A new object per failure */
   error?: { message: string } | null
@@ -135,8 +130,6 @@ type Props = {
   starters?: ReactNode
   /** the root's id (the new-chat page lays itself out by it) */
   id?: string
-  /** the agent is fixed (an agent's DM): no agent picker */
-  agentLocked?: boolean
 }
 
 /** What the box is doing, for a top that reacts to it. */
@@ -147,14 +140,9 @@ export type ComposerTop = {
   /** sent: "On it." */
   handoff: boolean
   job: boolean
-  goal: boolean
   /** a dispatched item's draft */
   dispatched: boolean
   onClaude: boolean
-  /** the chat agent picked in the box, so the big face wears its colour and tag */
-  agent: ChatAgent | null
-  /** back to plain Junior; absent when the agent is fixed (its DM) */
-  clearAgent?: () => void
 }
 
 const STEPS: { step: CreateStep; label: (branch: string) => string }[] = [
@@ -208,7 +196,7 @@ function titleFrom(text: string, mentions: readonly Mention[] = []): string {
  * model, mode, Fast, the starters under it; its draft carries the text and
  * folder, and the first send turns it into a session.
  */
-export function ChatComposer({ draft, onChange, onCreate, error, step, top, placeholder, starters, id, agentLocked }: Props) {
+export function ChatComposer({ draft, onChange, onCreate, error, step, top, placeholder, starters, id }: Props) {
   const [projects, setProjects] = useState<Project[]>([])
   const [branch, setBranch] = useState<string | null>(null)
   const checkouts = useCheckouts()
@@ -222,13 +210,11 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
   // No folder chosen yet → the default project. Until projects load the
   // server picks it: an empty cwd on send means "the default project".
   const fallback = defaultProjectOf(projects)
-  // "New job" / "New goal": a chat with Junior that sets one up. No checkout to pick, it names its own project.
+  // "New job": a chat with Junior that sets one up. No checkout to pick, it names its own project.
   // Opened as one, or picked from the starters under the box.
   const [job, setJob] = useState(draft.intent === 'job')
-  // How it works: Solo or Ultracode. A draft opened as a goal (the engine's, not offered in the UI) still starts as one;
-  // its first message goes out marked (the server says so to the model), so it carries no "New goal:" prefix of its own.
-  const [mode, setMode] = useState<SessionMode>(draft.intent === 'goal' ? 'goal' : 'normal')
-  const goal = mode === 'goal'
+  // How it works: Solo or Ultracode.
+  const [mode, setMode] = useState<SessionMode>('normal')
   const prefix = job ? 'New job: ' : ''
   const cwd = draft.cwd ?? fallback?.path ?? '~'
   // The project's live checkouts; the picker shows for git projects only (main has a branch, or worktrees exist).
@@ -269,10 +255,6 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
   const [provider, setProvider] = useState<ProviderId>('claude')
   const onClaude = provider === 'claude'
   const persona = usePersona()
-  // Who it talks to: plain Junior or one of its agents, for this chat's whole life. On the draft,
-  // so the big face over the box (the greeting, the Junior page) wears it too and a tab switch keeps it.
-  const agentInfo = useChatAgent(draft.agent)
-  const setAgent = (agent: string | undefined) => onChange({ agent })
 
   // A pasted job recipe turns the box into a job chat (job-recipe-ui); the server frames it before the model reads it.
   // "Not a recipe" sends this draft as a plain message instead, until the box is emptied.
@@ -323,7 +305,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
     return [...own, ...EXAMPLES]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topKey])
-  const example = useRotating(examples, !placeholder && onClaude && !job && !goal && !draft.label && !hasText)
+  const example = useRotating(examples, !placeholder && onClaude && !job && !draft.label && !hasText)
 
   const [dropped, setDropped] = useState<string[]>([])
   const pulled = useMemo(() => {
@@ -362,9 +344,9 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
   }, [cwd])
 
   return (
-    <div id={id} className={`chatComposer${onClaude ? ' junior' : ''}`} style={{ '--junior': agentInfo?.colour ?? persona.colour } as CSSProperties}>
-      {top?.({ mood, look, handoff, job, goal, dispatched: !!draft.label, onClaude, agent: onClaude && !job ? agentInfo : null, ...(agentLocked ? {} : { clearAgent: () => setAgent(undefined) }) })}
-      {draft.itemId && canPick && mainCo && !goal && (
+    <div id={id} className={`chatComposer${onClaude ? ' junior' : ''}`} style={{ '--junior': persona.colour } as CSSProperties}>
+      {top?.({ mood, look, handoff, job, dispatched: !!draft.label, onClaude })}
+      {draft.itemId && canPick && mainCo && (
         <div className="runIn">
           <span className="lbl" id={`runin-${draft.id}`}>
             Run in
@@ -395,7 +377,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
             // A worktree belongs to one project: changing project drops it, keeps a new branch's name.
             onPick={(path) => onChange({ cwd: path, checkoutId: undefined })}
             checkout={
-              canPick && project && !job && !goal ? (
+              canPick && project && !job ? (
                 <CheckoutPicker
                   projectName={project.name}
                   checkouts={projectCheckouts}
@@ -427,8 +409,6 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
             ? 'What should it do, how often, and what must it never do? e.g. “Every weekday at 9, find PRs waiting on my review”'
             : !onClaude
               ? 'Describe what you want to work on — a bug, a feature, a question…'
-              : goal
-              ? 'What is the outcome, and how will we know it’s done? e.g. “CI green on main, the flaky test fixed”'
               : mode === 'plan'
                 ? `What should ${persona.name} plan? It reads and plans, and edits nothing until you approve the plan.`
                 : mode === 'ultracode'
@@ -446,7 +426,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
           onClaude
             ? (hover) => (
                 <>
-                  <JuniorFace mood={hover ? 'listen' : 'hello'} size={18} motion="wander" look={{ x: 0, y: 0 }} colour={agentInfo?.colour ?? undefined} shape={agentInfo?.shape ?? undefined} decorative />
+                  <JuniorFace mood={hover ? 'listen' : 'hello'} size={18} motion="wander" look={{ x: 0, y: 0 }} decorative />
                   <span>Send</span>
                   <kbd aria-hidden="true">↵</kbd>
                 </>
@@ -467,7 +447,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
           const go = () => {
             if (isNew && !existing) setMaking(newBranch)
             onCreate({
-              title: prefix ? `${prefix}${recipe ? recipeTitle || 'Untitled job' : titleFrom(text, mentions)}` : goal ? `Goal: ${draft.label ?? titleFrom(text, mentions)}` : (draft.label ?? titleFrom(text, mentions)),
+              title: prefix ? `${prefix}${recipe ? recipeTitle || 'Untitled job' : titleFrom(text, mentions)}` : (draft.label ?? titleFrom(text, mentions)),
               cwd: draft.cwd ?? fallback?.path ?? '',
               firstMessage: `${prefix}${text}`,
               model,
@@ -475,7 +455,6 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
               fastMode: onClaude && fastMode,
               ...(onClaude && !job && mode !== 'normal' ? { mode } : {}),
               ...(onClaude ? {} : { provider }),
-              ...(onClaude && !job && agentInfo ? { agent: agentInfo.name } : {}),
               images,
               ...(files ? { files } : {}),
               mentions,
@@ -515,7 +494,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
           setFastMode(on)
           writeSessionDefaults({ fastMode: on })
         }}
-        {...(job ? {} : { mode, onModeChange: setMode, ...(agentLocked ? {} : { agentPicker: <AgentPicker agent={draft.agent} onChange={setAgent} /> }) })}
+        {...(job ? {} : { mode, onModeChange: setMode })}
       />
       {recipe && job && !making && (
         <div className="nsPull nsRecipe" role="note" aria-label="Recipe detected">
@@ -542,27 +521,16 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
         // Any session can still become any of these from what you say. Once you type
         // they hide but keep their room, so the page doesn't jump.
         <div className={`nsStarters${hasText || handoff ? ' away' : ''}`} {...(hasText || handoff ? { inert: true, 'aria-hidden': true } : {})}>
-          {agentInfo && !job ? (
-            // An agent offers its own starters (agentOpener), each filling the box.
-            agentOpener(agentInfo).starters.map((t) => (
-              <button key={t} type="button" onClick={() => onChange({ text: t })}>
-                <CornerDownRight size={12} aria-hidden="true" /> {t}
-              </button>
-            ))
-          ) : (
-            <>
-              <button type="button" className={job ? 'on job' : undefined} aria-pressed={job} onClick={() => {
-                setJob(!job)
-                setMode('normal')
-              }}>
-                <Repeat size={12} aria-hidden="true" /> Set up a job
-              </button>
-              <button type="button" onClick={() => onChange({ text: 'Pick up the next item on today’s plan' })}>
-                <CalendarCheck size={12} aria-hidden="true" /> Pick up today’s next item
-              </button>
-              {starters}
-            </>
-          )}
+          <button type="button" className={job ? 'on job' : undefined} aria-pressed={job} onClick={() => {
+            setJob(!job)
+            setMode('normal')
+          }}>
+            <Repeat size={12} aria-hidden="true" /> Set up a job
+          </button>
+          <button type="button" onClick={() => onChange({ text: 'Pick up the next item on today’s plan' })}>
+            <CalendarCheck size={12} aria-hidden="true" /> Pick up today’s next item
+          </button>
+          {starters}
         </div>
       )}
       {pulled.length > 0 && (

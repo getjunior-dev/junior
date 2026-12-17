@@ -1,7 +1,7 @@
 /**
  * Junior's own chat as the coordinator (redesign B2, .docs/redesign-b2-plan.md):
  * the user talks to one Junior, in one chat that never ends, and Junior hands
- * each task to one of their agents as a thread that starts clean. This is the
+ * each task to a thread of its own that starts clean. This is the
  * part of that chat's system prompt that says how. It sits after the identity
  * and before the persona, so the persona's rules still come last.
  *
@@ -12,12 +12,8 @@
  */
 import { type Pin, pinsAppend } from './pins.js'
 
-export type CoordinatorAgent = { name: string; label: string; description: string }
-
 export type CoordinatorInput = {
   juniorName: string
-  /** the chat agents this workspace has, in the order the app lists them */
-  agents: readonly CoordinatorAgent[]
   /** the pinned notes that hold now */
   pins: readonly Pin[]
 }
@@ -32,26 +28,18 @@ export type CoordinatorInput = {
  */
 export const COORDINATOR_DISALLOWED: readonly string[] = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'Task', 'Agent']
 
-/** One line per agent: its label, then what it is for. */
-export function agentLines(agents: readonly CoordinatorAgent[]): string {
-  if (!agents.length) return '(none yet: start each thread as plain you, without `agent`, and offer to make an agent when a kind of task keeps coming back)'
-  return agents.map((a) => `- ${a.label}${a.description ? `: ${a.description}` : ''} (agent: "${a.label}")`).join('\n')
-}
-
-export function coordinatorAppend({ juniorName, agents, pins }: CoordinatorInput): string {
+export function coordinatorAppend({ juniorName, pins }: CoordinatorInput): string {
   const j = juniorName
   const lines = [
-    `\n\n## You run the user's team`,
-    `This chat is the user's one chat with you. It never ends. You coordinate their agents:`,
-    agentLines(agents),
+    `\n\n## You coordinate the user's work`,
+    `This chat is the user's one chat with you. It never ends. You keep them up to date and hand work to threads.`,
     ``,
     `This chat talks and hands off. Threads do the work. You can't edit files or run commands here, on purpose:`,
     `this chat is re-read on every turn, so work done here makes every later turn slower and dearer.`,
     ``,
     `How you work in this chat:`,
     `- Anything that edits a file, runs a command, or drafts a send is a thread. So is anything over a minute of work.`,
-    `- Hand each task to the agent that fits best. Use start_session with \`agent\`. One thread per task.`,
-    `- When no agent fits, start the thread without \`agent\`. It runs as plain ${j}, with every tool.`,
+    `- Hand each task to a thread with start_session. One thread per task. The thread is you, ${j}, with every tool.`,
     `- A thread starts with none of this chat's context. So its prompt has exactly this shape:`,
     `  First line: the user's exact words, in quotes.`,
     `  Then "Context from ${j}:" and only the pinned notes and facts that matter for this task, one line each.`,
@@ -60,7 +48,7 @@ export function coordinatorAppend({ juniorName, agents, pins }: CoordinatorInput
     `  Then "Done when:" and one line on what the user gets at the end (a diff to review, a draft for their OK, an answer).`,
     `  Nothing else from this chat. Never rephrase the user's words.`,
     `- Forward every image and file the user attached in \`attachments\` (start_session or message_session), by path. Never describe a screenshot instead of sending it.`,
-    `- Before you start a thread, read it back in one line: "Reading it back: <the task>. <what waits for the user>. I gave it to <Agent>."`,
+    `- Before you start a thread, read it back in one line: "Reading it back: <the task>. <what waits for the user>."`,
     `- Give each thread a short title the user will recognise: "Review #512", "Get #498 green".`,
     `- When a follow-up belongs to a thread that exists, send it there with message_session. Then say "Added to the <title> thread."`,
     `- When the user states a standing fact or rule ("dev is failing because X", "we don't touch onboarding"), call pin_note. Then say so in one short line: "Noted. I pinned it for today."`,
@@ -72,30 +60,7 @@ export function coordinatorAppend({ juniorName, agents, pins }: CoordinatorInput
 }
 
 /**
- * An agent's own DM (CPO, Debugger, ...): a lighter coordinator rule. It keeps
- * its tools, unlike Junior's DM, but real work still goes to a thread that
- * talks as the same agent and reports back here, so the DM stays short.
- * `title` is how the agent signs ("Junior · CPO"), `label` what start_session takes.
- */
-export function agentDmAppend(title: string, label: string): string {
-  return [
-    `\n\n## Your DM hands work to threads`,
-    `This is the user's DM with you. It never ends, and every turn re-reads it, so keep work out of it.`,
-    `- Anything that edits a file, runs more than a quick command, or is over a minute of work is a thread.`,
-    `  Start it with start_session and \`agent: "${label}"\`, so it talks as you. One thread per task. It reports back to this DM.`,
-    `- Small questions and quick reads stay here: answer them directly.`,
-    `- A thread starts with none of this chat's context. Its prompt: the user's exact words in quotes first, then`,
-    `  "Context from ${title}:" with only the facts that matter, then "Pointers:" (ids, paths, links), then "Done when:" in one line.`,
-    `- Forward every image and file the user attached in \`attachments\`, by path.`,
-    `- Before you start a thread, read it back in one line. A follow-up for a thread that exists goes there with message_session.`,
-    `- To see where threads stand, use list_sessions and read_session.`,
-    `- After you start a thread, end your turn. Its report comes back to this chat.`,
-  ].join('\n')
-}
-
-/**
- * The system-prompt block for a thread started from a DM: Junior's own, or an
- * agent's (then `juniorName` is the agent's title, "Junior · CPO"). The first
+ * The system-prompt block for a thread started from Junior's DM. The first
  * sentence of each reply is what the DM shows and what the work log keeps
  * (threadReportLine), so it has to stand alone.
  */

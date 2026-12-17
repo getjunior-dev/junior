@@ -364,7 +364,7 @@ async function checkFile(c: Extract<Citation, { kind: 'file' }>, root: string | 
 
 /** Re-check one learning's receipts on this machine. No network: PR and thread refs pass as they are. */
 export async function checkCitations(l: Learning, env: CitationEnv): Promise<CitationCheck[]> {
-  // Only a repo's own learning cites files in this project; a global or an agent's was learned anywhere.
+  // Only a repo's own learning cites files in this project; a global one was learned anywhere.
   const root = l.scope.startsWith('repo:') ? env.projectPath : null
   return Promise.all(
     l.sources.map(async (s): Promise<CitationCheck> => {
@@ -391,7 +391,7 @@ export type LoadedLearnings = LearningsLoad & {
 
 /**
  * The kept learnings for one session, composed for its system prompt: global
- * ones, the session's repo's and its agent's, each with a receipt, at most LOAD_MAX and
+ * ones and the session's repo's, each with a receipt, at most LOAD_MAX and
  * LEARNINGS_CAP characters. Each one's receipts are re-checked first; one
  * whose receipts are all gone is skipped and marked `stale`. The ones loaded
  * get lastUsedAt = now. `dry` (a trial run) changes nothing on disk.
@@ -401,12 +401,12 @@ export async function loadLearnings(
   repo: string | null,
   env: CitationEnv,
   now: number,
-  opts: { dry?: boolean; agent?: string | null } = {},
+  opts: { dry?: boolean } = {},
 ): Promise<LoadedLearnings> {
   const work = async ({ learnings }: LearningsRead): Promise<LoadedLearnings> => {
     const stale: Learning[] = []
     const pick: { l: Learning; checks?: CitationCheck[] }[] = []
-    for (const l of forScope(learnings, repo, opts.agent)) {
+    for (const l of forScope(learnings, repo)) {
       if (pick.length >= LOAD_MAX) break
       if (vouched(l)) {
         pick.push({ l })
@@ -445,7 +445,7 @@ const NO_LEARNINGS: LoadedLearnings = { append: '', tokens: 0, ids: [], stale: [
 export async function learningsForSession(
   rt: WorkspaceRuntime,
   project: { path: string; repo?: string } | null,
-  opts: { dry?: boolean; now?: number; sessionId?: string; agent?: string | null } = {},
+  opts: { dry?: boolean; now?: number; sessionId?: string } = {},
 ): Promise<LoadedLearnings> {
   try {
     const env: CitationEnv = {
@@ -453,7 +453,7 @@ export async function learningsForSession(
       itemExists: async (id) => (await rt.store.items.get(id)) != null,
       sessionExists: async (id) => (await rt.store.sessions.get(id)) != null,
     }
-    const r = await loadLearnings(learningsFolder(rt), project?.repo?.trim() || null, env, opts.now ?? Date.now(), { dry: opts.dry, agent: opts.agent ?? null })
+    const r = await loadLearnings(learningsFolder(rt), project?.repo?.trim() || null, env, opts.now ?? Date.now(), { dry: opts.dry })
     for (const l of r.stale) {
       log('info', 'learnings', `stale, every receipt is gone: ${l.text.slice(0, 80)}`, { learning: l.id, workspace: rt.meta.id, ...(opts.sessionId ? { session: opts.sessionId } : {}) })
     }

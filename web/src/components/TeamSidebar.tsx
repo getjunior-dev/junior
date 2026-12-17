@@ -1,17 +1,15 @@
 /**
  * The team sidebar (.docs/redesign-b2-plan.md, .docs/sidebar-concepts.html 01):
- * everything you talk to is a conversation row. Search and the four places on
- * top, then Junior pinned first, speaking one line (core/junior/say.ts), then
- * the open threads, then every agent with its latest line, and a row to add a
- * teammate. Usage and Settings at the bottom.
+ * Search and the four places on top, then Junior pinned first, speaking one
+ * line (core/junior/say.ts), then pinned threads, what waits on you, and
+ * Junior's other open threads, flat. Usage and Settings at the bottom.
  */
-import { CalendarClock, ChevronDown, ChevronUp, Clock, FileText, GitPullRequest, ListChecks, PanelLeft, Plus, Search, Settings, Wallet } from 'lucide-react'
+import { CalendarClock, Clock, FileText, GitPullRequest, ListChecks, PanelLeft, Search, Settings, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { JUNIOR_DM, dmKey, findDm } from '../../../core/junior/dms.js'
+import { findDm } from '../../../core/junior/dms.js'
 import { juniorSays, type SayNeed } from '../../../core/junior/say.js'
-import { agentStatus, agentThreads, openThreads, pinnedThreads, waitingThreads, THREADS_SHOWN, type AgentStatus, type Thread } from '../../../core/junior/threads.js'
+import { juniorThreads, openThreads, pinnedThreads, waitingThreads, THREADS_SHOWN, type Thread } from '../../../core/junior/threads.js'
 import type { SessionSummary } from '../../../shared/protocol.js'
-import { useChatAgents } from '../chatAgents.js'
 import { useInbox } from '../inboxStore.js'
 import { useJuniorDay, usePersona, useYouName } from '../junior.js'
 import { markThreadSeen, useThreadSeen } from '../threadSeen.js'
@@ -23,9 +21,8 @@ import { ThreadPinMenu } from './PinThread.js'
 import { STATE_WORDS } from './ThreadCards.js'
 import { relTime } from '../itemUi.js'
 import { MOD_LABEL } from '../keys.js'
-import type { Shape } from '../../../core/junior/shapes.js'
 
-export type SidebarPlace = 'junior' | 'tasks' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { agent: string } | { thread: string } | null
+export type SidebarPlace = 'junior' | 'tasks' | 'prs' | 'artifacts' | 'jobs' | 'usage' | 'settings' | { thread: string } | null
 
 type Props = {
   sessions: readonly SessionSummary[]
@@ -33,24 +30,20 @@ type Props = {
   pendingSends: number
   /** what is in front, to mark it */
   active: SidebarPlace
-  /** the agent the tab band belongs to (its DM key): its threads show under its row */
-  owner: string
   /** phone, status and help, when the top bar leaves them to the sidebar's foot */
   system?: ReactNode
   taskCount: number
   prCount: number
   onJunior: () => void
-  onAgent: (name: string) => void
   onThread: (id: string) => void
   onPlace: (place: 'tasks' | 'prs' | 'artifacts' | 'jobs') => void
-  onNewAgent: () => void
   /** the command palette (⌘K) */
   onSearch: () => void
   onUsage: () => void
   onSettings: () => void
 }
 
-/** How long "Got it. Reviewer has #512 now." stays before the card goes back to the state of things. */
+/** How long "Got it. Junior has #512 now." stays before the card goes back to the state of things. */
 const HANDED_OFF_MS = 4_000
 
 const today = () => new Date().toDateString()
@@ -70,18 +63,18 @@ function useFirstOpenToday(): boolean {
   return first
 }
 
-/** A thread Junior just started: shown for a few seconds as "Got it. <Agent> has <title> now." */
-function useHandedOff(threads: readonly Thread[], label: (agent?: string) => string): { to: string; title: string } | null {
+/** A thread Junior just started: shown for a few seconds as "Got it. Junior has <title> now." */
+function useHandedOff(threads: readonly Thread[], to: string): { to: string; title: string } | null {
   const seen = useRef<Set<string> | null>(null)
   const [flash, setFlash] = useState<{ to: string; title: string } | null>(null)
   useEffect(() => {
     const ids = new Set(threads.map((t) => t.id))
     if (seen.current) {
       const fresh = threads.find((t) => t.fromJunior && !seen.current!.has(t.id))
-      if (fresh) setFlash({ to: label(fresh.agent), title: fresh.title })
+      if (fresh) setFlash({ to, title: fresh.title })
     }
     seen.current = new Set([...(seen.current ?? []), ...ids])
-  }, [threads, label])
+  }, [threads, to])
   useEffect(() => {
     if (!flash) return
     const t = setTimeout(() => setFlash(null), HANDED_OFF_MS)
@@ -93,7 +86,6 @@ function useHandedOff(threads: readonly Thread[], label: (agent?: string) => str
 export function TeamSidebar(p: Props) {
   const persona = usePersona()
   const you = useYouName()
-  const agents = useChatAgents()
   const inbox = useInbox()
   const [now, setNow] = useState(() => Date.now())
   // Ready threads age out of the list and "waited 40 minutes" moves: a slow clock is enough.
@@ -102,15 +94,7 @@ export function TeamSidebar(p: Props) {
     return () => clearInterval(t)
   }, [])
   const [showAll, setShowAll] = useState(false)
-
-  const labelOf = useMemo(() => {
-    const byName = new Map(agents.map((a) => [a.name, a]))
-    return (agent?: string) => (agent ? byName.get(agent)?.label ?? agent : persona.name)
-  }, [agents, persona.name])
-  const faceOf = useMemo(() => {
-    const byName = new Map(agents.map((a) => [a.name, { colour: a.colour ?? undefined, shape: a.shape ?? undefined }]))
-    return (agent?: string) => (agent ? byName.get(agent) : undefined) ?? {}
-  }, [agents])
+  const [showAllThreads, setShowAllThreads] = useState(false)
 
   const threads = useMemo(() => openThreads(p.sessions, now), [p.sessions, now])
   // The sessions Needs you points at (core/junior/needs.ts): held ones, and ones with sends or a plan waiting on you.
@@ -124,22 +108,22 @@ export function TeamSidebar(p: Props) {
     const t = activeThread ? threads.find((x) => x.id === activeThread) : undefined
     if (t) markThreadSeen(t.id, t.updatedAt)
   }, [activeThread, threads])
-  // Every thread where it is your turn, from any agent, Junior and jobs; the rest show as a working agent in Team, and in Junior's line.
+  // Every thread where it is your turn, Junior's and jobs'; the rest show under Threads, and in Junior's line.
   const waiting = useMemo(() => waitingThreads(p.sessions, needing, now), [p.sessions, needing, now])
-  // Threads you pinned, from any agent: they stay until you unpin them. One that needs you shows here, with its dot, not again below.
+  // Threads you pinned: they stay until you unpin them. One that needs you shows here, with its dot, not again below.
   const pinned = useMemo(() => pinnedThreads(p.sessions, needing), [p.sessions, needing])
   const waitingRows = useMemo(() => {
     const ids = new Set(pinned.map((t) => t.id))
     return waiting.filter((t) => !ids.has(t.id))
   }, [waiting, pinned])
-  const handedOff = useHandedOff(threads, labelOf)
+  const handedOff = useHandedOff(threads, persona.name)
   const firstOpen = useFirstOpenToday()
 
   // What Junior says: everything waiting on you, what broke, what runs.
   const say = useMemo(() => {
-    const needs: SayNeed[] = waiting.map((t) => ({ title: t.title, question: t.question, ...(t.agent ? { from: labelOf(t.agent) } : {}), since: t.updatedAt }))
+    const needs: SayNeed[] = waiting.map((t) => ({ title: t.title, question: t.question, since: t.updatedAt }))
     // A DM waiting on you counts too: it is not a thread, but it is your turn.
-    for (const s of p.sessions) if (s.kind === 'dm' && s.waiting) needs.push({ title: `your chat with ${labelOf(s.agent)}`, question: s.waitingOn === 'AskUserQuestion', since: s.updatedAt })
+    for (const s of p.sessions) if (s.kind === 'dm' && s.waiting) needs.push({ title: `your chat with ${persona.name}`, question: s.waitingOn === 'AskUserQuestion', since: s.updatedAt })
     if (day) {
       // Sends from a thread are that thread's row; the rest (a DM's, a job's scan) count on their own.
       const shown = new Set(waiting.map((t) => t.id))
@@ -147,32 +131,25 @@ export function TeamSidebar(p: Props) {
     } else for (let i = 0; i < p.pendingSends; i++) needs.push({ title: p.pendingSends === 1 ? 'An action waits for your OK' : 'an action waits for your OK' })
     const broken = threads.find((t) => t.state === 'stopped')
     const alert = inbox.alerts[0]
-    const stuck = broken ? { title: `${labelOf(broken.agent)} stopped on ${broken.title}` } : alert ? { title: alert.title } : null
+    const stuck = broken ? { title: `${persona.name} stopped on ${broken.title}` } : alert ? { title: alert.title } : null
     const working = p.sessions.filter((s) => (s.kind ?? 'chat') !== 'brief' && isWorking(s)).length
     const ready = threads.filter((t) => t.state === 'ready' && t.fromJunior && !wasSeen(t.id, t.updatedAt)).map((t) => ({ title: t.title }))
     return { ...juniorSays({ you, needs, stuck, working, ready, handedOff, firstOpenToday: firstOpen, now }), needs: needs.length }
-  }, [threads, waiting, day, p.sessions, p.pendingSends, inbox.alerts, labelOf, you, handedOff, firstOpen, now, wasSeen])
+  }, [threads, waiting, day, p.sessions, p.pendingSends, inbox.alerts, persona.name, you, handedOff, firstOpen, now, wasSeen])
 
-  // Agents as conversations, every one of them: busy ones first, then the ones you talked to lately, newest first.
-  const agentRows = useMemo(() => {
-    const rank = { you: 0, working: 1, idle: 2 } as const
-    const rows = agents.map((a, i) => {
-      const dm = findDm(p.sessions, dmKey(a.name))
-      const st = agentStatus(a.name, p.sessions, a.description)
-      const state: AgentState = st.state === 'you' || dm?.waiting ? 'you' : st.state
-      return { a, i, st, dm, state, threads: agentThreads(p.sessions, a.name, needing, now).live }
-    })
-    rows.sort((x, y) => rank[x.state] - rank[y.state] || (y.dm?.updatedAt ?? 0) - (x.dm?.updatedAt ?? 0) || x.i - y.i)
-    return rows
-  }, [agents, p.sessions, needing, now])
-  const [folds, setFold] = useAgentFolds()
+  // Junior's other open threads, flat: whatever is pinned or waiting on you already shows above.
+  const threadRows = useMemo(() => {
+    const above = new Set([...pinned, ...waitingRows].map((t) => t.id))
+    return juniorThreads(p.sessions, needing, now).live.filter((t) => !above.has(t.id))
+  }, [p.sessions, needing, now, pinned, waitingRows])
   const isActive = (place: SidebarPlace) => JSON.stringify(place) === JSON.stringify(p.active)
   const shownThreads = showAll ? waitingRows : waitingRows.slice(0, THREADS_SHOWN)
-  const juniorDm = findDm(p.sessions, JUNIOR_DM)
+  const shownThreadRows = showAllThreads ? threadRows : threadRows.slice(0, THREADS_SHOWN)
+  const juniorDm = findDm(p.sessions)
   const juniorBusy = !!juniorDm && isWorking(juniorDm)
 
   return (
-    <nav className="teamSide tsDotted" aria-label="Junior and the team">
+    <nav className="teamSide tsDotted" aria-label="Junior and its threads">
       <Dots className="tsDots" sampler={WASH} inks={DOT_INKS} />
       <button type="button" className="tsFind" onClick={p.onSearch}>
         <Search size={14} aria-hidden="true" />
@@ -226,7 +203,7 @@ export function TeamSidebar(p: Props) {
             </div>
             {pinned.map((t) => (
               <ThreadPinMenu key={t.id} id={t.id} pinned>
-                <PinnedRow t={t} agentLabel={labelOf(t.agent)} {...faceOf(t.agent)} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
+                <PinnedRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
               </ThreadPinMenu>
             ))}
           </section>
@@ -241,7 +218,7 @@ export function TeamSidebar(p: Props) {
             </div>
             {shownThreads.map((t) => (
               <ThreadPinMenu key={t.id} id={t.id} pinned={false}>
-                <ThreadRow t={t} agentLabel={labelOf(t.agent)} {...faceOf(t.agent)} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
+                <ThreadRow t={t} who={persona.name} active={isActive({ thread: t.id })} onOpen={() => p.onThread(t.id)} />
               </ThreadPinMenu>
             ))}
             {waitingRows.length > THREADS_SHOWN && (
@@ -252,41 +229,35 @@ export function TeamSidebar(p: Props) {
           </section>
         )}
 
-        <div className="tsLabel">
-          <span className="tsGrow">
-            Team{agentRows.length > 0 && <span className="tsN">{agentRows.length}</span>}
-          </span>
-          <button type="button" className="tsLabelBtn" title={`Ask ${persona.name} for a new agent`} aria-label={`Ask ${persona.name} for a new agent`} onClick={p.onNewAgent}>
-            <Plus size={14} aria-hidden="true" />
-          </button>
-        </div>
-        {agentRows.map((r) => (
-          <AgentRow
-            key={r.a.name}
-            label={r.a.label}
-            description={r.a.description}
-            colour={r.a.colour ?? undefined}
-            shape={r.a.shape ?? undefined}
-            st={r.st}
-            state={r.state}
-            dm={r.dm}
-            active={isActive({ agent: r.a.name })}
-            onOpen={() => p.onAgent(r.a.name)}
-            threads={r.threads}
-            // The band's agent shows its threads; any other stays as you left it.
-            open={folds[r.a.name] ?? p.owner === r.a.name}
-            onToggle={(open) => setFold(r.a.name, open)}
-            activeThread={activeThread}
-            onThread={p.onThread}
-          />
-        ))}
-        {/* A conversation, not a form: Junior asks what the teammate is for and writes its file. */}
-        <button type="button" className="tsThread tsAddAg" title={`Ask ${persona.name} for a new teammate`} onClick={p.onNewAgent}>
-          <span className="tsAddFace" aria-hidden="true">
-            <Plus size={13} />
-          </span>
-          <span className="tsTitle">Add a teammate</span>
-        </button>
+        {/* Junior's other open threads, one line each. None open: no section. */}
+        {threadRows.length > 0 && (
+          <section aria-label="Threads">
+            <div className="tsLabel">
+              <span className="tsGrow">
+                Threads<span className="tsN">{threadRows.length}</span>
+              </span>
+            </div>
+            {shownThreadRows.map((t) => (
+              <ThreadPinMenu key={t.id} id={t.id} pinned={false}>
+                <button
+                  type="button"
+                  className={`tsThread tsNested${activeThread === t.id ? ' on' : ''}`}
+                  aria-current={activeThread === t.id ? 'page' : undefined}
+                  title={`${t.title} · ${STATE_WORDS[t.state]}`}
+                  onClick={() => p.onThread(t.id)}
+                >
+                  <span className="tsTitle">{t.title}</span>
+                  {t.state !== 'ready' && <span className={`tsTag ${t.state}`}>{STATE_WORDS[t.state]}</span>}
+                </button>
+              </ThreadPinMenu>
+            ))}
+            {threadRows.length > THREADS_SHOWN && (
+              <button type="button" className="tsWaitMore" onClick={() => setShowAllThreads((v) => !v)}>
+                {showAllThreads ? 'Show fewer' : `Show all ${threadRows.length}`}
+              </button>
+            )}
+          </section>
+        )}
       </div>
 
       <div className="tsFoot">
@@ -303,8 +274,6 @@ export function TeamSidebar(p: Props) {
     </nav>
   )
 }
-
-type AgentState = 'you' | 'working' | 'idle'
 
 /** The dots behind the whole sidebar: faint at the top, gathering toward the bottom. One picture, drawn once. */
 const WASH = wash(4)
@@ -333,115 +302,10 @@ function Place({ on, icon, label, title, count, onClick }: { on: boolean; icon: 
   )
 }
 
-/**
- * One agent: a small face and its name, one line like a thread. Working shows typing dots; waiting on you,
- * the orange dot. Its latest line rides in the tooltip. Hovering wakes the face.
- */
-function AgentRow(r: {
-  label: string
-  description: string
-  colour?: string
-  shape?: Shape
-  st: AgentStatus
-  state: AgentState
-  dm?: SessionSummary
-  active: boolean
-  onOpen: () => void
-  /** its live threads, listed under it while open */
-  threads: readonly Thread[]
-  open: boolean
-  onToggle: (open: boolean) => void
-  activeThread: string | null
-  onThread: (id: string) => void
-}) {
-  const [hover, setHover] = useState(false)
-  const said = r.state === 'working' ? r.st.line : (r.dm?.lastLine ?? (r.state === 'you' ? r.st.line : r.description))
-  const some = r.threads.length > 0
-  const listId = `ts-threads-${r.label.replace(/\W+/g, '-')}`
-  return (
-    <div className={`tsAgWrap${some ? ' has' : ''}`}>
-    <button
-      type="button"
-      className={`tsThread tsAg${r.state !== 'idle' ? ' says' : ''}${r.active ? ' on' : ''}`}
-      aria-current={r.active ? 'page' : undefined}
-      title={`${r.label}: ${said}`}
-      onClick={r.onOpen}
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
-    >
-      <JuniorFace size={22} motion={hover ? 'follow' : 'still'} mood={hover ? 'done' : r.state === 'you' ? 'needs' : r.state === 'working' ? 'working' : 'hello'} colour={r.colour} shape={r.shape} decorative />
-      <span className="tsAgT">
-        <span className="tsTitle">{r.label}</span>
-        {r.state !== 'idle' && <span className={`tsDoing${r.state === 'you' ? ' you' : ''}`}>{r.st.line}</span>}
-      </span>
-      {r.state === 'working' && <Typing />}
-      {r.state === 'you' && <span className="tsYou" aria-label="needs you" />}
-    </button>
-    {some && (
-      <button
-        type="button"
-        className="tsFold"
-        aria-expanded={r.open}
-        aria-controls={listId}
-        title={r.open ? `Hide ${r.label}'s threads` : `Show ${r.label}'s threads`}
-        aria-label={r.open ? `Hide ${r.label}'s threads` : `Show ${r.label}'s ${r.threads.length} thread${r.threads.length === 1 ? '' : 's'}`}
-        onClick={() => r.onToggle(!r.open)}
-      >
-        {!r.open && <span>{r.threads.length}</span>}
-        {r.open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
-      </button>
-    )}
-    {some && r.open && (
-      <div className="tsNest" id={listId} role="group" aria-label={`${r.label}'s threads`}>
-        {r.threads.map((t) => (
-          <ThreadPinMenu key={t.id} id={t.id} pinned={false}>
-            <button
-              type="button"
-              className={`tsThread tsNested${r.activeThread === t.id ? ' on' : ''}`}
-              aria-current={r.activeThread === t.id ? 'page' : undefined}
-              title={`${t.title} · ${STATE_WORDS[t.state]}`}
-              onClick={() => r.onThread(t.id)}
-            >
-              <span className="tsTitle">{t.title}</span>
-              {t.state === 'you' ? <span className="tsYou" aria-label="needs you" /> : t.state !== 'ready' && <span className={`tsTag ${t.state}`}>{STATE_WORDS[t.state]}</span>}
-            </button>
-          </ThreadPinMenu>
-        ))}
-      </div>
-    )}
-    </div>
-  )
-}
+type RowProps = { t: Thread; who: string; active: boolean; onOpen: () => void } & Omit<ComponentProps<'button'>, 'onClick'>
 
-const FOLDS_KEY = 'junior.sidebar.agentFolds'
-
-/** Which agents you opened or shut by hand, by name; one you never touched follows the band. Per browser. */
-function useAgentFolds(): [Record<string, boolean>, (agent: string, open: boolean) => void] {
-  const [folds, setFolds] = useState<Record<string, boolean>>(() => {
-    try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? '{}')
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === 'boolean')) as Record<string, boolean> : {}
-    } catch {
-      return {}
-    }
-  })
-  const set = (agent: string, open: boolean) =>
-    setFolds((f) => {
-      const next = { ...f, [agent]: open }
-      try {
-        localStorage.setItem(FOLDS_KEY, JSON.stringify(next))
-      } catch {
-        // storage blocked: the fold still holds for this page load
-      }
-      return next
-    })
-  return [folds, set]
-}
-
-type RowProps = { t: Thread; agentLabel: string; colour?: string; shape?: Shape; active: boolean; onOpen: () => void } & Omit<ComponentProps<'button'>, 'onClick'>
-
-/** A thread waiting on you: the face of whoever has it, the title, how long it has waited, and who asks. */
-function ThreadRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: RowProps) {
+/** A thread waiting on you: Junior's face, the title, how long it has waited, and who asks. */
+function ThreadRow({ t, who, active, onOpen, ...rest }: RowProps) {
   const [hover, setHover] = useState(false)
   return (
     <button
@@ -449,12 +313,12 @@ function ThreadRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: Ro
       type="button"
       className={`tsWaitRow${active ? ' on' : ''}`}
       aria-current={active ? 'page' : undefined}
-      title={`${t.title} · ${agentLabel}${t.job ? ', from a job' : ''}${t.question ? ' asks you a question' : ' waits on you'}`}
+      title={`${t.title} · ${who}${t.job ? ', from a job' : ''}${t.question ? ' asks you a question' : ' waits on you'}`}
       onClick={onOpen}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
     >
-      <JuniorFace mood={hover ? 'done' : 'needs'} size={24} motion={hover ? 'follow' : 'still'} colour={colour} shape={shape} decorative />
+      <JuniorFace mood={hover ? 'done' : 'needs'} size={24} motion={hover ? 'follow' : 'still'} decorative />
       <span className="tsT">
         <span className="tsL1">
           {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
@@ -462,7 +326,7 @@ function ThreadRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: Ro
           <small>{ago(t.updatedAt)}</small>
         </span>
         <span className="tsL2">
-          <span>{t.question ? `${agentLabel} asks` : `${agentLabel} waits for your OK`}</span>
+          <span>{t.question ? `${who} asks` : `${who} waits for your OK`}</span>
         </span>
       </span>
     </button>
@@ -470,10 +334,10 @@ function ThreadRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: Ro
 }
 
 /**
- * A pinned thread: whoever has it, the title, and where it stands. Needs you: the orange dot. Working:
+ * A pinned thread: the title, and where it stands. Needs you: the orange dot. Working:
  * the typing dots. Finished: dimmed, and it stays until you unpin it.
  */
-function PinnedRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: RowProps) {
+function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
   const [hover, setHover] = useState(false)
   const mood = hover ? 'done' : t.state === 'you' ? 'needs' : t.state === 'working' ? 'working' : t.state === 'stopped' ? 'stuck' : 'hello'
   return (
@@ -482,13 +346,13 @@ function PinnedRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: Ro
       type="button"
       className={`tsWaitRow tsPinRow${active ? ' on' : ''}${t.state === 'ready' ? ' dim' : ''}`}
       aria-current={active ? 'page' : undefined}
-      title={`${t.title} · ${agentLabel} · ${STATE_WORDS[t.state]}. Right-click to unpin.`}
+      title={`${t.title} · ${who} · ${STATE_WORDS[t.state]}. Right-click to unpin.`}
       onClick={onOpen}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
     >
       <span className={`tsRing${t.state === 'you' ? ' you' : ''}`}>
-        <JuniorFace mood={mood} size={24} motion={hover ? 'follow' : 'still'} colour={colour} shape={shape} decorative />
+        <JuniorFace mood={mood} size={24} motion={hover ? 'follow' : 'still'} decorative />
       </span>
       <span className="tsT">
         <span className="tsL1">
@@ -498,7 +362,7 @@ function PinnedRow({ t, agentLabel, colour, shape, active, onOpen, ...rest }: Ro
         </span>
         <span className="tsL2">
           <span>
-            {agentLabel} · <span className={t.state === 'working' ? 'work' : t.state === 'stopped' ? 'stopped' : ''}>{STATE_WORDS[t.state]}</span>
+            {who} · <span className={t.state === 'working' ? 'work' : t.state === 'stopped' ? 'stopped' : ''}>{STATE_WORDS[t.state]}</span>
           </span>
         </span>
       </span>

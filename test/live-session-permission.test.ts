@@ -1,8 +1,7 @@
 /**
  * The permission path (server/session/live-session.ts requestPermission) after
- * the old goals engine was unwired from it: a plain chat, a team worker, a
- * team lead and a babysit task session get the same decisions they got
- * before, and a session the retired engine left behind (kind 'goal') can only
+ * the old goals engine and team runs were unwired from it: a plain chat and a
+ * babysit task session get the same decisions they got before, and a session the retired engine left behind (kind 'goal') can only
  * read. The method runs on a fake session (row + runtime + an askUser stub),
  * so nothing spawns.
  */
@@ -28,8 +27,6 @@ function runtime(): WorkspaceRuntime {
   return {
     meta: { id: 'ws-test' },
     taskRuns: new Map(),
-    sessionTeam: new Map(),
-    teamRuns: new Map(),
   } as unknown as WorkspaceRuntime
 }
 
@@ -44,35 +41,11 @@ async function decide(rt: WorkspaceRuntime, r: StoredSession, toolName: string, 
   return res.behavior as Decision
 }
 
-/** A team run with one read-only worker and one change worker, led by `lead`. */
-function withTeam(rt: WorkspaceRuntime, permissions?: 'ask' | 'local') {
-  const run = {
-    id: 'run-1',
-    leadSessionId: 'lead',
-    recipe: {
-      steps: [
-        { id: 'look', output: 'notes' },
-        { id: 'build', output: 'change' },
-      ],
-    },
-    workers: [
-      { sessionId: 'reader', stepId: 'look', agent: 'Explorer' },
-      { sessionId: 'builder', stepId: 'build', agent: 'Builder' },
-    ],
-    agents: [],
-    card: { steps: [], ...(permissions ? { permissions } : {}) },
-    checkCmds: ['npm test'],
-  }
-  rt.teamRuns.set(run.id, run as never)
-  for (const s of ['lead', 'reader', 'builder']) rt.sessionTeam.set(s, run.id)
-}
-
 test('plain chat: reads and its own inbox reads run, a read-only shell runs, the rest asks', async () => {
   const rt = runtime()
   const chat = row('chat-1')
   assert.equal(await decide(rt, chat, 'Read', { file_path: 'a.ts' }), 'allow')
   assert.equal(await decide(rt, chat, 'mcp__junior__list_work_items'), 'allow')
-  assert.equal(await decide(rt, chat, 'mcp__junior__propose_team'), 'allow')
   assert.equal(await decide(rt, chat, 'Bash', { command: 'git status' }), 'allow')
   assert.equal(await decide(rt, chat, 'Bash', { command: 'rm -rf build' }), 'ask')
   assert.equal(await decide(rt, chat, 'mcp__junior__create_work_item'), 'ask')
@@ -83,38 +56,6 @@ test('plain chat: reads and its own inbox reads run, a read-only shell runs, the
 test('plain chat at default mode: a read-only shell still asks', async () => {
   const rt = runtime()
   assert.equal(await decide(rt, row('chat-2', { permissionMode: 'default' }), 'Bash', { command: 'git status' }), 'ask')
-})
-
-test('team worker: read-only git and the checks run; local work runs at the card level; a connector send asks', async () => {
-  const rt = runtime()
-  withTeam(rt)
-  const reader = row('reader', { permissionMode: 'gated' })
-  const builder = row('builder', { permissionMode: 'acceptEdits' })
-  assert.equal(await decide(rt, reader, 'Bash', { command: 'git log -5' }), 'allow')
-  assert.equal(await decide(rt, reader, 'Bash', { command: 'npm test' }), 'allow')
-  assert.equal(await decide(rt, builder, 'Bash', { command: 'npm test 2>&1 | tail -20' }), 'allow')
-  assert.equal(await decide(rt, builder, 'Edit', { file_path: 'src/a.ts' }), 'allow')
-  assert.equal(await decide(rt, builder, 'Bash', { command: 'npm install left-pad' }), 'allow')
-  assert.equal(await decide(rt, builder, SLACK), 'ask')
-  assert.equal(await decide(rt, builder, 'mcp__junior__submit_step'), 'allow')
-})
-
-test("team worker on an 'ask' card: local work asks, read-only git and checks still run", async () => {
-  const rt = runtime()
-  withTeam(rt, 'ask')
-  const builder = row('builder', { permissionMode: 'acceptEdits' })
-  assert.equal(await decide(rt, builder, 'Edit', { file_path: 'src/a.ts' }), 'ask')
-  assert.equal(await decide(rt, builder, 'Bash', { command: 'npm test' }), 'allow')
-  assert.equal(await decide(rt, row('reader', { permissionMode: 'gated' }), 'Bash', { command: 'git diff' }), 'allow')
-})
-
-test("team lead: decided by its own mode, like a chat", async () => {
-  const rt = runtime()
-  withTeam(rt)
-  const lead = row('lead')
-  assert.equal(await decide(rt, lead, 'Edit', { file_path: 'src/a.ts' }), 'ask')
-  assert.equal(await decide(rt, lead, 'Bash', { command: 'git status' }), 'allow')
-  assert.equal(await decide(rt, lead, 'Bash', { command: 'npm install x' }), 'ask')
 })
 
 test('task session: headless; edits inside its folder, the shell and its hand-in run; the rest is refused', async () => {
@@ -141,13 +82,11 @@ test("a session the retired goals engine left (kind 'goal'): reads and read-only
   assert.equal(await decide(rt, old, SLACK), 'deny')
 })
 
-test('the veto: chats, team workers and task sessions get one; an old goal session is fenced read-only', async () => {
+test('the veto: chats and task sessions get one; an old goal session is fenced read-only', async () => {
   const rt = runtime()
-  withTeam(rt)
   rt.taskRuns.set('task-1', {} as never)
   const none = new Set<string>()
   assert.ok(sessionVeto(rt, row('chat-1'), none).veto)
-  assert.ok(sessionVeto(rt, row('builder', { permissionMode: 'acceptEdits' }), none).veto)
   assert.ok(sessionVeto(rt, row('task-1', { kind: 'task' } as Partial<StoredSession>), none).veto)
   const veto = sessionVeto(rt, row('goal-1', { kind: 'goal' } as Partial<StoredSession>), none).veto
   assert.ok(veto)

@@ -203,14 +203,11 @@ export const ACTIONS_TRACK_INDEX = 'CREATE INDEX IF NOT EXISTS idx_actions_kind_
 export const ITEM_EVENTS_AT_INDEX = 'CREATE INDEX IF NOT EXISTS idx_item_events_at ON item_events(at)'
 
 /**
- * Team runs (core/teams/engine-types.ts TeamRun; goals are team runs with
- * `goal` set): one row per run, the run itself as JSON, plus the columns the
- * lists read. `goal` is 0/1. `team_run_events` is append-only, keyed
- * (run_id, seq). IF NOT EXISTS throughout: migration 39 and
- * ensureDurableSchema both run it. The legacy `team_runs` config value is
- * copied in by copyLegacyTeamRuns (core/store/sqlite-team-runs.ts), not here:
- * the copy is guarded by its own marker, so it holds however the version
- * counter got here.
+ * Team runs (retired in v0.20; goals were team runs with `goal` set): one row
+ * per run, the run itself as JSON, plus the columns the lists read. `goal` is
+ * 0/1. `team_run_events` is append-only, keyed (run_id, seq). Nothing reads or
+ * writes these any more; the tables stay so old data is never dropped. IF NOT
+ * EXISTS throughout: migration 39 and ensureDurableSchema both run it.
  */
 export const TEAM_RUNS_SCHEMA = `CREATE TABLE IF NOT EXISTS team_runs (
      id         TEXT PRIMARY KEY,
@@ -601,7 +598,7 @@ export const MIGRATIONS: string[] = [
   // 38: the attention split (core/junior/attention.ts) reads item events by
   // window. Also converged by ensureDurableSchema.
   ITEM_EVENTS_AT_INDEX,
-  // 39: team runs get their own tables (core/store/sqlite-team-runs.ts). Also
+  // 39: team runs got their own tables (retired since, kept, never read). Also
   // converged by ensureDurableSchema.
   TEAM_RUNS_SCHEMA,
   // 40: local full-text search (core/store/sqlite-search.ts). The tables only:

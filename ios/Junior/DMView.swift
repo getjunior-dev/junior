@@ -1,21 +1,20 @@
 import SwiftUI
 
-/// An agent's DM (nil = Junior's): its open threads on top, then the chat.
-/// Before the first message, the agent's question and starters; the first send makes the DM.
+/// Junior's DM: its open threads on top, then the chat.
+/// Before the first message, a hello and the box; the first send makes the DM.
 struct DMView: View {
     let client: JuniorClient
-    let agent: String?
 
     var body: some View {
-        let name = client.label(of: agent)
+        let name = client.persona.name
         Group {
-            if let dm = client.dm(for: agent) {
+            if let dm = client.juniorDM {
                 VStack(spacing: 0) {
                     ThreadStrip(client: client, dmId: dm.id)
                     ChatView(client: client, sessionId: dm.id, placeholder: "Message \(name)")
                 }
             } else {
-                DMStart(client: client, agent: agent)
+                DMStart(client: client)
             }
         }
         .background(Theme.canvas)
@@ -23,7 +22,7 @@ struct DMView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 8) {
-                    AgentFace(client: client, agent: agent, mood: client.needsYou(for: agent) > 0 ? .needs : .hello, size: 24)
+                    JuniorFaceView(client: client, mood: client.needsYou > 0 ? .needs : .hello, size: 24)
                     Text(name).font(Theme.sans(16, .medium)).foregroundStyle(Theme.ink)
                 }
             }
@@ -77,58 +76,33 @@ struct ThreadMark: View {
     }
 }
 
-/// A DM before its first message: the face, the agent's question, its starters, the box.
+/// Junior's DM before its first message: the face, a hello, the box.
 struct DMStart: View {
     let client: JuniorClient
-    let agent: String?
-    @State private var prefill: String?
 
     var body: some View {
-        let a = client.chatAgent(agent)
-        let name = client.label(of: agent)
+        let name = client.persona.name
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 16) {
-                    AgentFace(client: client, agent: agent, size: 88).padding(.top, 48)
-                    Text(a?.ask ?? "Hi, I’m \(name).")
+                    JuniorFaceView(client: client, size: 88).padding(.top, 48)
+                    Text("Hi, I’m \(name).")
                         .font(Theme.display(26))
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
-                    if let d = a?.description, !d.isEmpty {
-                        Text(d).font(Theme.sans(14)).foregroundStyle(Theme.mute).multilineTextAlignment(.center)
-                    }
-                    if let starters = a?.starters, !starters.isEmpty {
-                        VStack(spacing: 8) {
-                            ForEach(starters, id: \.self) { s in
-                                Button { prefill = s } label: {
-                                    Text(s)
-                                        .font(Theme.sans(14))
-                                        .foregroundStyle(Theme.body)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 10)
-                                        .background(Theme.card)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.hairStrong, lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.top, 8)
-                    }
                 }
                 .padding(.horizontal, 24)
             }
-            if client.startingDM(agent) {
+            if client.startingDM {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small).tint(Theme.ash)
                     Text("Starting…").font(Theme.sans(13)).foregroundStyle(Theme.ash)
                 }
                 .padding(.bottom, 12)
             }
-            Composer(running: false, enabled: client.conn == .connected && !client.startingDM(agent), placeholder: "Message \(name)", onSend: { text, images in
-                client.startDM(agent: agent, text: text, images: images)
-            }, prefill: prefill)
+            Composer(running: false, enabled: client.conn == .connected && !client.startingDM, placeholder: "Message \(name)", onSend: { text, images in
+                client.startDM(text: text, images: images)
+            })
         }
     }
 }

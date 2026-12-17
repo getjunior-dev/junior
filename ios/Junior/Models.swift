@@ -25,8 +25,6 @@ struct SessionSummary: Identifiable, Equatable {
     let status: String
     /// chat (nil), dm, job-run, brief, goal, task
     let kind: String?
-    /// the chat agent it talks as (`junior:reviewer`); nil = Junior
-    let agent: String?
     /// the session that started it: a DM, for a thread
     let startedBy: String?
     /// a DM's latest line, plain text
@@ -45,7 +43,6 @@ struct SessionSummary: Identifiable, Equatable {
         cwd = j["cwd"]?.string ?? ""
         status = j["status"]?.string ?? "idle"
         kind = j["kind"]?.string
-        agent = j["agent"]?.string
         startedBy = j["startedBy"]?.string
         lastLine = j["lastLine"]?.string
         archived = j["archived"]?.bool ?? false
@@ -57,35 +54,6 @@ struct SessionSummary: Identifiable, Equatable {
 
     var isDM: Bool { kind == "dm" }
     var running: Bool { status == "running" || status == "starting" }
-}
-
-/// One teammate from `GET /api/library/chat-agents` (core/junior/agents.ts ChatAgent).
-struct ChatAgent: Identifiable, Equatable {
-    /// what a session stores: `junior:reviewer`
-    let name: String
-    /// "Reviewer"
-    let label: String
-    let description: String
-    /// `#rrggbb`, or nil to wear Junior's
-    let colour: String?
-    /// a body shape (core/junior/shapes.ts), or nil to wear Junior's
-    let shape: String?
-    /// its question on a new DM ("What's broken?")
-    let ask: String?
-    let starters: [String]
-
-    var id: String { name }
-
-    init?(_ j: JSON) {
-        guard let name = j["name"]?.string else { return nil }
-        self.name = name
-        label = j["label"]?.string ?? name
-        description = j["description"]?.string ?? ""
-        colour = j["colour"]?.string
-        shape = j["shape"]?.string
-        ask = j["ask"]?.string
-        starters = j["starters"]?.array?.compactMap(\.string) ?? []
-    }
 }
 
 /// Junior as the user named and drew it (`GET /api/persona`).

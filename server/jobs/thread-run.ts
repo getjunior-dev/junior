@@ -1,9 +1,9 @@
 /**
- * A thread job's run (mode: thread). The job is a standing message to one
- * agent, Junior by default: each run opens a thread from that agent's DM,
- * sends the job's instruction marked as a job run, and waits for the
- * thread's first turn. The thread is an ordinary chat (the agent's prompt,
- * tools and skills, the one send policy), so its reply reaches the DM like
+ * A thread job's run (mode: thread). The job is a standing message to
+ * Junior: each run opens a thread from Junior's DM, sends the job's
+ * instruction marked as a job run, and waits for the thread's first turn.
+ * The thread is an ordinary chat (Junior's prompt, tools and skills, the one
+ * send policy), so its reply reaches the DM like
  * any thread's (server/session/thread-report.ts). A reply of "Nothing new."
  * stays quiet and puts the thread away.
  *
@@ -18,21 +18,19 @@ import type { UpsertOutcome } from '../../core/store/types.js'
 import type { WorkItem, Provenance } from '../../core/work/types.js'
 import { ASK_ORDER, type Ask } from '../../core/work/asks.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
-import { agentTitle } from '../../core/junior/agents.js'
-import { dmKey, findDm } from '../../core/junior/dms.js'
+import { findDm } from '../../core/junior/dms.js'
 import { describeCron } from '../../core/job/cron.js'
 import { scheduleOf } from '../../core/job/schedule.js'
 import { settleRunStatus } from '../../core/job/run-guard.js'
 import { isNothingNew, jobReplyReports, jobRunLine, jobThreadTitle, type JobRunMark } from '../../core/job/thread.js'
 import { safeWhen } from '../../core/sources/slack.js'
-import { chatAgentNamed } from '../chat-agents.js'
 import { VERSION } from '../config.js'
 import { errText } from '../errors.js'
 import { errResult, okResult } from '../junior-mcp.js'
 import { log } from '../log.js'
 import { sleepWatch } from '../power.js'
 import { createSession, getOrRevive } from '../session/sessions.js'
-import { sessionNotice } from '../team-run/state.js'
+import { sessionNotice } from '../session/notice.js'
 import { upsertItem } from '../settings-ops.js'
 import type { WorkspaceRuntime } from '../workspace/runtime.js'
 import { broadcastSessionList, invalidateInbox } from '../ws/send.js'
@@ -58,23 +56,15 @@ export type JobThreadWatch = {
 
 type Limits = { timeoutMs: number; maxBudgetUsd?: number }
 
-/** The job's DM-side owner: its chat agent, or null for Junior. An owner gone since is an error, never Junior. */
-async function ownerOf(rt: WorkspaceRuntime, job: Job) {
-  if (!job.agent) return null
-  const agent = await chatAgentNamed(rt, job.agent)
-  if (!agent) throw new Error(`the agent "${job.agent}" is gone or no longer a chat agent — pick another owner for this job`)
-  return agent
-}
-
 /**
- * One quiet line in the owner's DM for a run whose thread did not report
+ * One quiet line in Junior's DM for a run whose thread did not report
  * itself (nothing new, timed out, failed, skipped), so every run can be found
  * from the DM. It opens the thread; it never wakes the DM. Best effort: a DM
- * that doesn't exist yet, or an owner gone, gets no line.
+ * that doesn't exist yet gets no line.
  */
 async function noteRunInDm(rt: WorkspaceRuntime, job: Job, dmId: string | undefined, at: number, outcome: string, threadId: string | undefined): Promise<void> {
   try {
-    const dm = dmId ?? findDm(rt.rows.values(), dmKey((await ownerOf(rt, job))?.name))?.id
+    const dm = dmId ?? findDm(rt.rows.values())?.id
     if (!dm) return
     await sessionNotice(rt, dm, jobRunLine(jobThreadTitle(job.title, at), outcome), threadId)
   } catch (err) {
@@ -124,15 +114,13 @@ export async function runJobThread(
   let reported = false
   let timer: NodeJS.Timeout | undefined
   try {
-    const agent = await ownerOf(rt, job)
-    // The owner's DM: the one it has, else a new one, as opening it from the sidebar would make.
+    // Junior's DM: the one it has, else a new one, as opening it from the sidebar would make.
     const dm =
-      findDm(rt.rows.values(), dmKey(agent?.name)) ??
-      (await createSession(rt, agentTitle(rt.persona.name, agent?.label), project.path, null, null, false, chatPermissionMode('claude'), {
+      findDm(rt.rows.values()) ??
+      (await createSession(rt, rt.persona.name, project.path, null, null, false, chatPermissionMode('claude'), {
         kind: 'dm',
         spawn: false,
         projectId: project.id,
-        ...(agent ? { agent: agent.name } : {}),
       }))
     dmId = dm.id
     at = Date.now()
@@ -140,7 +128,6 @@ export async function runJobThread(
       spawn: false,
       projectId: project.id,
       startedBy: dm.id,
-      ...(agent ? { agent: agent.name } : {}),
       jobId: job.id,
       runTrigger: run.trigger,
     })
@@ -148,7 +135,7 @@ export async function runJobThread(
     await rt.store.jobs.markRunStarted(job.id, { startedAt: startedMs, trigger: run.trigger, sessionId: thread.id })
     await ledger(rt, rt.store.jobRuns.attachSession(job.id, run.slot, thread.id))
     broadcastSessionList(rt)
-    log('info', 'job', `run started: ${job.title} (${run.trigger}), thread ${thread.id} from ${agent?.label ?? rt.persona.name}'s DM`, { jobId: job.id, runId: thread.id, workspace: rt.meta.id })
+    log('info', 'job', `run started: ${job.title} (${run.trigger}), thread ${thread.id} from ${rt.persona.name}'s DM`, { jobId: job.id, runId: thread.id, workspace: rt.meta.id })
 
     let settle: (end: JobThreadEnd) => void = () => {}
     const ended = new Promise<JobThreadEnd>((resolve) => {

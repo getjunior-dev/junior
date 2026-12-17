@@ -172,7 +172,6 @@ const toJob = (r: JobRow): Job => ({
   ...(r.draft ? { draft: true } : {}),
   ...(toNames(r.skills).length ? { skills: toNames(r.skills) } : {}),
   ...(toNames(r.agents).length ? { agents: toNames(r.agents) } : {}),
-  ...(r.agent ? { agent: r.agent } : {}),
   mode: r.mode === 'thread' ? 'thread' : 'scan',
   ...(filingFromJson(r.filing) ? { filing: filingFromJson(r.filing)! } : {}),
   ...(toJobBrowser(r.browser) ? { browser: toJobBrowser(r.browser)! } : {}),
@@ -212,7 +211,7 @@ export class SqliteJobs implements JobStore {
         w.catchUpWindow ?? null, w.timeoutMs ?? null, w.maxBudgetUsd ?? null, w.dailyBudgetUsd ?? null, w.file ?? null, w.notify,
         w.configError ?? null, w.lastRunStartedAt ?? null,
         w.brief ? JSON.stringify(w.brief) : null, w.draft ? 1 : 0,
-        fromNames(w.skills), fromNames(w.agents), w.agent ?? null, w.mode ?? 'scan', w.filing ? JSON.stringify(w.filing) : null, w.browser ? JSON.stringify(w.browser) : null,
+        fromNames(w.skills), fromNames(w.agents), null, w.mode ?? 'scan', w.filing ? JSON.stringify(w.filing) : null, w.browser ? JSON.stringify(w.browser) : null,
         w.createdAt, w.updatedAt,
       )
   }
@@ -238,7 +237,7 @@ export class SqliteJobs implements JobStore {
         JSON.stringify(next.tools), next.projectId || null, next.model ?? null, next.output ?? 'items',
         opt(next.catchUpWindow), opt(next.timeoutMs), opt(next.maxBudgetUsd), opt(next.dailyBudgetUsd), next.file ?? null, next.notify ?? 'on_failure',
         next.brief ? JSON.stringify(next.brief) : null, next.draft ? 1 : 0,
-        fromNames(next.skills), fromNames(next.agents), next.agent ?? null, next.mode ?? 'scan', next.filing ? JSON.stringify(next.filing) : null, next.browser ? JSON.stringify(next.browser) : null,
+        fromNames(next.skills), fromNames(next.agents), null, next.mode ?? 'scan', next.filing ? JSON.stringify(next.filing) : null, next.browser ? JSON.stringify(next.browser) : null,
         Date.now(), id,
       )
   }

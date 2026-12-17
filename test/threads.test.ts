@@ -1,10 +1,10 @@
 /**
- * Threads and agent rows (core/junior/threads.ts): which sessions the sidebar
- * lists, in what order, and what each agent's row says.
+ * Threads and Junior's row (core/junior/threads.ts): which sessions the
+ * sidebar lists, in what order, and what Junior's row says.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agentStatus, agentThreads, openThreads, pinnedThreads, READY_FOR_MS, threadReportLine, threadState, waitingThreads, type ThreadSession } from '../core/junior/threads.js'
+import { juniorStatus, juniorThreads, openThreads, pinnedThreads, READY_FOR_MS, threadReportLine, threadState, waitingThreads, type ThreadSession } from '../core/junior/threads.js'
 
 const NOW = 1_800_000_000_000
 const dm: ThreadSession = { id: 'dm', title: 'Junior', kind: 'dm', status: 'idle', updatedAt: NOW }
@@ -16,7 +16,6 @@ test('state: waiting beats working beats error', () => {
   assert.equal(threadState(s('a', { workflows: 1 })), 'working')
   assert.equal(threadState(s('a', { status: 'error' })), 'stopped')
   assert.equal(threadState(s('a')), 'ready')
-  assert.equal(threadState(s('a', { teamRun: { role: 'lead', state: 'gate' } })), 'you')
 })
 
 test('open threads: what Junior started stays 12 hours; your own chats only while live', () => {
@@ -24,12 +23,11 @@ test('open threads: what Junior started stays 12 hours; your own chats only whil
     dm,
     s('mine-idle'),
     s('mine-busy', { status: 'running' }),
-    s('jr-ready', { startedBy: 'dm', agent: 'reviewer' }),
+    s('jr-ready', { startedBy: 'dm' }),
     s('jr-old', { startedBy: 'dm', updatedAt: NOW - READY_FOR_MS - 1 }),
     s('jr-stopped-old', { startedBy: 'dm', status: 'error', updatedAt: NOW - READY_FOR_MS - 1 }),
     s('jr-asks', { startedBy: 'dm', waiting: true, waitingOn: 'AskUserQuestion', updatedAt: NOW - 3_600_000 }),
     s('brief', { kind: 'brief', status: 'running' }),
-    s('worker', { status: 'running', teamRun: { role: 'worker' } }),
   ]
   const t = openThreads(rows, NOW)
   assert.deepEqual(
@@ -43,87 +41,71 @@ test('open threads: what Junior started stays 12 hours; your own chats only whil
   )
   assert.equal(t[0].question, true)
   assert.equal(t[0].fromJunior, true)
-  assert.equal(t[3].agent, 'reviewer')
   assert.equal(t.find((x) => x.id === 'mine-busy')?.fromJunior, false)
 })
 
-test('agent status: you, then working, then what it is for', () => {
-  const rows = [
-    s('r1', { agent: 'reviewer', waiting: true, waitingOn: 'AskUserQuestion' }),
-    s('r2', { agent: 'reviewer', status: 'running' }),
-    s('b1', { agent: 'babysitter', status: 'running' }),
-    s('b2', { agent: 'babysitter', status: 'running' }),
-    s('w1', { agent: 'writer', waiting: true, waitingOn: 'Bash' }),
-  ]
-  assert.deepEqual(agentStatus('reviewer', rows, 'Reviews'), { state: 'you', line: '1 question for you', threads: 2 })
-  assert.deepEqual(agentStatus('babysitter', rows, 'Babysits'), { state: 'working', line: 'Working on 2 threads', threads: 2 })
-  assert.deepEqual(agentStatus('writer', rows, 'Writes'), { state: 'you', line: '1 thing for you', threads: 1 })
-  assert.deepEqual(agentStatus('explainer', rows, 'Explains'), { state: 'idle', line: 'Explains', threads: 0 })
+test("Junior's status: you, then working, then what it is for", () => {
+  assert.deepEqual(juniorStatus([s('r1', { waiting: true, waitingOn: 'AskUserQuestion' }), s('r2', { status: 'running' })], 'Your junior engineer'), { state: 'you', line: '1 question for you', threads: 2 })
+  assert.deepEqual(juniorStatus([s('b1', { status: 'running' }), s('b2', { status: 'running' })], 'x'), { state: 'working', line: 'Working on 2 threads', threads: 2 })
+  assert.deepEqual(juniorStatus([s('w1', { waiting: true, waitingOn: 'Bash' })], 'x'), { state: 'you', line: '1 thing for you', threads: 1 })
+  assert.deepEqual(juniorStatus([s('brief', { kind: 'brief', status: 'running' })], 'Your junior engineer'), { state: 'idle', line: 'Your junior engineer', threads: 0 })
   // its own chat is not a thread
-  assert.deepEqual(agentStatus('debugger', [s('d', { kind: 'dm', agent: 'debugger', status: 'running' })], 'Debugs'), { state: 'working', line: 'Replying to you', threads: 0 })
+  assert.deepEqual(juniorStatus([{ ...dm, status: 'running' }], 'x'), { state: 'working', line: 'Replying to you', threads: 0 })
 })
 
 test('thread report line: first sentence, plain, cut long', () => {
-  assert.equal(threadReportLine('Reviewer', 'Review members.ts', 'Nothing in `members.ts` is **broken** today. Two risks follow.'), 'Reviewer replied in "Review members.ts": Nothing in members.ts is broken today.')
-  assert.equal(threadReportLine('Babysitter', 'Get #482 green', ''), 'Babysitter replied in "Get #482 green".')
+  assert.equal(threadReportLine('Junior', 'Review members.ts', 'Nothing in `members.ts` is **broken** today. Two risks follow.'), 'Junior replied in "Review members.ts": Nothing in members.ts is broken today.')
+  assert.equal(threadReportLine('Junior', 'Get #482 green', ''), 'Junior replied in "Get #482 green".')
   const long = threadReportLine('R', 't', 'x'.repeat(400))
   assert.ok(long.endsWith('…') && long.length < 220)
 })
 
-test('waiting threads: every agent, Junior and job runs, held or with sends waiting; never a DM', () => {
+test('waiting threads: Junior and job runs, held or with sends waiting; never the DM', () => {
   const rows = [
     { ...dm, waiting: true },
-    s('reviewer-dm', { kind: 'dm', agent: 'reviewer' }),
     s('jr-asks', { startedBy: 'dm', waiting: true, waitingOn: 'AskUserQuestion', updatedAt: NOW - 3_600_000 }),
-    s('job-sends', { startedBy: 'reviewer-dm', agent: 'reviewer', jobId: 'babysit', updatedAt: NOW - 1_000 }),
+    s('job-sends', { startedBy: 'dm', jobId: 'babysit', updatedAt: NOW - 1_000 }),
     s('junior-sends', { updatedAt: NOW - 2_000 }),
     s('quiet', { startedBy: 'dm' }),
   ]
-  const t = waitingThreads(rows, new Set(['job-sends', 'junior-sends', 'jr-asks', 'reviewer-dm', 'gone']), NOW)
+  const t = waitingThreads(rows, new Set(['job-sends', 'junior-sends', 'jr-asks', 'dm', 'gone']), NOW)
   assert.deepEqual(
-    t.map((x) => [x.id, x.state, x.agent ?? null, x.job, x.fromJunior]),
+    t.map((x) => [x.id, x.state, x.job, x.fromJunior]),
     [
-      ['job-sends', 'you', 'reviewer', true, true],
-      ['junior-sends', 'you', null, false, false],
-      ['jr-asks', 'you', null, false, true],
+      ['job-sends', 'you', true, true],
+      ['junior-sends', 'you', false, false],
+      ['jr-asks', 'you', false, true],
     ],
   )
   assert.equal(t[2]!.question, true)
 })
 
-test('pinned threads: every agent, finished ones stay, a needs row reads as yours; DMs never', () => {
+test('pinned threads: finished ones stay, a needs row reads as yours; the DM never', () => {
   const rows = [
     { ...dm, pinned: true },
-    s('done', { pinned: true, startedBy: 'dm', agent: 'reviewer', updatedAt: NOW - READY_FOR_MS - 1 }),
+    s('done', { pinned: true, startedBy: 'dm', updatedAt: NOW - READY_FOR_MS - 1 }),
     s('asks', { pinned: true, waiting: true, waitingOn: 'AskUserQuestion' }),
     s('send', { pinned: true, updatedAt: NOW - 1_000 }),
     s('loose'),
-    s('worker', { pinned: true, teamRun: { role: 'worker' } }),
   ]
   const pinned = pinnedThreads(rows, new Set(['send']))
   assert.deepEqual(pinned.map((t) => [t.id, t.state]), [['send', 'you'], ['asks', 'you'], ['done', 'ready']])
-  assert.equal(pinned[2].agent, 'reviewer')
   assert.equal(pinned[1].question, true)
 })
 
-test('agent threads: one agent\'s chats, live apart from earlier, whoever started them', () => {
+test("Junior's threads: every chat, live apart from earlier, whoever started them", () => {
   const rows = [
     dm,
-    s('rev-dm', { kind: 'dm', agent: 'reviewer' }),
-    s('rev-old', { agent: 'reviewer', updatedAt: NOW - READY_FOR_MS - 1 }),
-    s('rev-ready', { agent: 'reviewer' }),
-    s('rev-busy', { agent: 'reviewer', status: 'running' }),
-    s('rev-asks', { agent: 'reviewer', waiting: true, updatedAt: NOW - READY_FOR_MS - 1 }),
-    s('rev-sends', { agent: 'reviewer', updatedAt: NOW - READY_FOR_MS - 1 }),
-    s('rev-quiet-job', { agent: 'reviewer', jobId: 'j', archived: true }),
-    s('rev-worker', { agent: 'reviewer', teamRun: { role: 'worker' } }),
-    s('jr-chat'),
-    s('writer-chat', { agent: 'writer' }),
+    s('old', { updatedAt: NOW - READY_FOR_MS - 1 }),
+    s('ready'),
+    s('busy', { status: 'running' }),
+    s('asks', { waiting: true, updatedAt: NOW - READY_FOR_MS - 1 }),
+    s('sends', { updatedAt: NOW - READY_FOR_MS - 1 }),
+    s('quiet-job', { jobId: 'j', archived: true }),
+    s('brief', { kind: 'brief' }),
   ]
-  const rev = agentThreads(rows, 'reviewer', new Set(['rev-sends']), NOW)
-  assert.deepEqual(rev.live.map((t) => t.id), ['rev-asks', 'rev-sends', 'rev-busy', 'rev-ready'])
-  assert.deepEqual(rev.live.map((t) => t.state), ['you', 'you', 'working', 'ready'])
-  assert.deepEqual(rev.earlier.map((t) => t.id), ['rev-old'])
-  // Plain Junior's threads are the chats with no agent; its DM is not one of them.
-  assert.deepEqual(agentThreads(rows, undefined, new Set(), NOW).live.map((t) => t.id), ['jr-chat'])
+  const mine = juniorThreads(rows, new Set(['sends']), NOW)
+  assert.deepEqual(mine.live.map((t) => t.id), ['asks', 'sends', 'busy', 'ready'])
+  assert.deepEqual(mine.live.map((t) => t.state), ['you', 'you', 'working', 'ready'])
+  assert.deepEqual(mine.earlier.map((t) => t.id), ['old'])
 })

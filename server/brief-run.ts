@@ -1,9 +1,7 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
-import { agentAppend, agentDisallowed, agentTitle } from '../core/junior/agents.js'
-import { chatAgentNamed, chatAgentsFor } from './chat-agents.js'
 import { makeJobThreadMcp } from './jobs/thread-run.js'
-import { agentDmAppend, COORDINATOR_DISALLOWED, coordinatorAppend, threadAppend } from '../core/junior/coordinator.js'
-import { DM_COMPACT_WINDOW } from '../core/junior/dms.js'
+import { COORDINATOR_DISALLOWED, coordinatorAppend, threadAppend } from '../core/junior/coordinator.js'
+import { DM_COMPACT_WINDOW, isJuniorDm } from '../core/junior/dms.js'
 import { worklogAppend } from '../core/junior/worklog.js'
 import { worklogFor } from './worklog-ops.js'
 import { memoryAppend } from '../core/junior/memory.js'
@@ -12,10 +10,9 @@ import { pinsForPrompt } from './pins-ops.js'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
-import type { AgentCan, Artifact, BriefJob, BriefView } from '../shared/protocol.js'
+import type { Artifact, BriefJob, BriefView } from '../shared/protocol.js'
 import type { StoredSession } from '../core/store/types.js'
 import { juniorSessionAppend } from '../shared/juniorContext.js'
-import { runSpent, workerAppend } from '../core/teams/engine.js'
 import { BRIEF_SYSTEM_APPEND, briefRelPath, composeBriefPrompt, isPlaybookName, readPlaybook, seedDispatchTemplates, seedPlaybooks } from './briefs.js'
 import { log } from './log.js'
 import type { Job } from '../core/job/types.js'
@@ -23,8 +20,6 @@ import { itemImageAttachments } from './itemImages.js'
 import { browserHub, browserMcpFor, WorkspaceRuntime } from './workspace/runtime.js'
 import { broadcast, invalidateInbox } from './ws/send.js'
 import { LiveSession, type SessionExtras } from './session/live-session.js'
-import { TEAM_COMPACT_WINDOW, teamRunOf, workerSpec } from './team-run/state.js'
-import { makeTeamMcp } from './team-run/mcp.js'
 import { juniorAppend } from './junior-ops.js'
 import { contextForSession } from './context-files.js'
 import { VERSION } from './config.js'
@@ -94,74 +89,32 @@ export async function extrasFor(rt: WorkspaceRuntime, row: StoredSession): Promi
     ...(row.ultracode ? { ultracode: true } : {}),
     ...(context.append ? { context: context.append } : {}),
   })
-  const run = teamRunOf(rt, row.id)
-  const worker = run && run.leadSessionId !== row.id ? [...run.workers].reverse().find((w) => w.sessionId === row.id) : undefined
-  if (run && worker) {
-    // Rebuilt per spawn like the brief server: one instance, one transport.
-    const { agent, writes, can } = workerSpec(run, worker)
-    const tools = rt.provider.agentTools(can as AgentCan[])
-    // An agent allowed the browser gets the pane's own tools while Junior.app
-    // hosts them; without the app it falls back to the user's chrome-devtools.
-    const pane = (can as AgentCan[]).includes('browser') && browserHub.status.compatible
-    if (pane) delete tools.mcpServers?.['chrome-devtools']
-    const external = tools.mcpServers && Object.keys(tools.mcpServers).length ? tools.mcpServers : undefined
-    return {
-      systemAppend: `${identity}\n${workerAppend(run, worker, agent, writes)}`,
-      mcp: { team: makeTeamMcp(rt, row.id), ...(pane ? { browser: browserMcpFor(rt, row) } : {}) },
-      disallowedTools: tools.disallowedTools,
-      // A worker loads only what its step needs: a short built-in list and
-      // Junior's own servers (+ the browser if allowed), not every connector
-      // and plugin in ~/.claude, whose schemas ride every call.
-      tools: tools.tools,
-      strictMcpConfig: true,
-      ...(external ? { externalMcp: external } : {}),
-      // Compact long before a 1M window would (it defaults to ~967K there): a
-      // worker re-reads its whole history on every call, so history is cost.
-      settings: { autoCompactWindow: TEAM_COMPACT_WINDOW },
-      // What is left of the run's budget, so one runaway turn can't blow it.
-      maxBudgetUsd: Math.max(0.25, run.budgetUsd - runSpent(run)),
-    }
-  }
   // A chat gets the browser pane's tools: with Junior.app closed they answer
   // "open Junior.app" rather than vanish, so a session never has to respawn.
   // It is one of Junior's chats, so it also gets the persona and today's plan.
-  // A chat talking as an agent (core/junior/agents.ts) gets its prompt between
-  // the identity and the persona, so the rules still come last, and its tools
-  // and skills narrow the session. An agent gone since reads as plain Junior.
   if (row.kind === 'chat' || row.kind === 'dm') {
-    const agent = await chatAgentNamed(rt, row.agent)
     // A DM never ends, so it compacts early: every turn re-reads its history.
     const compact = row.kind === 'dm' ? { settings: { autoCompactWindow: DM_COMPACT_WINDOW } } : {}
     // Junior's own memory.md rides every one of its chats, DMs and threads: facts it keeps without asking.
     const memory = memoryAppend(await memoryForPrompt(rt))
-    // Junior's own chat (no agent) runs the team: it talks and hands each task to a thread, with the pins in
-    // each brief and the work log in its own prompt. It reads but can't edit or run commands: work done here
-    // would be re-read on every later turn.
-    if (!agent && row.kind === 'dm') {
+    // Junior's DM coordinates: it talks and hands each task to a thread, with the pins in each brief and
+    // the work log in its own prompt. It reads but can't edit or run commands: work done here would be
+    // re-read on every later turn. (An old agent's DM, from when there were chat agents, is a plain chat.)
+    if (isJuniorDm(row)) {
       const now = Date.now()
-      const coordinator = coordinatorAppend({ juniorName: rt.persona.name, agents: await chatAgentsFor(rt), pins: await pinsForPrompt(rt, now) })
+      const coordinator = coordinatorAppend({ juniorName: rt.persona.name, pins: await pinsForPrompt(rt, now) })
       const worklog = worklogAppend(await worklogFor(rt, now), now)
       return { systemAppend: `${identity}${coordinator}${memory}${worklog}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row) }, disallowedTools: [...COORDINATOR_DISALLOWED], ...compact }
     }
-    // A thread started from a DM (Junior's own or an agent's) leads each reply with the sentence that DM shows.
+    // A thread started from Junior's DM leads each reply with the sentence that DM shows.
     const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
-    const parentAgent = parent?.kind === 'dm' && parent.agent ? await chatAgentNamed(rt, parent.agent) : null
-    const thread = parent?.kind === 'dm' ? threadAppend(agentTitle(rt.persona.name, parentAgent?.label)) : ''
+    const thread = parent && isJuniorDm(parent) ? threadAppend(rt.persona.name) : ''
     // A thread job's thread (server/jobs/thread-run.ts): the job's seen list as tools, and the run's spend cap while it runs.
     const job = row.kind === 'chat' && row.jobId ? await rt.store.jobs.get(row.jobId).catch(() => null) : null
     const jobMcp: Record<string, ReturnType<typeof makeJobThreadMcp>> = job ? { job: makeJobThreadMcp(rt, job, row.id) } : {}
     const cap = rt.jobThreads.get(row.id)?.maxBudgetUsd
     const jobCap = cap != null ? { maxBudgetUsd: cap } : {}
-    if (!agent) return { systemAppend: `${identity}${thread}${memory}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row), ...jobMcp }, ...jobCap, ...compact }
-    return {
-      systemAppend: `${identity}${thread}${agentAppend(agent, rt.persona.name)}${row.kind === 'dm' ? agentDmAppend(agentTitle(rt.persona.name, agent.label), agent.label) : ''}${memory}${await juniorAppend(rt)}`,
-      mcp: { browser: browserMcpFor(rt, row), ...jobMcp },
-      disallowedTools: agentDisallowed(agent),
-      ...(agent.skills ? { skills: agent.skills } : {}),
-      ...(agent.model ? { model: agent.model } : {}),
-      ...jobCap,
-      ...compact,
-    }
+    return { systemAppend: `${identity}${thread}${memory}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row), ...jobMcp }, ...jobCap, ...compact }
   }
   // A babysit task's session: its submit_task tool, its per-task budget, the headless contract last.
   const taskRun = rt.taskRuns.get(row.id)

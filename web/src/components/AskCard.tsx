@@ -2,7 +2,7 @@ import { memo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { PermissionBehavior, QuestionAnswers } from '../../../shared/protocol.js'
 import { OTHER, SKIPPED, isRecommended, preselected, shownAnswer, shownLabel, type AskQuestion } from '../askQuestions.js'
-import { useScopedAgent } from '../chatAgents.js'
+import { usePersona } from '../junior.js'
 import type { TranscriptItem } from '../transcript.js'
 import { JuniorLabel } from './JuniorLabel.js'
 
@@ -23,7 +23,7 @@ type Props = {
  * answer. A single question skips the pager and the Review page.
  */
 export const AskCard = memo(function AskCard({ item, questions, onRespond, junior = true }: Props) {
-  const { name } = useScopedAgent()
+  const { name } = usePersona()
   const n = questions.length
   const single = n === 1
   // Keyed by question index: the tool allows two questions with the same text.

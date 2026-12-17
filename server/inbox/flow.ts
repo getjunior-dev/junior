@@ -6,10 +6,9 @@ import { WorkspaceRuntime } from '../workspace/runtime.js'
 import { ANY_ITEM_ID_RE } from '../validate.js'
 import { invalidateInbox } from '../ws/send.js'
 import { jobsEnabled } from '../settings-ops.js'
-import { teamRunSummaries } from '../team-run/state.js'
 
 // Stage and turn (core/work/flow.ts): read the signals around every item, its
-// newest brief, its newest dispatched session, its team run, the user's
+// newest brief, its newest dispatched session, the user's
 // override, and derive where it is and whose move it is.
 
 async function flowSignals(rt: WorkspaceRuntime): Promise<Map<string, FlowSignals>> {
@@ -38,13 +37,6 @@ async function flowSignals(rt: WorkspaceRuntime): Promise<Map<string, FlowSignal
     }
     const s = of(l.toId)
     if (!s.session || sig.at > s.session.at) s.session = sig
-  }
-  // Every run, closed ones boot left as summaries included: a done run still puts its result on your turn.
-  for (const run of teamRunSummaries(rt)) {
-    const lead = rt.rows.get(run.leadSessionId)
-    const at = Math.max(run.createdAt, lead?.updatedAt ?? 0)
-    const s = of(run.itemId)
-    if (!s.team || at > s.team.at) s.team = { state: run.state, at, ...(run.asks ? { asks: run.asks } : {}), ...(run.toAccept ? { toAccept: true } : {}) }
   }
   for (const [id, f] of stored) if (f.override) of(id).override = f.override
   // Queued actions waiting on you: the item is on your turn until they're answered.
@@ -105,7 +97,7 @@ export async function setFlowOverrideOp(rt: WorkspaceRuntime, raw: unknown, acto
   invalidateInbox(rt)
 }
 
-/** Broken things that aren't items: a job whose last run failed, a team run that paused. */
+/** Broken things that aren't items: a job whose last run failed. */
 export async function inboxAlerts(rt: WorkspaceRuntime): Promise<InboxAlert[]> {
   const alerts: InboxAlert[] = []
   if (await jobsEnabled(rt)) {
@@ -121,23 +113,12 @@ export async function inboxAlerts(rt: WorkspaceRuntime): Promise<InboxAlert[]> {
       })
     }
   }
-  for (const run of rt.teamRuns.values()) {
-    if (run.state !== 'paused') continue
-    alerts.push({
-      id: `team:${run.id}`,
-      kind: 'team',
-      title: `${run.goal ? 'Goal' : 'Team run'} paused: ${run.title}`,
-      ...(run.reason ? { detail: run.reason } : {}),
-      sessionId: run.leadSessionId,
-      at: rt.rows.get(run.leadSessionId)?.updatedAt ?? run.createdAt,
-    })
-  }
   return alerts.sort((a, b) => b.at - a.at)
 }
 
 /**
  * A session dispatched for an item started, stopped or began waiting on you,
- * or a team run changed state: its item's turn moved, so the inbox is stale. Fingerprinted, so the many
+ * so its item's turn moved, so the inbox is stale. Fingerprinted, so the many
  * session-list broadcasts that change nothing here cost nothing.
  */
 export function noteDispatchedSessions(rt: WorkspaceRuntime): void {
@@ -147,7 +128,6 @@ export function noteDispatchedSessions(rt: WorkspaceRuntime): void {
       const l = rt.live.get(sid)
       return `${sid}:${l?.status ?? '-'}:${l?.waiting ? 1 : 0}:${l?.workflows ? 1 : 0}`
     })
-    .concat([...rt.teamRuns.values()].map((r) => `team:${r.id}:${r.state}`))
     .join('|')
   if (fp === rt.dispatchFingerprint) return
   const first = rt.dispatchFingerprint === null

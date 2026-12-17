@@ -32,8 +32,6 @@ export type ActionView = ActionRecord & {
   history?: ActionHistoryEntry[]
   sessionTitle?: string
   jobTitle?: string
-  /** the team run's label, for a lead's or a worker's action */
-  teamLabel?: string
   itemTitle?: string
   /** the actions file now says this tool is not an action, listed only under "Not actions" */
   hidden?: boolean

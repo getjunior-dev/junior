@@ -4,18 +4,18 @@ import { DEFAULT_PROVIDER } from '../providers/registry.js'
 import { renderVerification } from '../browser.js'
 import { log } from '../log.js'
 import { WorkspaceRuntime } from '../workspace/runtime.js'
-import { teamRunLink } from '../team-run/state.js'
 import { errText } from '../errors.js'
 
 // Session registry helpers: all per-workspace.
 export function summarize(rt: WorkspaceRuntime, row: StoredSession): SessionSummary {
   const l = rt.live.get(row.id)
+  // An old chat agent's DM (from before there was one agent) reads as a plain chat: only Junior has a DM.
+  const kind = row.kind === 'dm' && row.agent ? 'chat' : row.kind
   return {
     id: row.id,
     title: row.title,
     ...(row.name ? { name: row.name } : {}),
     ...(row.startedBy ? { startedBy: row.startedBy } : {}),
-    ...(row.agent ? { agent: row.agent } : {}),
     cwd: row.cwd,
     ...(row.projectId ? { projectId: row.projectId } : {}),
     status: l?.status ?? 'idle',
@@ -36,10 +36,9 @@ export function summarize(rt: WorkspaceRuntime, row: StoredSession): SessionSumm
     pinned: row.pinned || undefined,
     ...(row.archived ? { archived: true } : {}),
     ...(row.checkoutId ? { checkoutId: row.checkoutId } : {}),
-    ...(row.kind !== 'chat' ? { kind: row.kind } : {}),
+    ...(kind !== 'chat' ? { kind } : {}),
     ...(row.jobId ? { jobId: row.jobId } : {}),
     ...(rt.sessionItem.has(row.id) ? { itemId: rt.sessionItem.get(row.id) } : {}),
-    ...(teamRunLink(rt, row.id) ? { teamRun: teamRunLink(rt, row.id) } : {}),
     ...(rt.sessionContext.has(row.id) ? { contextFiles: rt.sessionContext.get(row.id) } : {}),
     ...(rt.lastLine.has(row.id) ? { lastLine: rt.lastLine.get(row.id) } : {}),
     ...(l?.waiting ? { waiting: true, waitingOn: l.waitingOn } : {}),
