@@ -254,7 +254,11 @@ async function shoot(browser: Browser, scene: Scene, file: string) {
     await page.evaluate(() => document.fonts.ready)
     // hidden first, so what a scene hides (an overlay) can't sit over what it clicks
     await page.addStyleTag({ content: HIDE_CSS + (scene.hide?.length ? `${scene.hide.join(', ')} { display: none !important; }` : '') })
-    if (scene.click) await (scene.click.startsWith('css=') ? page.locator(scene.click.slice(4)) : page.getByText(scene.click, { exact: true })).first().click()
+    if (scene.click) {
+      const target = (scene.click.startsWith('css=') ? page.locator(scene.click.slice(4)) : page.getByText(scene.click, { exact: true })).first()
+      // A modal left open (first run) turns pointer events off page-wide: then the click is dispatched on the element itself.
+      await target.click({ timeout: 4000 }).catch(() => target.dispatchEvent('click'))
+    }
     if (!scene.mobile) await page.evaluate(TRAFFIC_LIGHTS)
     // park the pointer off-window so no hover state lands in the shot
     await page.mouse.move(viewport.width - 1, viewport.height - 1)

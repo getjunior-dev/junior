@@ -137,6 +137,19 @@ export const SCENES: Scene[] = [
     hide: ['.frOverlay', '.frCard'],
   },
   {
+    name: 'channel-empty',
+    hash: '#/channel/on-call',
+    settleMs: 2000,
+    hide: ['.frOverlay', '.frCard'],
+  },
+  {
+    name: 'channel-form',
+    hash: '#/channel/on-call',
+    settleMs: 1200,
+    click: 'Write them',
+    hide: ['.frOverlay', '.frCard'],
+  },
+  {
     name: 'channel-phone',
     hash: '#/channel/billing',
     mobile: true,

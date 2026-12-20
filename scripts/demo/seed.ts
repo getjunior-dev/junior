@@ -290,6 +290,7 @@ function seedChannels(ws: string, now: number): void {
     serializeChannelFile({
       title: 'Billing',
       project: W.ID.project,
+      color: '#7fe0b4',
       created: new Date(now - 6 * DAY).toISOString().slice(0, 10),
       instructions: [
         'Invoices, payments and the Stripe webhooks in acme/api.',
@@ -305,8 +306,12 @@ function seedChannels(ws: string, now: number): void {
   mkdirSync(path.join(docs, 'files'), { recursive: true })
   writeFileSync(
     path.join(docs, 'channel.md'),
-    serializeChannelFile({ title: 'Docs site', project: W.ID.project, created: new Date(now - DAY).toISOString().slice(0, 10), instructions: 'The public docs in `docs/`. Keep examples runnable; every page links its API reference.' }),
+    serializeChannelFile({ title: 'Docs site', project: W.ID.project, created: new Date(now - DAY).toISOString().slice(0, 10), color: '#cbbffa', instructions: 'The public docs in `docs/`. Keep examples runnable; every page links its API reference.' }),
   )
+  // And one just made, with nothing in it yet.
+  const oncall = path.join(ws, 'channels', 'on-call')
+  mkdirSync(path.join(oncall, 'files'), { recursive: true })
+  writeFileSync(path.join(oncall, 'channel.md'), serializeChannelFile({ title: 'On-call', created: new Date(now).toISOString().slice(0, 10), color: '#f7a1c4', instructions: '' }))
   writeFileSync(path.join(dir, 'files', 'stripe-webhooks.md'), '# Stripe webhooks\n\nWhich events we handle and how retries work.\n')
   writeFileSync(path.join(dir, 'files', 'invoice-states.png'), Buffer.alloc(48_000))
   writeFileSync(
