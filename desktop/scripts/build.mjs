@@ -270,8 +270,6 @@ async function cached(file, url) {
 // ---- 4. compile the Electron main
 
 step('compile Electron main → dist/')
-// The notch's voice helper (native/voice.swift): a shipped app must be able to listen.
-run('node', ['scripts/build-native.mjs', '--require'], { cwd: desktop })
 run('npm', ['run', 'compile'], { cwd: desktop })
 
 // ---- 5. icon

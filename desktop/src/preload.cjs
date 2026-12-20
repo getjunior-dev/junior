@@ -1,6 +1,6 @@
 // The renderer's door to the main process. CommonJS because sandboxed
 // preloads can't be ES modules. The splash (file:) gets retry/log/status; the
-// quick-capture window (file:) gets submit/close; the notch (file:) gets its
+// quick-capture window (file:) gets submit/close; the mini chat (file:) gets its
 // own few verbs; the web UI gets only what its
 // desktop chrome needs: ← → and their state, the browser pane's controls, its workspace tabs
 // and the update prompt.
@@ -15,28 +15,20 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/capture.html')
   })
 }
 
-// The notch (notch.html, desktop/src/notch.ts): one stream of events in, a few verbs out.
-else if (location.protocol === 'file:' && location.pathname.endsWith('/notch.html')) {
-  contextBridge.exposeInMainWorld('juniorNotch', {
-    // config, face, counts, open/close, voice, and the reply's messages
-    on: (cb) => ipcRenderer.on('notch:event', (_e, ev) => cb(ev)),
-    // via: 'voice' | 'notch'. Resolves { ok: true } | { ok: false, error }
-    send: (text, via) => ipcRenderer.invoke('notch:send', text, via),
-    // take the keyboard for a line: 'voice' | 'type'
-    open: (mode) => ipcRenderer.send('notch:open', mode),
-    // give the keyboard back
-    close: () => ipcRenderer.send('notch:close'),
-    // 'start' | 'stop' (the final text follows) | 'cancel'
-    voice: (what) => ipcRenderer.send('notch:voice', what),
-    // where the strip is drawn in the window: { x, y, width, height }
-    rect: (r) => ipcRenderer.send('notch:rect', r),
-    // the pointer crossed the strip's edge: the main process looks where it is now
-    hit: () => ipcRenderer.send('notch:hit'),
-    // open the full chat: a session's id, or '' for Junior's DM
-    expand: (sessionId) => ipcRenderer.send('notch:expand', sessionId),
-    link: (url) => ipcRenderer.send('notch:link', url),
-    // 'mic' | 'speech' | 'dictation': that pane of System Settings
-    settings: (pane) => ipcRenderer.send('notch:settings', pane),
+// The mini chat (mini.html, desktop/src/mini.ts): one stream of events in, a few verbs out.
+else if (location.protocol === 'file:' && location.pathname.endsWith('/mini.html')) {
+  contextBridge.exposeInMainWorld('juniorMini', {
+    // config, open, face, counts, and the reply's messages
+    on: (cb) => ipcRenderer.on('mini:event', (_e, ev) => cb(ev)),
+    // resolves { ok: true } | { ok: false, error }
+    send: (text) => ipcRenderer.invoke('mini:send', text),
+    // put the window away; the keyboard goes back to the app underneath
+    hide: () => ipcRenderer.send('mini:hide'),
+    // the page's height: the window follows it
+    size: (h) => ipcRenderer.send('mini:size', h),
+    // open the full app: a session's id, or '' for Junior's DM
+    expand: (sessionId) => ipcRenderer.send('mini:expand', sessionId),
+    link: (url) => ipcRenderer.send('mini:link', url),
   })
 }
 

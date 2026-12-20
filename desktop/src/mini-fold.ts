@@ -1,9 +1,9 @@
 /**
- * The notch's fold: Junior's DM events in, the strip's messages out. Pure, no
- * Electron, time is an argument (tested in ../test/desktop-notch.test.ts).
+ * The mini chat's fold: Junior's DM events in, the window's messages out. Pure, no
+ * Electron, time is an argument (tested in ../test/desktop-mini.test.ts).
  *
- * The strip shows two kinds of turn and nothing else:
- *  - one the notch started (its own message, echoed back by the daemon), and
+ * The mini chat shows two kinds of turn and nothing else:
+ *  - one the mini chat started (its own message, echoed back by the daemon), and
  *  - one a thread's report woke: work Junior handed off has finished or waits
  *    on you. That is the news you are not in the app to see.
  * A turn you type in the app stays in the app, and so does a job's run.
@@ -33,10 +33,10 @@ export type SdkMessage = {
   event?: { type: string; delta?: { type: string; text?: string } }
 }
 
-export type Origin = 'notch' | 'report' | 'app'
+export type Origin = 'mini' | 'report' | 'app'
 
-export type NotchOut =
-  /** A turn the strip shows has begun. `ask` is the user's line for a notch turn. */
+export type MiniOut =
+  /** A turn the window shows has begun. `ask` is the user's line for a mini turn. */
   | { type: 'turn'; turn: number; origin: Origin; ask: string }
   /** The paragraph being written now ('' clears it). */
   | { type: 'typing'; turn: number; text: string }
@@ -50,10 +50,10 @@ export type NotchOut =
 const QUIET = '(quiet)'
 /** How long a thread's report line waits for Junior's own word on it before it is shown as is. */
 export const REPORT_HOLD_MS = 45_000
-/** How long the notch waits for the daemon to echo a line it sent. */
+/** How long the mini chat waits for the daemon to echo a line it sent. */
 const ECHO_MS = 30_000
 
-/** A reply cut at its blank lines; a fenced block stays whole. A copy of core/junior/notch.ts splitParagraphs. */
+/** A reply cut at its blank lines; a fenced block stays whole. A copy of core/junior/messages.ts splitParagraphs. */
 export function splitParagraphs(text: string): string[] {
   const out: string[] = []
   let cur: string[] = []
@@ -133,17 +133,17 @@ export function needsText(toolName: string, input: Record<string, unknown>, titl
 
 type Turn = { id: number; origin: Origin; shown: boolean; live: string; emitted: number; said: number; typing: string }
 
-export class NotchFold {
+export class MiniFold {
   private turn: Turn | null = null
   private seq = 0
-  /** Lines the notch sent that the daemon hasn't echoed yet. */
+  /** Lines the mini chat sent that the daemon hasn't echoed yet. */
   private pending: { text: string; at: number }[] = []
   /** A thread's report line, held for Junior's own word on it. */
   private held: { text: string; at: number }[] = []
 
-  constructor(private readonly out: (e: NotchOut) => void) {}
+  constructor(private readonly out: (e: MiniOut) => void) {}
 
-  /** The notch sent this line: its echo opens a turn the strip shows. */
+  /** The mini chat sent this line: its echo opens a turn the window shows. */
   sent(text: string, now: number): void {
     this.pending = [...this.pending.filter((p) => now - p.at < ECHO_MS), { text: text.trim(), at: now }]
   }
@@ -167,7 +167,7 @@ export class NotchFold {
           this.close()
         }
         return
-      // Prompts are the link's (notch-link.ts): any session's prompt waits on the user, not only the DM's.
+      // Prompts are the link's (mini-link.ts): any session's prompt waits on the user, not only the DM's.
       case 'sdk':
         return this.sdk(ev.message, now)
       default:
@@ -193,13 +193,13 @@ export class NotchFold {
       const i = this.pending.findIndex((p) => p.text === ev.text.trim() && now - p.at < ECHO_MS)
       if (i >= 0) {
         this.pending.splice(i, 1)
-        origin = 'notch'
+        origin = 'mini'
       }
     }
     const turn: Turn = { id: ++this.seq, origin, shown: origin !== 'app', live: '', emitted: 0, said: 0, typing: '' }
     this.turn = turn
     // A report's turn is announced only once it has something to say.
-    if (origin === 'notch') this.out({ type: 'turn', turn: turn.id, origin, ask: ev.text })
+    if (origin === 'mini') this.out({ type: 'turn', turn: turn.id, origin, ask: ev.text })
   }
 
   private notice(text: string, now: number): void {
@@ -210,7 +210,7 @@ export class NotchFold {
       this.held.push({ text, at: now })
       return
     }
-    // Anything else right after the notch's own line is about that line ("Not sent: …").
+    // Anything else right after the mini chat's own line is about that line ("Not sent: …").
     if (this.pending.some((p) => now - p.at < 5000)) this.out({ type: 'say', turn: this.seq, text, tone: 'error' })
   }
 

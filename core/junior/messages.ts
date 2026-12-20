@@ -1,26 +1,30 @@
 /**
- * The notch: Junior.app's strip under the Mac's notch (desktop/src/notch.ts).
- * You hold a shortcut and say one line, or type it, without opening the app,
- * and the reply drops from the notch as short messages.
+ * Junior's messages: a reply cut into the short messages a chat shows, and the
+ * mark on a line sent from the mini chat (desktop/src/mini.ts), the small
+ * window ⌥J opens over any app.
  *
  * A message sent from there carries `via`. The transcript marks it, and the
- * model gets one note with it (never shown), so the reply fits a strip a
- * person glances at: a few one-line messages instead of one long answer.
+ * model gets one note with it (never shown), so the reply fits a small window
+ * a person glances at: a few one-line messages instead of one long answer.
  * Pure and browser-safe.
  */
 
-/** How a message from the notch was made: spoken, or typed there. */
-export type MessageVia = 'voice' | 'notch'
+/**
+ * Where a message was sent from outside the app. 'mini': typed in the mini
+ * chat. 'voice' and 'notch' are from the notch it replaced (Dec 2026): they
+ * still parse, so old transcripts keep their mark.
+ */
+export type MessageVia = 'mini' | 'voice' | 'notch'
 
-export const isMessageVia = (v: unknown): v is MessageVia => v === 'voice' || v === 'notch'
+export const isMessageVia = (v: unknown): v is MessageVia => v === 'mini' || v === 'voice' || v === 'notch'
 
 /** The transcript's mark on such a message. */
-export const VIA_LABEL: Record<MessageVia, string> = { voice: 'said to the notch', notch: 'typed in the notch' }
+export const VIA_LABEL: Record<MessageVia, string> = { mini: 'sent from mini chat', voice: 'said to the notch', notch: 'typed in the notch' }
 
-/** The note the model gets after a notch message. */
-export function notchNote(via: MessageVia): string {
+/** The note the model gets after a message from outside the app. */
+export function miniNote(via: MessageVia): string {
   return [
-    `(Sent from the notch: the user ${via === 'voice' ? 'said' : 'typed'} this without opening the app, and reads your reply in a small strip under the Mac's notch.`,
+    `(Sent from the mini chat: the user ${via === 'voice' ? 'said' : 'typed'} this without opening the app, and reads your reply in a small window over whatever they are doing.`,
     'Reply as short separate messages with a blank line between them, three at most. Each is one plain line they can take in at a glance:',
     'what you understood and are doing about it, then the outcome or what waits for them.',
     'No lists, tables, headings or code blocks. The detail belongs in the thread, where they can open it.',
@@ -31,8 +35,8 @@ export function notchNote(via: MessageVia): string {
 }
 
 /**
- * A reply cut at its blank lines; a fenced code block stays whole. The notch
- * sends each one out as it completes (desktop/src/notch-fold.ts keeps a copy).
+ * A reply cut at its blank lines; a fenced code block stays whole. The mini
+ * chat sends each one out as it completes (desktop/src/mini-fold.ts keeps a copy).
  */
 export function splitParagraphs(text: string): string[] {
   const out: string[] = []

@@ -44,8 +44,7 @@
     "web/src/tabStrip.ts",
     "web/src/app/tabKeys.ts",
     "desktop/src/tabs-model.ts",
-    "desktop/src/notch-fold.ts",
-    "desktop/src/notch-voice.ts",
+    "desktop/src/mini-fold.ts",
     "desktop/src/update-prompt.ts",
     "web/src/components/browser/steps.ts",
     "vite.config.ts"

@@ -48,7 +48,7 @@
 .astubsWho { font-size: 0.9231rem; color: var(--body); margin-bottom: 4px; }
 .msg.assistant { align-self: stretch; font-size: 1.1538rem; line-height: 1.7; color: var(--body); }
 .msg.assistant.live .md > :last-child::after { content: "▍"; color: var(--ink); margin-left: 1px; animation: caret 1s steps(1) infinite; }
-/* A DM reads as a chat: each paragraph of a reply is its own message (core/junior/notch.ts splitMessages). */
+/* A DM reads as a chat: each paragraph of a reply is its own message (core/junior/messages.ts splitMessages). */
 .msg.assistant.chatMsgs { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 85%; min-width: 0; font-size: 1.0769rem; line-height: 1.55; }
 .chatMsg { max-width: 100%; min-width: 0; padding: 9px 14px; background: var(--card); border: 1px solid var(--hair); border-radius: var(--r-lg); border-bottom-left-radius: 4px; color: var(--body); }
 .chatMsg .md > :first-child { margin-top: 0; }

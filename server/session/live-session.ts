@@ -11,7 +11,7 @@ import { providerFor } from '../providers/registry.js'
 import { snapshotTree } from '../git.js'
 import { log } from '../log.js'
 import { attachedFilesNote } from '../attachments.js'
-import { type MessageVia, notchNote } from '../../core/junior/notch.js'
+import { type MessageVia, miniNote } from '../../core/junior/messages.js'
 import { ULTRACODE_OFF_NOTE, ULTRACODE_ON_NOTE } from '../../shared/juniorContext.js'
 import { WORKFLOW_TOOL } from '../../core/workflows/fold.js'
 import { BROWSER_SERVER } from '../../core/browser/policy.js'
@@ -551,8 +551,8 @@ export class LiveSession {
       ...(attached?.blocks ?? []).map((t) => ({ type: 'text' as const, text: t })),
       // Files go in as a path: Read opens them (pdf, csv, notebook, image) without a prompt.
       ...(filesNote ? [{ type: 'text' as const, text: filesNote }] : []),
-      // From the notch: the reply is read in a strip, so it comes as a few one-line messages.
-      ...(opts.via ? [{ type: 'text' as const, text: notchNote(opts.via) }] : []),
+      // From the mini chat: the reply is read in a small window, so it comes as a few one-line messages.
+      ...(opts.via ? [{ type: 'text' as const, text: miniNote(opts.via) }] : []),
       ...(this.modeNote ? [{ type: 'text' as const, text: this.modeNote }] : []),
       ...(this.rewindNote ? [{ type: 'text' as const, text: this.rewindNote }] : []),
     ]

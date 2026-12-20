@@ -310,8 +310,8 @@
 }
 .msg.user .msgImages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .msg.user .msgMode { font-family: var(--mono); font-size: 0.7692rem; color: var(--yellow); margin-bottom: 4px; white-space: normal; }
-/* sent from the notch (core/junior/notch.ts): a quiet mark, not a colour */
-.msg.user .msgMode.notch { display: flex; align-items: center; gap: 5px; color: var(--mute); }
+/* sent from the mini chat (core/junior/messages.ts): a quiet mark, not a colour */
+.msg.user .msgMode.via { display: flex; align-items: center; gap: 5px; color: var(--mute); }
 .msg.user .msgImages img { max-width: 200px; max-height: 200px; border-radius: var(--r); border: 1px solid var(--hair-strong); display: block; }
 
 /* a teammate agent's message (teams): left-aligned like the agent it came from,

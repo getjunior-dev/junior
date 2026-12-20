@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>Junior</title>
+<style>
+  /* Brand v2 tokens (.docs/design.md); like the splash, this page ships without the SPA's stylesheet. */
+  :root {
+    --canvas: #0c0b0a; --card: #131210; --elevated: #1b1917;
+    --ink: #f8f7f4; --body: rgba(248, 247, 244, 0.86); --mute: #a8a49d; --ash: #8d8982; --stone: #4b4843;
+    --hair: rgba(248, 247, 244, 0.07); --hair-strong: rgba(248, 247, 244, 0.14); --hair-soft: rgba(248, 247, 244, 0.045);
+    --sky: #80b2f6; --sky-glow: rgba(128, 178, 246, 0.26);
+    --needs: #ff6a1f; --needs-glow: rgba(255, 106, 31, 0.22);
+    --red-ink: #ff7a92;
+    --sans: Geist, Inter, -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --spring: cubic-bezier(0.2, 0.9, 0.25, 1.06);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  /* The window is transparent and sized to the card: the card is the whole visible thing. */
+  html, body { margin: 0; background: transparent; overflow: hidden; font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; color: var(--ink); }
+  #card {
+    display: flex; flex-direction: column; max-height: 440px;
+    background: radial-gradient(120% 80px at 50% 0, rgba(128, 178, 246, 0.07), transparent), var(--canvas);
+    border: 1px solid var(--hair-strong); border-radius: 14px; overflow: hidden;
+  }
+
+  /* Header: who, and the two ways out. Dragging it moves the window. */
+  header { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; -webkit-app-region: drag; user-select: none; }
+  #face { display: block; flex: none; overflow: visible; }
+  #face .eye { transition: cx 0.22s var(--ease), cy 0.22s var(--ease), rx 0.22s var(--ease), ry 0.22s var(--ease); }
+  #face .mouth { transition: d 0.22s var(--ease), stroke-width 0.22s; }
+  #face .eyes { transform-origin: 64px 55px; animation: blink 5.2s infinite; }
+  #face.working .eyes { animation: scan 1.6s var(--ease) infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: none; } 96% { transform: scaleY(0.1); } }
+  @keyframes scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+  .name { font: 500 13px var(--sans); color: var(--ink); }
+  .state { font: 11px var(--mono); color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state.off { color: var(--stone); }
+  .grow { flex: 1; min-width: 0; }
+  /* waits on you: the only orange */
+  .needs-chip { display: none; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 9999px; border: 1px solid rgba(255, 106, 31, 0.45);
+    background: rgba(255, 106, 31, 0.1); color: var(--needs); font: 500 11px var(--mono); cursor: pointer; -webkit-app-region: no-drag; }
+  .needs-chip i { width: 6px; height: 6px; border-radius: 9999px; background: var(--needs); box-shadow: 0 0 0 0 var(--needs-glow); animation: pulse-needs 1.4s infinite; }
+  .needs-chip.on { display: inline-flex; }
+  @keyframes pulse-needs { 0%, 100% { box-shadow: 0 0 0 0 var(--needs-glow); } 50% { box-shadow: 0 0 0 5px transparent; } }
+  .icon { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--mute);
+    cursor: pointer; -webkit-app-region: no-drag; }
+  .icon:hover { background: var(--hair); color: var(--ink); }
+  .icon:focus-visible { outline: 1px solid var(--sky); outline-offset: -1px; }
+
+  /* The messages: a short chat, newest at the bottom. Hidden until there is one. */
+  .feed { display: none; flex-direction: column; gap: 6px; min-height: 0; padding: 4px 14px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    border-top: 1px solid var(--hair); }
+  .has-rows .feed { display: flex; }
+  .feed > :first-child { margin-top: 8px; }
+  .row { flex: none; max-width: 88%; animation: drop 0.3s var(--spring) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .row.ask { align-self: flex-end; }
+  .bubble { padding: 7px 11px; border-radius: 14px; border: 1px solid var(--hair-strong); background: var(--card); color: var(--ink); font-size: 14px; line-height: 1.42; overflow-wrap: anywhere; user-select: text; }
+  .row:not(.ask) .bubble { border-bottom-left-radius: 5px; }
+  .row.ask .bubble { background: var(--elevated); color: var(--body); border-bottom-right-radius: 5px; font-size: 13px; }
+  .row.report .bubble { color: var(--body); }
+  .row.error .bubble { color: var(--red-ink); }
+  .row.typing .bubble::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--sky); animation: caret 1s steps(2) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .bubble b { font-weight: 600; }
+  .bubble code { font: 12.5px var(--mono); color: var(--body); background: rgba(248, 247, 244, 0.09); padding: 1px 4px; border-radius: 4px; }
+  .bubble a { font: 12px var(--mono); color: var(--sky); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .bubble a:hover { text-decoration: underline; }
+  /* what Junior is doing right now: one quiet line, never a bubble */
+  .row.status { display: flex; align-items: center; gap: 7px; padding: 1px 4px; font: 11px var(--mono); color: var(--mute); max-width: 100%; }
+  .row.status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dots { display: inline-flex; gap: 3px; flex: none; }
+  .dots i { width: 4px; height: 4px; border-radius: 9999px; background: var(--sky); animation: dots 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dots { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  .row.needs { max-width: 100%; align-self: stretch; }
+  .row.needs .bubble { border-color: rgba(255, 106, 31, 0.5); background: linear-gradient(rgba(255, 106, 31, 0.1), rgba(255, 106, 31, 0.03)), var(--card); }
+  .needs-head { display: flex; align-items: center; gap: 6px; font: 500 10.5px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--needs); margin-bottom: 3px; }
+  .needs-head i { width: 6px; height: 6px; border-radius: 9999px; background: var(--needs); flex: none; }
+  .needs-acts { display: flex; gap: 6px; margin-top: 8px; }
+  button.act { height: 26px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--hair-strong); background: var(--elevated); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; }
+  button.act.primary { background: var(--ink); color: #141210; border-color: transparent; }
+  button.act.ghost { background: transparent; color: var(--body); }
+
+  /* The line you type. */
+  form { flex: none; padding: 0 14px 10px; border-top: 1px solid transparent; }
+  .has-rows form { padding-top: 10px; border-top-color: var(--hair); }
+  textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; padding: 0; margin: 0; background: transparent; color: var(--ink); caret-color: var(--sky);
+    font: 400 16px/1.45 var(--sans); max-height: 116px; }
+  textarea::placeholder { color: var(--stone); }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; font: 11px var(--mono); color: var(--ash); white-space: nowrap; user-select: none; }
+  .foot kbd { font: inherit; color: var(--mute); }
+  .foot .err { color: var(--red-ink); white-space: normal; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="card">
+  <header>
+    <svg id="face" viewBox="8 10 112 112" width="20" height="20" aria-hidden="true">
+      <rect class="skirt" x="10" y="22" width="108" height="96" rx="34" />
+      <rect class="keybody" x="10" y="14" width="108" height="96" rx="34" />
+      <rect class="top" x="21" y="20" width="86" height="74" rx="28" />
+      <g class="eyes"><ellipse class="eye" /><ellipse class="eye" /></g>
+      <path class="mouth" fill="none" stroke-linecap="round" />
+    </svg>
+    <span class="name" id="name">Junior</span>
+    <span class="state grow" id="state"></span>
+    <button class="needs-chip" id="needs" type="button" title="Open what waits on you"><i></i><span id="needsText"></span></button>
+    <button class="icon" id="expand" type="button" aria-label="Open in Junior" title="Open in Junior">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+    </button>
+    <button class="icon" id="close" type="button" aria-label="Hide" title="Hide (esc)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </header>
+  <div class="feed" id="feed" role="log" aria-live="polite"></div>
+  <form id="form" autocomplete="off">
+    <textarea id="box" rows="1" maxlength="2000" spellcheck="true" placeholder="Message Junior…" aria-label="Message Junior"></textarea>
+    <div class="foot"><span id="hint"></span><span id="side"></span></div>
+  </form>
+</div>
+<script>
+  const api = window.juniorMini
+  const $ = (id) => document.getElementById(id)
+  const card = $('card')
+  const feed = $('feed')
+  const box = $('box')
+  const face = $('face')
+
+  const MAX_ROWS = 20 // the feed scrolls; past this the oldest go
+
+  let cfg = { hotkey: '', mac: true }
+  let name = 'Junior'
+  let online = false
+  let counts = { working: 0, needs: 0 }
+  const rows = [] // { el, kind, turn, key, text }
+  let busyTurn = 0 // a shown turn is mid-reply
+  let sending = false
+  let error = ''
+
+  // ---- text
+
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+  /** A link as a chip: a PR or an issue by its number, anything else by its host. */
+  function shortUrl(u) {
+    try {
+      const url = new URL(u)
+      const m = /^\/([^/]+)\/([^/]+)\/(pull|issues)\/(\d+)/.exec(url.pathname)
+      if (url.hostname === 'github.com' && m) return `${m[3] === 'pull' ? 'PR ' : ''}#${m[4]}`
+      const tail = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '').split('/').pop() : ''
+      return (url.hostname.replace(/^www\./, '') + (tail ? `/${tail.slice(0, 18)}` : '')).slice(0, 34)
+    } catch {
+      return 'link'
+    }
+  }
+
+  /** The little markdown a one-line message carries: bold, code, links. Everything else is text. */
+  function rich(text) {
+    let s = esc(text)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a data-url="${u}">${t}</a>`)
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_m, p, u) => `${p}<a data-url="${u}">${esc(shortUrl(u.replace(/&amp;/g, '&')))}</a>`)
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    return s.replace(/\n/g, '<br>')
+  }
+
+  // ---- the face (web/src/components/JuniorFace.tsx, in small)
+
+  const BRAND = { top: '#a9cdfc', body: '#80b2f6', skirt: '#2f63c9', eye: '#0b1530' }
+  function hexToHsl(h) {
+    const n = parseInt(h.slice(1), 16)
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+    let hh = 0, s = 0
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1))
+      hh = (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60
+      if (hh < 0) hh += 360
+    }
+    return [hh, s, l]
+  }
+  function hslToHex(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+    return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+  function palette(colour) {
+    const top = /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : BRAND.top
+    if (top === BRAND.top) return BRAND
+    const [h, s, l] = hexToHsl(top)
+    return {
+      top,
+      body: hslToHex(h, clamp(s * 0.93, 0, 1), clamp(l - 0.1, 0.2, 0.85)),
+      skirt: hslToHex((h + 6) % 360, clamp(s * 0.66, 0, 1), clamp(l * 0.59, 0.18, 0.55)),
+      eye: hslToHex((h + 10) % 360, clamp(s * 0.67, 0, 1), 0.12),
+    }
+  }
+  function paint(colour) {
+    const p = palette(colour)
+    face.querySelector('.skirt').setAttribute('fill', p.skirt)
+    face.querySelector('.keybody').setAttribute('fill', p.body)
+    face.querySelector('.top').setAttribute('fill', p.top)
+    for (const e of face.querySelectorAll('.eye')) e.setAttribute('fill', p.eye)
+    face.querySelector('.mouth').setAttribute('stroke', p.skirt)
+  }
+  // Eyes and mouth drawn a little bigger than the app's, so the face reads at 20px.
+  const MOODS = {
+    hello: { eyes: [49, 55, 12, 12, 79, 55, 12, 12], mouth: 'M55 76Q64 84.5 73 76', w: 7.5 },
+    think: { eyes: [53, 50, 11.5, 11.5, 83, 50, 11.5, 11.5], mouth: 'M58 79Q65 79 72 79', w: 7 },
+    working: { eyes: [49, 57, 12, 8, 79, 57, 12, 8], mouth: 'M57 78Q64 78 71 78', w: 7 },
+    needs: { eyes: [50, 52, 12.5, 12.5, 80, 52, 12.5, 12.5], mouth: 'M63.2 80Q64 80 64.8 80', w: 10 },
+    off: { eyes: [49, 57, 10, 2.5, 79, 57, 10, 2.5], mouth: 'M59 79Q64 79 69 79', w: 6 },
+  }
+  let mood = ''
+  function setMood(m) {
+    if (m === mood) return
+    mood = m
+    const g = MOODS[m]
+    face.querySelectorAll('.eye').forEach((e, i) => {
+      const [cx, cy, rx, ry] = g.eyes.slice(i * 4, i * 4 + 4)
+      Object.assign(e.style, { cx: `${cx}px`, cy: `${cy}px`, rx: `${rx}px`, ry: `${ry}px` })
+    })
+    const mouth = face.querySelector('.mouth')
+    mouth.style.d = `path('${g.mouth}')`
+    mouth.style.strokeWidth = g.w
+    face.setAttribute('class', m)
+  }
+
+  /** The most urgent state wins (core/junior/mood.ts): needs you, then what it is doing for you now. */
+  function pickMood() {
+    if (!online) return 'off'
+    if (rows.some((r) => r.kind === 'needs') || counts.needs > 0) return 'needs'
+    if (busyTurn) return rows.some((r) => r.kind === 'typing' || r.kind === 'status') ? 'working' : 'think'
+    if (counts.working > 0) return 'working'
+    return 'hello'
+  }
+
+  // ---- the window
+
+  function render() {
+    card.classList.toggle('has-rows', rows.length > 0)
+    setMood(pickMood())
+    $('name').textContent = name
+    const state = $('state')
+    state.className = `state grow${online ? '' : ' off'}`
+    state.textContent = !online ? 'offline' : busyTurn ? 'replying…' : counts.working > 0 ? `${counts.working} at work` : ''
+    const needs = $('needs')
+    needs.classList.toggle('on', counts.needs > 0)
+    $('needsText').textContent = `${counts.needs} waits on you`
+    const mod = cfg.mac ? '⌘' : 'Ctrl+'
+    $('hint').innerHTML = error
+      ? `<span class="err">${esc(error)}</span>`
+      : sending
+        ? 'sending…'
+        : `<kbd>↵</kbd> send · <kbd>esc</kbd> hide · <kbd>${mod}↵</kbd> open in Junior`
+    $('side').textContent = cfg.hotkey
+  }
+
+  // The window follows the card's height (mini.ts resize), so the page never scrolls as a whole.
+  let lastH = 0
+  function tellSize() {
+    const h = Math.ceil(card.getBoundingClientRect().height)
+    if (h === lastH) return
+    lastH = h
+    api.size(h)
+  }
+  new ResizeObserver(tellSize).observe(card)
+
+  /** The feed follows the newest message unless you have scrolled up. */
+  let stuck = true
+  feed.addEventListener('scroll', () => {
+    stuck = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 24
+  })
+  function follow() {
+    if (stuck) feed.scrollTop = feed.scrollHeight
+  }
+  new ResizeObserver(follow).observe(feed)
+
+  function fitBox() {
+    box.style.height = 'auto'
+    box.style.height = `${box.scrollHeight}px`
+  }
+
+  // ---- rows
+
+  function addRow(kind, text, more = {}) {
+    const el = document.createElement('div')
+    el.className = `row ${kind}`
+    const row = { el, kind, text, ...more }
+    paintRow(row)
+    const status = rows.find((r) => r.kind === 'status')
+    if (status && kind !== 'status') feed.insertBefore(el, status.el)
+    else feed.appendChild(el)
+    rows.push(row)
+    while (rows.filter((r) => r.kind !== 'needs').length > MAX_ROWS) dropRow(rows.find((r) => r.kind !== 'needs'))
+    requestAnimationFrame(follow)
+    return row
+  }
+
+  function paintRow(row) {
+    if (row.kind === 'status') row.el.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(row.text)}</span>`
+    else if (row.kind === 'needs') {
+      row.el.innerHTML =
+        `<div class="bubble"><div class="needs-head"><i></i><span>${esc(row.title ? `${row.title} · needs you` : 'Needs you')}</span></div>` +
+        `<div>${rich(row.text)}</div>` +
+        `<div class="needs-acts"><button class="act primary" data-open="${esc(row.sessionId || '')}">Open</button><button class="act ghost" data-dismiss="${esc(row.key)}">Later</button></div></div>`
+    } else row.el.innerHTML = `<div class="bubble">${rich(row.text)}</div>`
+  }
+
+  function dropRow(row) {
+    if (!row) return
+    const i = rows.indexOf(row)
+    if (i < 0) return
+    rows.splice(i, 1)
+    row.el.remove()
+  }
+
+  const rowOf = (kind, turn) => rows.find((r) => r.kind === kind && r.turn === turn)
+
+  function setStatus(turn, text) {
+    const had = rows.find((r) => r.kind === 'status')
+    if (!text) return dropRow(had)
+    if (had) {
+      had.turn = turn
+      had.text = text
+      paintRow(had)
+      feed.appendChild(had.el) // stays last
+    } else addRow('status', text, { turn })
+  }
+
+  // ---- sending
+
+  async function deliver() {
+    const text = box.value.trim()
+    if (!text || sending) return
+    sending = true
+    error = ''
+    render()
+    const row = addRow('ask', text, { pending: true })
+    const res = await api.send(text)
+    sending = false
+    if (res.ok) {
+      box.value = ''
+      fitBox()
+      if (!busyTurn) busyTurn = -1
+      setStatus(0, 'Thinking…')
+    } else {
+      dropRow(row)
+      error = res.error
+    }
+    render()
+    box.focus()
+  }
+
+  // ---- what the main process says
+
+  api.on((e) => {
+    switch (e.type) {
+      case 'config':
+        cfg = { hotkey: e.hotkey, mac: e.mac }
+        return render()
+      case 'open':
+        error = ''
+        box.focus()
+        stuck = true
+        follow()
+        return render()
+      case 'face':
+        name = e.face.name || 'Junior'
+        box.placeholder = `Message ${name}…`
+        paint(e.face.colour)
+        return render()
+      case 'online':
+        online = e.online
+        return render()
+      case 'counts':
+        counts = { working: e.working, needs: e.needs }
+        return render()
+      case 'turn': {
+        busyTurn = e.turn
+        if (e.origin === 'mini') {
+          const mine = rows.find((r) => r.kind === 'ask' && r.pending && r.text === e.ask.trim())
+          if (mine) {
+            mine.pending = false
+            mine.turn = e.turn
+          } else addRow('ask', e.ask, { turn: e.turn })
+          setStatus(e.turn, 'Thinking…')
+        }
+        return render()
+      }
+      case 'status':
+        if (!rowOf('typing', e.turn)) setStatus(e.turn, e.text)
+        return render()
+      case 'typing': {
+        const had = rowOf('typing', e.turn)
+        if (!e.text) dropRow(had)
+        else if (had) {
+          had.text = e.text
+          had.el.firstChild.innerHTML = rich(e.text)
+          follow()
+        } else {
+          setStatus(e.turn, '')
+          addRow('typing', e.text, { turn: e.turn })
+        }
+        return render()
+      }
+      case 'say': {
+        // The paragraph that was being typed is this message: it settles in place.
+        const had = rowOf('typing', e.turn)
+        if (had && e.tone === 'reply') {
+          had.kind = 'say'
+          had.text = e.text
+          had.el.className = 'row say'
+          had.el.style.animation = 'none'
+          paintRow(had)
+        } else addRow(e.tone === 'reply' ? 'say' : e.tone, e.text, { turn: e.turn })
+        setStatus(e.turn, '')
+        return render()
+      }
+      case 'done':
+        setStatus(e.turn, '')
+        dropRow(rowOf('typing', e.turn))
+        if (busyTurn === e.turn || busyTurn === -1) busyTurn = 0
+        return render()
+      case 'needs':
+        if (!rows.some((r) => r.key === e.key)) addRow('needs', e.text, { key: e.key, sessionId: e.sessionId, title: e.mine ? '' : e.title })
+        return render()
+      case 'resolved':
+        dropRow(rows.find((r) => r.key === e.key))
+        return render()
+    }
+  })
+
+  // ---- the keyboard and the pointer
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      return api.hide()
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      return api.expand('')
+    }
+    if (e.key === 'Enter' && !e.shiftKey && e.target === box && !e.isComposing) {
+      e.preventDefault()
+      return void deliver()
+    }
+  })
+
+  box.addEventListener('input', () => {
+    if (error) {
+      error = ''
+      render()
+    }
+    fitBox()
+  })
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault()
+    void deliver()
+  })
+  $('expand').addEventListener('click', () => api.expand(''))
+  $('close').addEventListener('click', () => api.hide())
+  $('needs').addEventListener('click', () => api.expand(''))
+
+  feed.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-url],[data-open],[data-dismiss]')
+    if (t?.dataset.url) return api.link(t.dataset.url)
+    if (t && 'dismiss' in t.dataset) {
+      dropRow(rows.find((r) => r.key === t.dataset.dismiss))
+      return render()
+    }
+    if (t && 'open' in t.dataset) return api.expand(t.dataset.open)
+  })
+
+  paint(BRAND.top)
+  render()
+  box.focus()
+</script>
+</body>
+</html>

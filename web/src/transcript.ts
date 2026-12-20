@@ -18,7 +18,7 @@ import { WORKFLOW_TOOL } from '../../core/workflows/fold.js'
 import { WorkflowTurns } from '../../core/workflows/tasks.js'
 import { costStep, type CostMark } from '../../core/usage/turn-cost.js'
 import { isQuietReply } from '../../core/junior/thread-wake.js'
-import type { MessageVia } from '../../core/junior/notch.js'
+import type { MessageVia } from '../../core/junior/messages.js'
 import {
   ARTIFACT_TOOLS,
   parseArtifactResult,
@@ -99,7 +99,7 @@ export type TranscriptItem =
       fromSession?: string
       /** sent by a job's run, not the user */
       job?: JobRunMark
-      /** sent from the notch: spoken there, or typed there (core/junior/notch.ts) */
+      /** sent from the mini chat, or the notch before it (core/junior/messages.ts) */
       via?: MessageVia
       /** In an agent's view: this was written to the agent and relayed through main. */
       relayed?: { delivery?: RelayDelivery; sent?: string }

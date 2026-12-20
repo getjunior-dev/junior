@@ -12,7 +12,7 @@ import {
   type WorkflowRun,
 } from '../../../shared/protocol.js'
 import type { Mood } from '../../../core/junior/mood.js'
-import { splitMessages, VIA_LABEL } from '../../../core/junior/notch.js'
+import { splitMessages, VIA_LABEL } from '../../../core/junior/messages.js'
 import { QUIET_REPLY } from '../../../core/junior/thread-wake.js'
 import { parseQuestions } from '../askQuestions.js'
 import { useConn, useLiveText } from '../hooks.js'
@@ -742,7 +742,7 @@ const Item = memo(function Item({
       return (
         <div className="msg user">
           {item.via && (
-            <div className="msgMode notch" title="Sent from Junior in the notch, without opening the app">
+            <div className="msgMode via" title="Sent without opening the app">
               {item.via === 'voice' ? <Mic size={11} aria-hidden="true" /> : <Keyboard size={11} aria-hidden="true" />}
               {VIA_LABEL[item.via]}
             </div>

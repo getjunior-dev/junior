@@ -34,11 +34,6 @@ extraResources:
     filter:
       - '**/*'
       - '!.version'
-  # The notch's voice helper (native/voice.swift, built by scripts/build-native.mjs).
-  - from: native/bin
-    to: native
-    filter:
-      - junior-voice
 
 afterPack: scripts/after-pack.cjs
 
@@ -63,10 +58,4 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   gatekeeperAssess: false
   minimumSystemVersion: '12.0'
-  # The notch listens through its helper, which asks under its own name with
-  # its own wording (native/Info.plist). These are the app's, for the case
-  # where macOS holds Junior.app itself responsible for the request.
-  extendInfo:
-    NSMicrophoneUsageDescription: Junior listens while you hold its shortcut, so you can hand off work by voice.
-    NSSpeechRecognitionUsageDescription: Junior turns what you say into text on this Mac.
   artifactName: Junior-${version}-mac-${arch}.${ext}

@@ -1,18 +1,17 @@
 /**
- * Junior in the notch (desktop/src/notch-fold.ts): Junior's DM events folded
- * into the strip's messages. Which turns it shows, a reply split into messages
- * as it streams, a thread's report held for Junior's own word, and the note the
- * model gets with a notch message (core/junior/notch.ts). Fake clock throughout.
+ * The mini chat (desktop/src/mini-fold.ts): Junior's DM events folded into the
+ * window's messages. Which turns it shows, a reply split into messages as it
+ * streams, a thread's report held for Junior's own word, and the note the model
+ * gets with a mini chat message (core/junior/messages.ts). Fake clock throughout.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NotchFold, REPORT_HOLD_MS, needsText, splitParagraphs, statusOf, type DmEvent, type NotchOut } from '../desktop/src/notch-fold.js'
-import { holdKeyOf, prettyHotkey } from '../desktop/src/notch-voice.js'
-import { isMessageVia, notchNote, splitMessages, splitParagraphs as coreSplit } from '../core/junior/notch.js'
+import { MiniFold, REPORT_HOLD_MS, needsText, splitParagraphs, statusOf, type DmEvent, type MiniOut } from '../desktop/src/mini-fold.js'
+import { isMessageVia, miniNote, splitMessages, splitParagraphs as coreSplit } from '../core/junior/messages.js'
 
 function fold() {
-  const out: NotchOut[] = []
-  return { f: new NotchFold((e) => out.push(e)), out, says: () => out.filter((e) => e.type === 'say').map((e) => (e as { text: string }).text) }
+  const out: MiniOut[] = []
+  return { f: new MiniFold((e) => out.push(e)), out, says: () => out.filter((e) => e.type === 'say').map((e) => (e as { text: string }).text) }
 }
 
 const user = (text: string, more: Partial<Extract<DmEvent, { kind: 'local_user' }>> = {}): DmEvent => ({ kind: 'local_user', text, ...more })
@@ -21,14 +20,14 @@ const said = (text: string): DmEvent => ({ kind: 'sdk', message: { type: 'assist
 const tool = (name: string, input: Record<string, unknown> = {}): DmEvent => ({ kind: 'sdk', message: { type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } } })
 const result = (more: Record<string, unknown> = {}): DmEvent => ({ kind: 'sdk', message: { type: 'result', subtype: 'success', ...more } })
 
-test('a line the notch sent opens a turn the strip shows, with the line as its ask', () => {
+test('a line the mini chat sent opens a turn the window shows, with the line as its ask', () => {
   const { f, out } = fold()
   f.sent('review the PR from Bran', 0)
   f.event(user('review the PR from Bran'), 10)
-  assert.deepEqual(out, [{ type: 'turn', turn: 1, origin: 'notch', ask: 'review the PR from Bran' }])
+  assert.deepEqual(out, [{ type: 'turn', turn: 1, origin: 'mini', ask: 'review the PR from Bran' }])
 })
 
-test('a turn typed in the app stays in the app: nothing reaches the strip', () => {
+test('a turn typed in the app stays in the app: nothing reaches the window', () => {
   const { f, out } = fold()
   f.event(user('typed in the chat page'), 0)
   f.event(delta('Sure.\n\n'), 1)
@@ -38,7 +37,7 @@ test('a turn typed in the app stays in the app: nothing reaches the strip', () =
   assert.deepEqual(out, [])
 })
 
-test('the same words typed in the app long after the notch sent them are the app’s', () => {
+test('the same words typed in the app long after the mini chat sent them are the app’s', () => {
   const { f, out } = fold()
   f.sent('status?', 0)
   f.event(user('status?'), 60_000)
@@ -155,13 +154,13 @@ test('a report whose wake never comes is shown once the hold runs out, and only 
   f.expire(1000 + REPORT_HOLD_MS - 1)
   assert.deepEqual(out, [])
   f.expire(1000 + REPORT_HOLD_MS)
-  assert.deepEqual([...out].map((e: NotchOut) => e.type), ['turn', 'say', 'done'])
+  assert.deepEqual([...out].map((e: MiniOut) => e.type), ['turn', 'say', 'done'])
   out.length = 0
   f.expire(1000 + REPORT_HOLD_MS * 3)
   assert.deepEqual(out, [], 'shown once')
 })
 
-test('"is waiting on you" notices are left to the prompt itself; other notices only follow the notch’s own line', () => {
+test('"is waiting on you" notices are left to the prompt itself; other notices only follow the mini chat’s own line', () => {
   const { f, out } = fold()
   f.event({ kind: 'notice', text: 'Reviewer is waiting on you in "Review PR #412".' }, 0)
   f.event({ kind: 'notice', text: 'Named this session "x".' }, 0)
@@ -222,21 +221,13 @@ test('needsText: a question is its own words, a tool prompt names the tool', () 
   assert.equal(needsText('mcp__github__close_issue', {}), 'Junior wants to use close issue and waits for your OK.')
 })
 
-test('the shortcut: its hold key and how it reads', () => {
-  assert.equal(holdKeyOf('Alt+J'), 38)
-  assert.equal(holdKeyOf('CommandOrControl+Shift+Space'), 49)
-  assert.equal(holdKeyOf('Alt+F24'), undefined)
-  assert.equal(prettyHotkey('Alt+J'), '⌥J')
-  assert.equal(prettyHotkey('CommandOrControl+Shift+Space'), '⌘⇧Space')
-})
-
-test('the note a notch message carries: short separate messages, and a dictation warning only for voice', () => {
-  assert.ok(isMessageVia('voice') && isMessageVia('notch'))
+test('the note a mini chat message carries: short separate messages, and a dictation warning only for voice', () => {
+  assert.ok(isMessageVia('mini') && isMessageVia('voice') && isMessageVia('notch'))
   assert.ok(!isMessageVia('phone') && !isMessageVia(undefined))
-  const spoken = notchNote('voice')
-  const typed = notchNote('notch')
-  assert.match(spoken, /^\(Sent from the notch: the user said this/)
-  assert.match(typed, /^\(Sent from the notch: the user typed this/)
+  const typed = miniNote('mini')
+  const spoken = miniNote('voice')
+  assert.match(typed, /^\(Sent from the mini chat: the user typed this/)
+  assert.match(spoken, /^\(Sent from the mini chat: the user said this/)
   for (const n of [spoken, typed]) {
     assert.match(n, /short separate messages with a blank line between them, three at most/)
     assert.ok(n.endsWith(')'))

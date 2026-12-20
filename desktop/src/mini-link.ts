@@ -1,8 +1,8 @@
 /**
- * The notch's line to the daemon: one WebSocket to a workspace's `/ws`, the
+ * The mini chat's line to the daemon: one WebSocket to a workspace's `/ws`, the
  * same socket the web UI uses, so nothing in the server is special-cased for
  * it. It finds Junior's DM, sends the line you said there, and turns what
- * comes back into the strip's messages (notch-fold.ts).
+ * comes back into the window's messages (mini-fold.ts).
  *
  * Loopback with no Origin header counts as local in the daemon (server/remote.ts),
  * so there is no pairing. The socket is bound to one workspace at connect;
@@ -10,9 +10,9 @@
  *
  * No Electron in here: scripts and tests can drive it under plain Node.
  */
-import { NotchFold, needsText, type DmEvent, type NotchOut } from './notch-fold.js'
+import { MiniFold, needsText, type DmEvent, type MiniOut } from './mini-fold.js'
 
-/** The slice of SessionSummary the notch reads (shared/protocol/session.ts). */
+/** The slice of SessionSummary the mini chat reads (shared/protocol/session.ts). */
 type Session = {
   id: string
   title: string
@@ -24,10 +24,10 @@ type Session = {
 }
 
 export type Face = { name: string; colour: string; shape: string }
-export type Via = 'voice' | 'notch'
+export type Via = 'mini'
 
 export type LinkEvent =
-  | NotchOut
+  | MiniOut
   | { type: 'online'; online: boolean; workspace: string }
   | { type: 'face'; face: Face }
   /** working: sessions at work now, Junior's DM aside. needs: what waits on you (the tab badge's number). */
@@ -50,7 +50,7 @@ const RETRY_MIN_MS = 1500
 const RETRY_MAX_MS = 15_000
 const COUNTS_EVERY_MS = 30_000
 
-export class NotchLink {
+export class MiniLink {
   private ws: WebSocket | null = null
   private open = false
   private stopped = false
@@ -68,12 +68,12 @@ export class NotchLink {
   /** A line sent before the DM existed: it rides create_session, and anything said after waits for the DM's id. */
   private creating: Promise<void> | null = null
   private created: (() => void) | null = null
-  private fold: NotchFold
+  private fold: MiniFold
   private readonly now: () => number
 
   constructor(private readonly deps: Deps) {
     this.now = deps.now ?? Date.now
-    this.fold = new NotchFold((e) => deps.emit(e))
+    this.fold = new MiniFold((e) => deps.emit(e))
   }
 
   start(): void {
@@ -270,11 +270,11 @@ export class NotchLink {
   }
 
   private emitCounts(): void {
-    // The strip itself shows the DM talking; "working" is everything else at work.
+    // The window itself shows the DM talking; "working" is everything else at work.
     const working = this.sessions.filter(
       (s) => s.id !== this.dmId && !s.archived && (s.status === 'running' || s.status === 'starting' || (s.workflows ?? 0) > 0),
     ).length
-    // Every `sessions` frame lands here; the strip only hears a number that changed.
+    // Every `sessions` frame lands here; the window only hears a number that changed.
     const key = `${working}/${this.needs}`
     if (key === this.countsKey) return
     this.countsKey = key

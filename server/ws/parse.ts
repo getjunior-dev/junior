@@ -2,7 +2,7 @@ import { isChannelSlug } from '../../core/junior/channels.js'
 import path from 'node:path'
 import { type ClientMessage, type EffortLevel, type ImageAttachment, isEffortLevel, isImageMediaType, isMentionKind, isProviderId, isSessionMode, MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE, MAX_MENTIONS_PER_MESSAGE, type Mention, type QuestionAnswers, REWIND_MESSAGE_ID } from '../../shared/protocol.js'
 import { clampPageLimit } from '../../core/store/event-page.js'
-import { isMessageVia } from '../../core/junior/notch.js'
+import { isMessageVia } from '../../core/junior/messages.js'
 
 const effort = (v: unknown): EffortLevel | undefined => (isEffortLevel(v) ? v : undefined)
 
