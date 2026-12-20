@@ -11,19 +11,16 @@ import { store } from '../store.js'
 import { draftRoute } from './tabs.js'
 import type { Navigate } from './types.js'
 
-export function useDispatchers({ navigate, pendingDraft, stayDraft, setCreateError, inbox, checkouts }: {
+export function useDispatchers({ navigate, pendingDraft, setCreateError, inbox, checkouts }: {
   navigate: Navigate
   pendingDraft: { current: string | null }
-  stayDraft: { current: string | null }
   setCreateError: Dispatch<SetStateAction<{ draftId: string; message: string } | null>>
   inbox: ReturnType<typeof useInbox>
   checkouts: ReturnType<typeof useCheckouts>
 }) {
   // `dm`: the first message of an agent's DM (core/junior/dms.ts), its one long-running chat.
-  // `stay`: make it without opening it (a new channel's setup task, seen on the channel page).
-  const create = useCallback((draftId: string, s: NewSession, dm?: boolean, opts?: { stay?: boolean }) => {
+  const create = useCallback((draftId: string, s: NewSession, dm?: boolean) => {
     pendingDraft.current = draftId
-    stayDraft.current = opts?.stay ? draftId : null
     setCreateError(null)
     store.send({
       type: 'create_session',

@@ -1,13 +1,13 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { makeJobThreadMcp } from './jobs/thread-run.js'
 import { COORDINATOR_DISALLOWED, coordinatorAppend, threadAppend } from '../core/junior/coordinator.js'
-import { DM_COMPACT_WINDOW, isJuniorDm } from '../core/junior/dms.js'
+import { DM_COMPACT_WINDOW, isChannelChat, isCoordinator, isJuniorDm } from '../core/junior/dms.js'
 import { worklogAppend } from '../core/junior/worklog.js'
 import { worklogFor } from './worklog-ops.js'
 import { memoryAppend } from '../core/junior/memory.js'
 import { memoryForPrompt } from './memory-ops.js'
 import { pinsForPrompt } from './pins-ops.js'
-import { channelPromptFor, channelsPromptForDm } from './channels.js'
+import { channelPromptFor, channelsPromptForDm, readChannel } from './channels.js'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
@@ -109,9 +109,16 @@ export async function extrasFor(rt: WorkspaceRuntime, row: StoredSession): Promi
       const channels = await channelsPromptForDm(rt)
       return { systemAppend: `${identity}${coordinator}${channels}${memory}${worklog}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row) }, disallowedTools: [...COORDINATOR_DISALLOWED], ...compact }
     }
-    // A thread started from Junior's DM leads each reply with the sentence that DM shows.
+    // A channel's chat coordinates the same way, with that channel's instructions, notes and files instead of the routing list.
+    if (isChannelChat(row) && row.channel) {
+      const ch = await readChannel(rt, row.channel).catch(() => null)
+      const coordinator = coordinatorAppend({ juniorName: rt.persona.name, pins: await pinsForPrompt(rt, Date.now()), channel: { slug: row.channel, title: ch?.title ?? row.channel } })
+      const channel = await channelPromptFor(rt, row)
+      return { systemAppend: `${identity}${coordinator}${channel}${memory}${await juniorAppend(rt)}`, mcp: { browser: browserMcpFor(rt, row) }, disallowedTools: [...COORDINATOR_DISALLOWED], ...compact }
+    }
+    // A thread started from Junior's DM or a channel's chat leads each reply with the sentence that chat shows.
     const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
-    const thread = parent && isJuniorDm(parent) ? threadAppend(rt.persona.name) : ''
+    const thread = parent && isCoordinator(parent) ? threadAppend(rt.persona.name) : ''
     // A thread job's thread (server/jobs/thread-run.ts): the job's seen list as tools, and the run's spend cap while it runs.
     const job = row.kind === 'chat' && row.jobId ? await rt.store.jobs.get(row.jobId).catch(() => null) : null
     const jobMcp: Record<string, ReturnType<typeof makeJobThreadMcp>> = job ? { job: makeJobThreadMcp(rt, job, row.id) } : {}

@@ -22,7 +22,7 @@ import { replaySession } from './history.js'
 import { renameCommand } from '../../core/sessions/names.js'
 import { setSessionNameOp } from '../session/spawn-ops.js'
 import { createSession, defaultProject, deleteSession, getOrRevive, projectForSession } from '../session/sessions.js'
-import { findDm } from '../../core/junior/dms.js'
+import { findChannelChat, findDm } from '../../core/junior/dms.js'
 import { expandHome } from '../folders.js'
 import { linkSessionToItem } from '../settings-ops.js'
 import { itemFilesForSession } from '../items-ops.js'
@@ -72,9 +72,10 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
             throw new Error(`${providerFor(msg.provider).label} isn't connected in this workspace — connect it in Settings → Providers`)
           // Named uploads must still be there. Checked first, before a worktree or a session exists, so a stale one creates nothing.
           if (msg.files) await resolveUploads(rt.attachmentsDir, msg.files, MAX_FILES_PER_MESSAGE)
-          // Junior's DM is its one long-running chat: when it has one already, the message goes there.
+          // Junior's DM is its one long-running chat, and a channel has one too: when it exists already, the message goes there.
           if (msg.dm) {
-            const existing = findDm(rt.rows.values())
+            if (msg.channel && !(await readChannel(rt, msg.channel))) throw new Error(`no channel #${msg.channel}`)
+            const existing = msg.channel ? findChannelChat(rt.rows.values(), msg.channel) : findDm(rt.rows.values())
             if (existing) {
               send(ws, { type: 'session_created', session: summarize(rt, existing) })
               const text = msg.firstMessage?.trim()
@@ -85,9 +86,9 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
             msg.provider = 'claude'
             msg.itemId = undefined
           }
-          // A task in a channel: the channel must exist, and it runs in the channel's project when no folder was picked.
-          const channel = msg.channel && !msg.dm ? await readChannel(rt, msg.channel) : null
-          if (msg.channel && !msg.dm && !channel) throw new Error(`no channel #${msg.channel}`)
+          // A task or chat in a channel: the channel must exist, and it runs in the channel's project when no folder was picked.
+          const channel = msg.channel ? await readChannel(rt, msg.channel) : null
+          if (msg.channel && !channel) throw new Error(`no channel #${msg.channel}`)
           if (channel?.project && !msg.checkoutId && !msg.worktree && !msg.cwd && !msg.projectId) msg.projectId = channel.project
           // A checkout names both the folder and the project; it must still be there.
           let checkout = msg.checkoutId ? rt.checkouts.get(msg.checkoutId) : undefined

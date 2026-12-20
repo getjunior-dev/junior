@@ -1,22 +1,27 @@
 /**
- * A channel's page (`#/channel/<slug>`, .docs/v0.20.md decision 6): a
- * standing context Junior works in. The homepage is for work: the box on top
- * starts a task in it, then its tasks by state. The side panel holds what
- * Junior knows there: instructions, files, the notes it keeps and the spot
- * where routines will live (Phase 5: set up by asking Junior).
+ * A channel (`#/channel/<slug>`, .docs/v0.20.md decision 6), like Claude
+ * Duet's channels: a chat with Junior about one topic, with that channel's
+ * instructions, files and notes loaded. It is Junior's DM again, per channel
+ * (core/junior/dms.ts): it talks and hands real work to tasks, which land in
+ * the channel and report back to its chat.
+ *
+ * Before the first message the page is this start view: the channel's name
+ * and the box. After it, the page is the channel's chat (App.tsx), and the
+ * side panel here is its About tab (ChatSide): the channel's tasks, then
+ * what Junior knows there.
  */
 import * as Collapsible from '@radix-ui/react-collapsible'
-import { ChevronRight, FileText, PanelRight, Paperclip, Pencil, X } from 'lucide-react'
+import { ChevronRight, FileText, Paperclip, Pencil, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
-import type { Channel, Project, ProjectsResponse, SessionSummary } from '../../../shared/protocol.js'
+import type { Channel, CreateStep, Project, ProjectsResponse } from '../../../shared/protocol.js'
 import { fileSize } from '../attachments.js'
 import { addChannelFiles, removeChannelFile, uploadFile, useChannels } from '../channels.js'
 import { draftStore, useChannelDraft } from '../drafts.js'
+import { useSessions } from '../hooks.js'
 import { relTime } from '../itemUi.js'
 import { usePersona } from '../junior.js'
 import { useNeeding } from '../needing.js'
-import type { CreateStep } from '../../../shared/protocol.js'
 import { ChatComposer, type NewSession } from './ChatComposer.js'
 import { Markdown } from './Markdown.js'
 import { STATE_WORDS } from './ThreadCards.js'
@@ -29,26 +34,8 @@ const GROUPS: readonly [key: 'you' | 'working' | 'blocked' | 'ready' | 'doneToda
   ['doneToday', 'Done today', 'done'],
 ]
 
-export function ChannelPage({
-  slug,
-  sessions,
-  onNavigate,
-  onEdit,
-  onCreate,
-  createError,
-  createStep,
-}: {
-  slug: string
-  sessions: readonly SessionSummary[]
-  onNavigate: (hash: string) => void
-  onEdit: (c: Channel) => void
-  onCreate: (draftId: string, s: NewSession) => void
-  createError: { draftId: string; message: string } | null
-  createStep: { draftId: string; step: CreateStep } | null
-}) {
-  const persona = usePersona()
-  const { channels, error } = useChannels()
-  const channel = channels?.find((c) => c.slug === slug) ?? null
+/** The project a channel runs in, once /api/projects answers. */
+function useChannelProject(channel: Channel | null): Project | undefined {
   const [projects, setProjects] = useState<Project[]>([])
   useEffect(() => {
     void fetch('/api/projects')
@@ -58,17 +45,48 @@ export function ChannelPage({
       })
       .catch(() => {})
   }, [])
-  const project = channel?.project ? projects.find((p) => p.id === channel.project) : undefined
+  return channel?.project ? projects.find((p) => p.id === channel.project) : undefined
+}
 
-  const needing = useNeeding()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(t)
-  }, [])
-  const groups = useMemo(() => taskGroups(sessions.filter((s) => s.channel === slug), needing, now), [sessions, slug, needing, now])
-  const total = GROUPS.reduce((n, [k]) => n + groups[k].length, 0)
-  const [side, setSide] = useSidePanel(slug)
+/** "#billing · runs in api" */
+export function ChannelSub({ channel }: { channel: Channel }) {
+  const project = useChannelProject(channel)
+  return (
+    <>
+      <span className="mono">#{channel.slug}</span>
+      {project ? (
+        <>
+          {' · runs in '}
+          <span className="mono">{project.name}</span>
+        </>
+      ) : (
+        ' · runs in the default project'
+      )}
+    </>
+  )
+}
+
+/** A channel before its first message: its name, the box, and the side panel. */
+export function ChannelPage({
+  slug,
+  onEdit,
+  onCreate,
+  onNavigate,
+  createError,
+  createStep,
+}: {
+  slug: string
+  onEdit: (c: Channel) => void
+  onCreate: (draftId: string, s: NewSession, dm: true) => void
+  onNavigate: (hash: string) => void
+  createError: { draftId: string; message: string } | null
+  createStep: { draftId: string; step: CreateStep } | null
+}) {
+  const persona = usePersona()
+  const { channels, error } = useChannels()
+  const channel = channels?.find((c) => c.slug === slug) ?? null
+  const project = useChannelProject(channel)
+  const draft = useChannelDraft(slug, project?.path)
 
   if (!channels) return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
   if (!channel)
@@ -80,107 +98,82 @@ export function ChannelPage({
       </div>
     )
 
-  const setupOnly = total === 1 && [...groups.you, ...groups.working].some((t) => t.title === setupTitle(slug))
-
   return (
     <div className="chanLayout">
-      <div className="page chanPage">
-        <div className="inner">
-          <div className="pageHead chanHead">
-            <div>
-              <h1 className="display md">
-                <span className="chanHash">#</span>
-                {channel.title}
-              </h1>
-              <p className="sub chanSub">
-                <span className="mono">#{channel.slug}</span>
-                {project ? (
-                  <>
-                    {' · runs in '}
-                    <span className="mono">{project.name}</span>
-                  </>
-                ) : (
-                  ' · runs in the default project'
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className={`iconBtn chanSideToggle${side ? ' on' : ''}`}
-              aria-pressed={side}
-              aria-label={side ? 'Hide the side panel' : 'Show the side panel'}
-              title={side ? 'Hide the side panel' : 'Show instructions, files and notes'}
-              onClick={() => setSide(!side)}
-            >
-              <PanelRight size={15} aria-hidden="true" />
-            </button>
-          </div>
-
+      <div className="chanStart">
+        <div className="chanStartHead">
+          <h1 className="display md">
+            <span className="chanHash">#</span>
+            {channel.title}
+          </h1>
+          <p className="sub chanSub">
+            <ChannelSub channel={channel} />
+          </p>
           {channel.errors?.length ? (
             <div className="notice chanErrs">
               <b>channel.md</b> has {channel.errors.length === 1 ? 'a problem' : 'problems'}: {channel.errors.join('; ')}
             </div>
           ) : null}
-
-          <ChannelComposer slug={slug} cwd={project?.path} who={persona.name} title={channel.title} onCreate={onCreate} createError={createError} createStep={createStep} />
-
-          <section className="chanSec" aria-label="Tasks">
-            <h2 className="chanH">
-              Tasks <span className="chanN">{total}</span>
-            </h2>
-            {total === 0 && <p className="chanEmpty">No tasks here yet. Start one above, or ask {persona.name} in its chat.</p>}
-            {setupOnly && <p className="chanEmpty chanSetup">{persona.name} is setting this up. Answer its questions in the task below.</p>}
-            {GROUPS.map(([key, label, state]) =>
-              groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null,
-            )}
-          </section>
         </div>
+        {draft && (
+          <ChatComposer
+            key={draft.id}
+            placeholder={`Message ${persona.name} in #${channel.slug}…`}
+            draft={draft}
+            onChange={(patch) => draftStore.update(draft.id, patch)}
+            onCreate={(s) => onCreate(draft.id, { ...s, title: `#${channel.slug}`, channel: slug }, true)}
+            error={createError?.draftId === draft.id ? createError : null}
+            step={createStep?.draftId === draft.id ? createStep.step : null}
+          />
+        )}
+        <p className="chanEmpty chanHint">
+          This is your chat with {persona.name} about {channel.title}. It knows the instructions and files on the right, and hands real work to tasks that report back here.
+        </p>
       </div>
-      {side && <ChannelSide channel={channel} who={persona.name} onEdit={() => onEdit(channel)} onClose={() => setSide(false)} />}
+      <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} />
     </div>
   )
 }
 
-/** The title of the task that sets a new channel up ("Continue in chat" in the form). */
-export function setupTitle(slug: string): string {
-  return `Set up #${slug}`
-}
-
-/** Open or hidden, per channel; open until hidden once. */
-function useSidePanel(slug: string): [boolean, (open: boolean) => void] {
-  const key = `junior.chanSide.${slug}`
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(key) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const set = (o: boolean) => {
-    setOpen(o)
-    try {
-      localStorage.setItem(key, o ? '1' : '0')
-    } catch {
-      /* private mode: open/hidden lasts the visit */
-    }
-  }
-  return [open, set]
-}
-
-/** The side panel: what Junior knows in this channel (instructions, files, its notes) and its routines. */
-function ChannelSide({ channel, who, onEdit, onClose }: { channel: Channel; who: string; onEdit: () => void; onClose: () => void }) {
+/**
+ * The side panel: the channel's tasks by state, then what Junior knows there
+ * (instructions, files, its notes) and its routines. `onClose` when it can be hidden.
+ */
+export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel: Channel; onEdit: () => void; onNavigate: (hash: string) => void; onClose?: () => void }) {
+  const who = usePersona().name
+  const sessions = useSessions()
+  const needing = useNeeding()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const groups = useMemo(() => taskGroups(sessions.filter((s) => s.channel === channel.slug), needing, now), [sessions, channel.slug, needing, now])
+  const total = GROUPS.reduce((n, [k]) => n + groups[k].length, 0)
   return (
-    <aside className="chanSide" aria-label="About this channel">
+    <aside className="chanSide" aria-label={`About #${channel.slug}`}>
       <div className="csHead">
         <span className="t">About</span>
         <button type="button" className="btn sm chanEdit" onClick={onEdit}>
           <Pencil size={12} aria-hidden="true" /> Edit
         </button>
-        <button type="button" className="iconBtn" title="Hide the side panel" aria-label="Hide the side panel" onClick={onClose}>
-          <X size={14} aria-hidden="true" />
-        </button>
+        {onClose && (
+          <button type="button" className="iconBtn" title="Hide the sidebar (⌘⌥B)" aria-label="Hide the sidebar" onClick={onClose}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <div className="chanSideBody">
+        <section className="chanSec" aria-label="Tasks">
+          <h2 className="chanH">
+            Tasks <span className="chanN">{total}</span>
+          </h2>
+          {total === 0 && <p className="chanEmpty">None yet. Ask {who} in this chat; it hands real work to tasks, and they show here.</p>}
+          {GROUPS.map(([key, label, state]) =>
+            groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null,
+          )}
+        </section>
+
         <section className="chanSec" aria-label="Instructions">
           <h2 className="chanH">Instructions</h2>
           <Instructions text={channel.instructions} path={channel.path} who={who} />
@@ -211,41 +204,6 @@ function ChannelSide({ channel, who, onEdit, onClose }: { channel: Channel; who:
         </section>
       </div>
     </aside>
-  )
-}
-
-/** The page's box: a task in this channel, the same composer a new tab has. */
-function ChannelComposer({
-  slug,
-  cwd,
-  who,
-  title,
-  onCreate,
-  createError,
-  createStep,
-}: {
-  slug: string
-  cwd?: string
-  who: string
-  title: string
-  onCreate: (draftId: string, s: NewSession) => void
-  createError: { draftId: string; message: string } | null
-  createStep: { draftId: string; step: CreateStep } | null
-}) {
-  const draft = useChannelDraft(slug, cwd)
-  if (!draft) return null
-  return (
-    <div className="chanCompose">
-      <ChatComposer
-        key={draft.id}
-        placeholder={`Hand ${who} a task in ${title}…`}
-        draft={draft}
-        onChange={(patch) => draftStore.update(draft.id, patch)}
-        onCreate={(s) => onCreate(draft.id, { ...s, channel: slug })}
-        error={createError?.draftId === draft.id ? createError : null}
-        step={createStep?.draftId === draft.id ? createStep.step : null}
-      />
-    </div>
   )
 }
 
@@ -367,4 +325,26 @@ function Files({ channel, who }: { channel: Channel; who: string }) {
       {err && <p className="chErr">{err}</p>}
     </div>
   )
+}
+
+/** A channel's chat's About tab (App.tsx puts it where ChatSide would be). */
+export function ChannelChatSide({ slug, onEdit, onNavigate, onClose }: { slug: string; onEdit: (c: Channel) => void; onNavigate: (hash: string) => void; onClose: () => void }) {
+  const channel = useChannels().channels?.find((c) => c.slug === slug)
+  if (!channel) return null
+  return <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} onClose={onClose} />
+}
+
+/** A channel's chat opens with its About tab showing, once; after that the sidebar is the user's to hide. */
+export function useChannelSideOnce(sessionId: string | undefined, open: (id: string) => void): void {
+  useEffect(() => {
+    if (!sessionId) return
+    const key = `junior.chanSideSeen.${sessionId}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+    } catch {
+      return
+    }
+    open(sessionId)
+  }, [sessionId, open])
 }

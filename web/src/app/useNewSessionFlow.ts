@@ -15,8 +15,6 @@ export function useNewSessionFlow({ navigate, replaceTab, openTab, currentTermin
   // A session created from this tab becomes the selected one, and when it
   // came from a draft tab, it takes that tab's slot.
   const pendingDraft = useRef<string | null>(null)
-  // A create that leaves you where you are (a new channel's setup task): no navigation, no tab.
-  const stayDraft = useRef<string | null>(null)
   // A send that failed (a worktree git wouldn't make): the draft stays, and says why.
   const [createError, setCreateError] = useState<{ draftId: string; message: string } | null>(null)
   // …and while one is being made in a new worktree, which step it's on.
@@ -45,15 +43,10 @@ export function useNewSessionFlow({ navigate, replaceTab, openTab, currentTermin
         const d = pendingDraft.current
         pendingDraft.current = null
         setCreateStep(null)
-        // Junior's DM opens where it lives, at home, never in a tab.
+        // Junior's DM opens where it lives, at home, never in a tab; a channel's chat on its channel's page.
         if (s.kind === 'dm') {
           if (d) draftStore.remove(d)
-          navigate('/junior')
-          return
-        }
-        if (d && d === stayDraft.current) {
-          stayDraft.current = null
-          draftStore.remove(d)
+          navigate(s.channel ? `/channel/${s.channel}` : '/junior')
           return
         }
         if (d) {
@@ -74,5 +67,5 @@ export function useNewSessionFlow({ navigate, replaceTab, openTab, currentTermin
     if (currentDraftId) openTab(draftKey(currentDraftId))
   }, [currentDraftId, openTab])
 
-  return { pendingDraft, stayDraft, createError, setCreateError, createStep }
+  return { pendingDraft, createError, setCreateError, createStep }
 }

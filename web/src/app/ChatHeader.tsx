@@ -12,6 +12,8 @@ import { SessionCost } from '../components/SessionCost.js'
 import { AgentsMenu } from '../components/Agents.js'
 import { ArtifactsMenu } from '../components/SessionArtifacts.js'
 import { usePersona } from '../junior.js'
+import { useChannels } from '../channels.js'
+import { ChannelSub } from '../components/ChannelPage.js'
 import { chatSide, useChatSide } from '../chatSide.js'
 import type { AgentRun } from '../agents.js'
 import { shownStatus } from '../sessionModes.js'
@@ -160,7 +162,9 @@ function TopBar({ current, chatHeaderRef, currentCheckout, newTerminalIn, agents
   return (
     <div id="chatHeader" ref={chatHeaderRef} className={`chTop${dm ? ' dm' : ''}${floating ? ' float' : ''}`}>
       {/* Floating, Junior's own chat: its tab already carries its face and name, so nothing repeats them here; About moves to the tools. */}
-      {dm && floating ? null : dm ? (
+      {dm && current.channel ? (
+        <ChannelWho slug={current.channel} on={side === 'agent'} onClick={about} />
+      ) : dm && floating ? null : dm ? (
         <button type="button" className={`chWho${side === 'agent' ? ' on' : ''}`} title={`About ${label}`} aria-label={`About ${label}`} onClick={about}>
           <JuniorFace size={36} motion="still" mood={mood} decorative />
           <span className="chNames">
@@ -418,5 +422,25 @@ function ChannelLink({ slug }: { slug: string }) {
     <a className="chChan" href={`#/channel/${encodeURIComponent(slug)}`} title={`In the #${slug} channel`}>
       #{slug}
     </a>
+  )
+}
+
+/** A channel's chat: its name and where it runs, in Junior's place; a click opens the channel's panel. */
+function ChannelWho({ slug, on, onClick }: { slug: string; on: boolean; onClick: () => void }) {
+  const channel = useChannels().channels?.find((c) => c.slug === slug)
+  return (
+    <button type="button" className={`chWho chanWho${on ? ' on' : ''}`} title={`About #${slug}`} aria-label={`About #${slug}`} onClick={onClick}>
+      <span className="chNames">
+        <span className="chName">
+          <span className="chanHash">#</span>
+          <b>{channel?.title ?? slug}</b>
+        </span>
+        {channel && (
+          <span className="chSub chanSub">
+            <ChannelSub channel={channel} />
+          </span>
+        )}
+      </span>
+    </button>
   )
 }

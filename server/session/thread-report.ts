@@ -14,7 +14,7 @@ import { isNothingNew, jobReplyReports } from '../../core/job/thread.js'
 import { broadcastSessionList } from '../ws/send.js'
 import { threadReportLine, threadReportSentence } from '../../core/junior/threads.js'
 import type { StoredSession } from '../../core/store/types.js'
-import { isJuniorDm } from '../../core/junior/dms.js'
+import { isChannelChat, isCoordinator } from '../../core/junior/dms.js'
 import { reportsToDm } from '../../core/junior/channels.js'
 import { errText } from '../errors.js'
 import { log } from '../log.js'
@@ -31,7 +31,7 @@ async function whoOf(rt: WorkspaceRuntime, row: StoredSession, label: string): P
 
 export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession, said: string): Promise<void> {
   const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
-  if (!parent || !isJuniorDm(parent)) return
+  if (!parent || !isCoordinator(parent)) return
   // A job's run with nothing to report wakes nobody: its run writes one quiet
   // line in the DM (server/jobs/thread-run.ts). Found nothing: the thread is put away.
   if (row.jobId && !jobReplyReports(said)) {
@@ -40,8 +40,9 @@ export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession,
     await noteWorkOp(rt, { sessionId: row.id, title: row.title, said: 'Nothing new.', at: Date.now() }).catch(() => {})
     return
   }
-  // A task in a channel posts up only when it needs the user or is blocked; the rest stays in the channel.
-  if (!reportsToDm(row, 'turn', needsYouIn(rt, row.id))) {
+  // A task in a channel posts up to Junior's DM only when it needs the user or is blocked; the rest stays in the channel.
+  // Its own channel's chat hears everything.
+  if (!isChannelChat(parent) && !reportsToDm(row, 'turn', needsYouIn(rt, row.id))) {
     await noteWorkOp(rt, { sessionId: row.id, title: row.title, said: threadReportSentence(said), at: Date.now() }).catch(() => {})
     return
   }
@@ -60,8 +61,8 @@ export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession,
 /** A thread started from a DM now waits on the user (a permission prompt or a question): the DM hears, once per wait. */
 export async function reportThreadBlocked(rt: WorkspaceRuntime, row: StoredSession, toolName: string, input: Record<string, unknown>, title?: string, description?: string): Promise<void> {
   const parent = row.startedBy ? rt.rows.get(row.startedBy) : undefined
-  if (!parent || !isJuniorDm(parent)) return
-  if (!reportsToDm(row, 'waiting')) return
+  if (!parent || !isCoordinator(parent)) return
+  if (!isChannelChat(parent) && !reportsToDm(row, 'waiting')) return
   const who = await whoOf(rt, row, rt.persona.name)
   await sessionNotice(rt, parent.id, `${who.replace(/,$/, '')} is waiting on you in "${row.title}".`, row.jobId ? row.id : undefined)
   queueThreadReport(rt, parent.id, { threadId: row.id, title: row.title, who, state: 'blocked', text: blockedText(toolName, input, title, description), at: Date.now() })

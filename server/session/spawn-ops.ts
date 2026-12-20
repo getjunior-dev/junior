@@ -12,6 +12,7 @@ import { renameSession } from '@anthropic-ai/claude-agent-sdk'
 import type { StoredSession } from '../../core/store/types.js'
 import type { Channel, Project } from '../../shared/protocol.js'
 import { readChannel } from '../channels.js'
+import { isChannelChat } from '../../core/junior/dms.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
 import { cleanSessionName, sameName } from '../../core/sessions/names.js'
 import type { WorkspaceRuntime } from '../workspace/runtime.js'
@@ -78,10 +79,10 @@ export async function startSessionsOp(rt: WorkspaceRuntime, parentId: string, sp
   const dup = names.find((n, i) => names.findIndex((m) => sameName(m, n)) !== i)
   if (dup) throw new Error(`the name "${dup}" is used twice`)
   for (const s of specs) if (!s.prompt.trim()) throw new Error(`"${s.name}" has no prompt`)
-  // Every channel named must exist, before any session does.
+  // Every channel named must exist, before any session does. A channel's chat starts its threads in that channel.
   const channels: (Channel | undefined)[] = []
   for (const s of specs) {
-    const slug = s.channel?.trim().replace(/^#/, '')
+    const slug = s.channel?.trim().replace(/^#/, '') || (isChannelChat(parent) ? parent.channel : undefined)
     if (!slug) {
       channels.push(undefined)
       continue

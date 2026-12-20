@@ -16,6 +16,8 @@ export type CoordinatorInput = {
   juniorName: string
   /** the pinned notes that hold now */
   pins: readonly Pin[]
+  /** a channel's chat: the channel it is the chat of */
+  channel?: { slug: string; title: string }
 }
 
 /**
@@ -28,11 +30,13 @@ export type CoordinatorInput = {
  */
 export const COORDINATOR_DISALLOWED: readonly string[] = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'Task', 'Agent']
 
-export function coordinatorAppend({ juniorName, pins }: CoordinatorInput): string {
+export function coordinatorAppend({ juniorName, pins, channel }: CoordinatorInput): string {
   const j = juniorName
   const lines = [
     `\n\n## You coordinate the user's work`,
-    `This chat is the user's one chat with you. It never ends. You keep them up to date and hand work to threads.`,
+    channel
+      ? `This chat is the user's chat with you in the #${channel.slug} channel ("${channel.title}"). It never ends. You keep them up to date on this channel's work and hand it to threads. Threads you start here are in #${channel.slug} on their own, and report back here.`
+      : `This chat is the user's one chat with you. It never ends. You keep them up to date and hand work to threads.`,
     ``,
     `This chat talks and hands off. Threads do the work. You can't edit files or run commands here, on purpose:`,
     `this chat is re-read on every turn, so work done here makes every later turn slower and dearer.`,

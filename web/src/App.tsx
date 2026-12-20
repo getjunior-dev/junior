@@ -70,13 +70,13 @@ import { isWorking } from './sessionModes.js'
 import { useTerminalActions } from './app/useTerminalActions.js'
 import { JuniorDmStart } from './components/JuniorDmStart.js'
 import { ChatSide } from './components/ChatSide.js'
-import { useChatSide } from './chatSide.js'
+import { chatSide, useChatSide } from './chatSide.js'
 import { composerDrafts } from './composerDrafts.js'
 import { UpdatePrompt } from './components/UpdatePrompt.js'
 import { FIRST_RUN_STEPS, FirstRun } from './components/FirstRun.js'
 import { useAccount } from './account.js'
 import { pendingSteps, useToured } from './firstRun.js'
-import { findDm } from '../../core/junior/dms.js'
+import { findChannelChat, findDm } from '../../core/junior/dms.js'
 import { juniorThreads } from '../../core/junior/threads.js'
 import { TeamRail, TeamSidebar, type SidebarPlace } from './components/TeamSidebar.js'
 import { ThreadSheet } from './components/ThreadSheet.js'
@@ -87,7 +87,7 @@ import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 import { ChannelDialog } from './components/ChannelDialog.js'
-import { ChannelPage, setupTitle } from './components/ChannelPage.js'
+import { ChannelChatSide, ChannelPage, useChannelSideOnce } from './components/ChannelPage.js'
 import { channelSetupBrief } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
 
@@ -95,6 +95,9 @@ import type { Channel } from '../../shared/protocol.js'
 const PR_REASONS = new Set(['your-pr', 'review-requested'])
 /** The band's menu reads a thread's own state; the sidebar adds what the day's needs point at. */
 const NO_NEEDS: ReadonlySet<string> = new Set()
+
+/** A channel's chat: its About tab is the channel's panel. */
+const openChannelSide = (id: string) => chatSide.set(id, 'agent')
 
 /** A place's tab: its own name and mark. */
 function placeTab(key: string): OpenTab | null {
@@ -133,7 +136,9 @@ export function App() {
   }, [dmView])
   // With Junior's DM in front, the session is the DM, once it has one.
   const dmShown = juniorDmShown ? findDm(sessions) : undefined
-  const currentId = route.page === 'session' ? route.id : (dmShown?.id ?? null)
+  // A channel's page is its chat once it has one (core/junior/dms.ts).
+  const channelChat = route.page === 'channel' ? findChannelChat(sessions, route.id) : undefined
+  const currentId = route.page === 'session' ? route.id : (dmShown?.id ?? channelChat?.id ?? null)
   const currentTerminalId = route.page === 'terminal' ? route.id : null
   const currentDraftId = route.page === 'draft' ? route.id : null
   const events = useEvents(currentId)
@@ -209,6 +214,8 @@ export function App() {
   // The chat's right sidebar (chatSide.ts): Artifacts or Background agents here; Browser is the pane above.
   const sideTabRaw = useChatSide(currentId)
   const sideTab = !mobile && sideTabRaw && sideTabRaw !== 'browser' ? sideTabRaw : null
+  // A channel's chat opens with the channel's panel (its About tab) the first time.
+  useChannelSideOnce(channelChat?.id, openChannelSide)
   // A narrow window can't hold the chats list, a chat and the browser at once: while
   // the pane shows, the list steps aside for display only (the saved setting stays),
   // and comes back when the pane closes, the window widens, or you ask for it.
@@ -312,7 +319,7 @@ export function App() {
     if (conn === 'connected' && wanted) void artifactStore.refresh()
   }, [conn, route.page, docKeys])
 
-  const { pendingDraft, stayDraft, createError, setCreateError, createStep } = useNewSessionFlow({ navigate, replaceTab, openTab, currentTerminalId, currentDraftId })
+  const { pendingDraft, createError, setCreateError, createStep } = useNewSessionFlow({ navigate, replaceTab, openTab, currentTerminalId, currentDraftId })
 
   // Replay the log whenever the selection changes (and after a reconnect);
   // a visited session gets a tab.
@@ -418,7 +425,7 @@ export function App() {
   const newFromKey = useCallback(() => newFromKeyRef.current(), [])
   useGlobalHotkeys({ route, navigate, newSession: newFromKey, newTerminal, terminalCwd, goTo, currentId, panelSize, setHelpOpen, setPaletteOpen, setFrictionOpen, setComposeSignal })
 
-  const { create, addJob, refineJob, dispatch, dispatchById, continueInMain } = useDispatchers({ navigate, pendingDraft, stayDraft, setCreateError, inbox, checkouts })
+  const { create, addJob, refineJob, dispatch, dispatchById, continueInMain } = useDispatchers({ navigate, pendingDraft, setCreateError, inbox, checkouts })
 
   // derived shell state
 
@@ -889,11 +896,10 @@ export function App() {
               <JobPage key={route.id} id={route.id} onNavigate={navigate} />
             ) : route.page === 'job-form' ? (
               <JobFormPage key={route.id ?? 'new'} id={route.id} onNavigate={navigate} />
-            ) : route.page === 'channel' ? (
+            ) : route.page === 'channel' && !channelChat ? (
               <ChannelPage
                 key={route.id}
                 slug={route.id}
-                sessions={sessions}
                 onNavigate={navigate}
                 onEdit={(c) => setChannelForm({ open: true, editing: c })}
                 onCreate={create}
@@ -921,7 +927,7 @@ export function App() {
               <>
                 <ChatHeader
                   current={current}
-                  onAbout={team && current.kind === 'dm' ? () => navigate('/junior/about') : undefined}
+                  onAbout={team && current.kind === 'dm' && !current.channel ? () => navigate('/junior/about') : undefined}
                   chatHeaderRef={chatHeaderRef}
                   currentCheckout={currentCheckout}
                   newTerminalIn={newTerminalIn}
@@ -989,6 +995,7 @@ export function App() {
                 <Composer
                   key={`composer-${current.id}`}
                   dm={current.kind === 'dm'}
+                  {...(current.kind === 'dm' && current.channel ? { placeholder: `Message ${persona.name} in #${current.channel}…` } : {})}
                   sessionId={current.id}
                   status={current.status}
                   cwd={current.cwd}
@@ -1020,7 +1027,9 @@ export function App() {
                 <ThreadSheet sessionId={sheetThread} onClose={() => setSheetThread(null)} onFull={() => navigate(sheetThread)} onNavigate={navigate} />
               )}
               {browserOpen && !sheetThread && <BrowserPane key={current.id} tabKey={current.id} onTerminal={currentCheckout ? () => newTerminalIn(currentCheckout.id) : undefined} />}
-              {sideTab && <ChatSide session={current} tab={sideTab} agents={agents} openAgent={openAgent} showAgent={showAgent} onNavigate={navigate} onPin={pin} newTerminalIn={newTerminalIn} />}
+              {sideTab === 'agent' && channelChat?.channel ? (
+                <ChannelChatSide slug={channelChat.channel} onEdit={(c) => setChannelForm({ open: true, editing: c })} onNavigate={navigate} onClose={() => chatSide.set(channelChat.id, null)} />
+              ) : sideTab && <ChatSide session={current} tab={sideTab} agents={agents} openAgent={openAgent} showAgent={showAgent} onNavigate={navigate} onPin={pin} newTerminalIn={newTerminalIn} />}
               {wf.sideRun && (
                 <WorkflowSide
                   sessionId={current.id}
@@ -1052,11 +1061,10 @@ export function App() {
         onClose={() => setChannelForm((f) => ({ ...f, open: false }))}
         onCreated={(c) => navigate(`/channel/${c.slug}`)}
         onContinue={(c) => {
-          // The rest (sharper instructions, a repo, routines) is a task in the channel itself, not Junior's DM:
-          // you land on the channel page and the setup task is there. It runs in the channel's project.
-          navigate(`/channel/${c.slug}`)
+          // The rest (sharper instructions, a repo, routines) is talked through in the channel's own chat, not
+          // Junior's DM: its first message is the setup ask, and you land on the channel's page.
           const d = draftStore.create({ channel: c.slug })
-          create(d.id, { title: setupTitle(c.slug), cwd: '', channel: c.slug, firstMessage: channelSetupBrief(c) }, false, { stay: true })
+          create(d.id, { title: `#${c.slug}`, cwd: '', channel: c.slug, firstMessage: channelSetupBrief(c) }, true)
         }}
       />
 

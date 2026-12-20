@@ -1,13 +1,21 @@
 /* Channels (.docs/v0.20.md decision 6): the channel page and the channel form. Tokens only; hairlines, no shadows;
    orange only for a task that needs you. */
 
-/* the page: the homepage (work) beside the side panel (what Junior knows here) */
+/* the page: the channel's chat (App.tsx) or, before its first message, this start view; the side panel beside either */
 .chanLayout { flex: 1; min-height: 0; display: flex; }
-.chanPage .inner { max-width: 760px; }
-.chanHead { align-items: flex-start; }
-.chanSideToggle { margin-left: auto; flex: none; color: var(--ash); }
-.chanSideToggle.on { color: var(--ink); background: var(--elev); }
-.chanSetup { margin-bottom: 10px; }
+.chanStart { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px 40px calc(28px + 12vh); }
+.chanStart > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+.chanStart .chatComposer { width: 100%; }
+.chanStartHead .chanSub { margin-top: 6px; }
+.chanHint { text-align: center; }
+.chanHash { color: var(--ash); margin-right: 4px; }
+.chanSub .mono { font-family: var(--mono); font-size: 0.9231rem; color: var(--body); }
+.chanErrs { color: var(--yellow); }
+.chanGone { color: var(--mute); }
+
+/* a channel's chat: its name in Junior's place in the header */
+.chWho.chanWho .chName { font-size: 1.1rem; }
+.chWho.chanWho .chSub { font-size: 0.8462rem; }
 
 .chanSide { width: 320px; max-width: 45%; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--hair); background: var(--card); }
 .chanSide .csHead { height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--hair); }
@@ -20,9 +28,6 @@
 .chanSub .mono { font-family: var(--mono); font-size: 0.9231rem; color: var(--body); }
 .chanErrs { color: var(--yellow); }
 .chanGone { color: var(--mute); }
-.chanCompose { margin: 6px 0 26px; }
-.chanCompose .chatComposer { width: 100%; }
-.chanCompose .composeError, .chanCompose .composeNote { margin: 6px 0 0; }
 
 .chanSec { margin: 0 0 26px; min-width: 0; }
 .chanH {
@@ -101,10 +106,9 @@
 
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .chanLayout { flex-direction: column; overflow-y: auto; }
-  .chanLayout > .page { flex: none; overflow: visible; }
+  .chanStart { flex: none; overflow: visible; padding: 20px 16px; }
   .chanSide { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--hair); }
   .chanSideBody { overflow: visible; }
-  .chanHead { flex-wrap: nowrap; }
   .chanFileX { opacity: 1; }
   .uiDialog.chanDialog { width: auto; }
 }
