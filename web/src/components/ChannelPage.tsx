@@ -11,8 +11,8 @@
  * there.
  */
 import * as Collapsible from '@radix-ui/react-collapsible'
-import { ChevronRight, FileText, Paperclip, Pencil, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarClock, ChevronRight, FileCode, FileImage, FileText, FolderGit2, ListChecks, NotebookPen, Paperclip, Pencil, Plus, ScrollText, X } from 'lucide-react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
 import type { Channel, Project, ProjectsResponse } from '../../../shared/protocol.js'
 import { fileSize } from '../attachments.js'
@@ -143,11 +143,13 @@ export function ChannelIntro({ slug }: { slug: string }) {
 }
 
 /**
- * The side panel: the channel's tasks by state, then what Junior knows there
- * (instructions, files, its notes) and its routines. `onClose` when it can be hidden.
+ * The side panel (a channel chat's About tab): the channel's tasks, then what Junior knows
+ * there, each a section with its own head (icon, name, count, one action) between hairlines.
+ * An empty section is one short line or the one thing to do about it, never a paragraph.
  */
 export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel: Channel; onEdit: () => void; onNavigate: (hash: string) => void; onClose?: () => void }) {
   const who = usePersona().name
+  const project = useChannelProject(channel)
   const sessions = useSessions()
   const needing = useNeeding()
   const [now, setNow] = useState(() => Date.now())
@@ -157,62 +159,134 @@ export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel:
   }, [])
   const groups = useMemo(() => taskGroups(sessions.filter((s) => s.channel === channel.slug), needing, now), [sessions, channel.slug, needing, now])
   const total = GROUPS.reduce((n, [k]) => n + groups[k].length, 0)
+  const notes = useMemo(() => noteRows(channel.notes), [channel.notes])
+  const picker = useRef<HTMLInputElement>(null)
   return (
     <aside className="chanSide" aria-label={`About #${channel.slug}`}>
-      <div className="csHead">
-        <span className="t">About</span>
-        <button type="button" className="btn sm chanEdit" onClick={onEdit}>
-          <Pencil size={12} aria-hidden="true" /> Edit
-        </button>
-        {onClose && (
-          <button type="button" className="iconBtn" title="Hide the sidebar (⌘⌥B)" aria-label="Hide the sidebar" onClick={onClose}>
-            <X size={14} aria-hidden="true" />
-          </button>
+      <div className="csHead chanSideHead">
+        <span className="chanSideName">
+          <span className="chanHash">#</span>
+          {channel.slug}
+        </span>
+        {project && (
+          <span className="chanProj mono" title={`Tasks here run in ${project.name}`}>
+            <FolderGit2 size={11} aria-hidden="true" />
+            {project.name}
+          </span>
         )}
+        <span className="chanSideTools">
+          <button type="button" className="iconBtn" title="Edit channel" aria-label="Edit channel" onClick={onEdit}>
+            <Pencil size={14} aria-hidden="true" />
+          </button>
+          {onClose && (
+            <button type="button" className="iconBtn" title="Hide the sidebar (⌘⌥B)" aria-label="Hide the sidebar" onClick={onClose}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </span>
       </div>
       <div className="chanSideBody">
-        <section className="chanSec" aria-label="Tasks">
-          <h2 className="chanH">
-            Tasks <span className="chanN">{total}</span>
-          </h2>
-          {total === 0 && <p className="chanEmpty">None yet. Ask {who} in this chat; it hands real work to tasks, and they show here.</p>}
-          {GROUPS.map(([key, label, state]) =>
-            groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null,
+        <Section icon={<ListChecks size={14} />} title="Tasks" count={total}>
+          {total === 0 ? (
+            <p className="chanNone">No tasks yet. Work {who} hands off here shows up here.</p>
+          ) : (
+            GROUPS.map(([key, label, state]) => (groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null))
           )}
-        </section>
+        </Section>
 
-        <section className="chanSec" aria-label="Instructions">
-          <h2 className="chanH">Instructions</h2>
-          <Instructions text={channel.instructions} path={channel.path} who={who} />
-        </section>
+        <Section icon={<ScrollText size={14} />} title="Instructions" action={channel.instructions.trim() ? { label: 'Edit', onClick: onEdit } : undefined}>
+          {channel.instructions.trim() ? (
+            <Instructions text={channel.instructions} />
+          ) : (
+            <button type="button" className="chanCta" onClick={onEdit}>
+              <Plus size={13} aria-hidden="true" /> Write instructions
+              <span className="chanCtaHint">what this channel is for, and how work here is done</span>
+            </button>
+          )}
+        </Section>
 
-        <section className="chanSec" aria-label="Files">
-          <h2 className="chanH">
-            Files <span className="chanN">{channel.files.length}</span>
-          </h2>
-          <Files channel={channel} who={who} />
-        </section>
+        <Section icon={<Paperclip size={14} />} title="Files" count={channel.files.length} action={channel.files.length ? { label: 'Add', onClick: () => picker.current?.click() } : undefined}>
+          <Files channel={channel} picker={picker} />
+        </Section>
 
-        <section className="chanSec" aria-label="Notes">
-          <h2 className="chanH">Notes</h2>
-          {channel.notes.trim() ? (
-            <div className="chanNotes">
-              <Markdown text={channel.notes.replace(/^# .*\n+/, '')} />
+        <Section icon={<NotebookPen size={14} />} title="Notes" count={notes.rows.length || undefined}>
+          {notes.rows.length ? (
+            <ul className="chanNoteList">
+              {notes.rows.map((n, i) => (
+                <li key={i}>
+                  <span className="chanNoteT">{inlineCode(n.text)}</span>
+                  {n.day && <span className="chanNoteD mono">{n.day}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : notes.raw ? (
+            <div className="chanNotesMd">
+              <Markdown text={notes.raw} />
             </div>
           ) : (
-            <p className="chanEmpty">{who} keeps notes here as it works in this channel: conventions, gotchas, where things live.</p>
+            <p className="chanNone">{who} writes down what it learns here.</p>
           )}
-        </section>
+        </Section>
 
         {/* Phase 5 builds routines; until then this spot says where they come from. */}
-        <section className="chanSec chanRoutines" aria-label="Routines">
-          <h2 className="chanH">Routines</h2>
-          <p className="chanEmpty">Routines are set up by asking {who}: tell it what to check and when, and it runs here on that schedule. Coming soon.</p>
-        </section>
+        <Section icon={<CalendarClock size={14} />} title="Routines" badge="Soon">
+          <p className="chanNone">Ask {who} in this chat to check something on a schedule.</p>
+        </Section>
       </div>
     </aside>
   )
 }
+
+/** One section of the panel: its head (icon, name, count, a badge or one action), then its body. */
+function Section({
+  icon,
+  title,
+  count,
+  badge,
+  action,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  count?: number
+  badge?: string
+  action?: { label: string; onClick: () => void }
+  children: ReactNode
+}) {
+  return (
+    <section className="chanSec" aria-label={title}>
+      <h2 className="chanSecHead">
+        <span className="chanSecIcon" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="chanSecTitle">{title}</span>
+        {count != null && <span className="chanSecN mono">{count}</span>}
+        {badge && <span className="chanBadge">{badge}</span>}
+        {action && (
+          <button type="button" className="chanSecAct" onClick={action.onClick}>
+            {action.label}
+          </button>
+        )}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+/** notes.md as rows: `- 2026-12-17 · text` lines, newest first; anything else stays markdown. */
+function noteRows(md: string): { rows: { day?: string; text: string }[]; raw: string } {
+  const body = md.replace(/^# .*\n+/, '').trim()
+  const lines = body.split('\n').filter((l) => l.trim())
+  const rows = lines.map((l) => /^-\s+(?:(\d{4}-\d{2}-\d{2})\s+·\s+)?(.+)$/.exec(l.trim()))
+  if (!lines.length || rows.some((m) => !m)) return { rows: [], raw: body }
+  return { rows: rows.map((m) => ({ ...(m![1] ? { day: shortDay(m![1]) } : {}), text: m![2] })).reverse(), raw: '' }
+}
+
+/** A note's `backticks` as code; the rest stays plain text. */
+const inlineCode = (text: string): ReactNode[] => text.split(/(`[^`]+`)/).map((p, i) => (p.startsWith('`') && p.endsWith('`') && p.length > 2 ? <code key={i}>{p.slice(1, -1)}</code> : p))
+
+/** 2026-12-17 → Dec 17 */
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 function TaskList({ label, state, rows, onOpen }: { label: string; state: ThreadState; rows: readonly Thread[]; onOpen: (id: string) => void }) {
   return (
@@ -235,10 +309,9 @@ function TaskList({ label, state, rows, onOpen }: { label: string; state: Thread
 }
 
 /** The instructions, folded to a preview; the whole text opens in place. */
-function Instructions({ text, path, who }: { text: string; path: string; who: string }) {
+function Instructions({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
-  if (!text.trim()) return <p className="chanEmpty">None yet. Edit the channel, or ask {who} to write them.</p>
-  const long = text.split('\n').length > 8 || text.length > 600
+  const long = text.split('\n').length > 8 || text.length > 500
   return (
     <Collapsible.Root open={open || !long} onOpenChange={setOpen}>
       <div className={`chanInst${!open && long ? ' folded' : ''}`}>
@@ -252,16 +325,23 @@ function Instructions({ text, path, who }: { text: string; path: string; who: st
           </button>
         </Collapsible.Trigger>
       )}
-      <p className="chanPath mono" title={path}>
-        <FileText size={11} aria-hidden="true" /> channel.md
-      </p>
     </Collapsible.Root>
   )
 }
 
-/** The channel's files: drop or pick to add, × to take one off. */
-function Files({ channel, who }: { channel: Channel; who: string }) {
-  const picker = useRef<HTMLInputElement>(null)
+/** A file's icon: images and code look like what they are. */
+function FileIcon({ name }: { name: string }) {
+  const ext = name.split('.').pop()?.toLowerCase() ?? ''
+  const Icon = /^(png|jpe?g|gif|webp|svg)$/.test(ext) ? FileImage : /^(ts|tsx|js|jsx|json|py|go|rs|sh|sql|ya?ml|toml)$/.test(ext) ? FileCode : FileText
+  return (
+    <span className="chanFileTile" aria-hidden="true">
+      <Icon size={13} />
+    </span>
+  )
+}
+
+/** The channel's files: drop anywhere on the section or pick to add, × to take one off. */
+function Files({ channel, picker }: { channel: Channel; picker: RefObject<HTMLInputElement | null> }) {
   const [busy, setBusy] = useState(0)
   const [err, setErr] = useState<string | null>(null)
   const [drag, setDrag] = useState(false)
@@ -296,10 +376,9 @@ function Files({ channel, who }: { channel: Channel; who: string }) {
         void add(e.dataTransfer.files)
       }}
     >
-      {channel.files.length === 0 && <p className="chanEmpty">No files. {who} lists them to every task here and reads one when it needs it.</p>}
       {channel.files.map((f) => (
         <div key={f.name} className="chanFile">
-          <FileText size={12} className="chanFileIcon" aria-hidden="true" />
+          <FileIcon name={f.name} />
           <span className="chanFileName" title={f.path}>
             {f.name}
           </span>
@@ -315,10 +394,12 @@ function Files({ channel, who }: { channel: Channel; who: string }) {
           </button>
         </div>
       ))}
-      <button type="button" className="chanAdd" onClick={() => picker.current?.click()} disabled={busy > 0}>
-        <Paperclip size={13} aria-hidden="true" />
-        {busy > 0 ? 'Adding…' : 'Add files, or drop them here'}
-      </button>
+      {(channel.files.length === 0 || busy > 0 || drag) && (
+        <button type="button" className="chanCta" onClick={() => picker.current?.click()} disabled={busy > 0}>
+          <Plus size={13} aria-hidden="true" /> {busy > 0 ? 'Adding…' : drag ? 'Drop to add' : 'Add files'}
+          {busy === 0 && !drag && <span className="chanCtaHint">or drop them here; every task here can read them</span>}
+        </button>
+      )}
       <input
         ref={picker}
         type="file"
