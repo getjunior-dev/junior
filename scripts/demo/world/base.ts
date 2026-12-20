@@ -23,6 +23,8 @@ export const ID = {
     juniorDm: '0d3e5a1c-4b7e-4f0a-9c2e-1a6f00000006',
     babysit482: '0d3e5a1c-4b7e-4f0a-9c2e-1a6f00000007',
     review477: '0d3e5a1c-4b7e-4f0a-9c2e-1a6f00000008',
+    // the #billing channel's chat
+    billingChat: '0d3e5a1c-4b7e-4f0a-9c2e-1a6f00000009',
   },
   job: {
     prSweep: '6a0b1f2e-0000-4c1d-8e7f-000000000001',

@@ -134,6 +134,7 @@ export function sessions(root: string): DemoSession[] {
     {
       id: ID.s.paginate,
       channel: 'billing',
+      startedBy: ID.s.billingChat,
       title: 'Paginate GET /v2/invoices',
       started: 14 * MIN,
       itemId: ID.item.paginate,
@@ -243,6 +244,26 @@ export function sessions(root: string): DemoSession[] {
           say: '`a91f0c2` added fuzzy matching with `ILIKE \'%term%\'`, which can\'t use the btree index on `name`. Every search now seq-scans `customers`. A `pg_trgm` GIN index fixes it without changing behavior:\n\n```sql\nCREATE INDEX CONCURRENTLY customers_name_trgm ON customers USING gin (name gin_trgm_ops);\n```',
         },
         { done: { turns: 2, cost: 0.05 } },
+      ],
+    },
+    // The #billing channel's chat: a question answered from the channel's notes, then a task handed out in the channel.
+    {
+      id: ID.s.billingChat,
+      title: '#billing',
+      kind: 'dm',
+      channel: 'billing',
+      started: 30 * MIN,
+      steps: [
+        { user: 'How do we retry Stripe webhooks again?' },
+        { say: 'Backoff of 1m, 5m, then 30m, and the handler is idempotent on `event.id`. It is in the channel notes and `stripe-webhooks.md`.' },
+        { user: 'GET /v2/invoices times out for big customers. Paginate it.' },
+        { say: 'Reading it back: cursor pagination on GET /v2/invoices, same response shape. The PR waits for your review.' },
+        {
+          tool: 'mcp__junior__start_session',
+          input: { sessions: [{ name: 'paginate-invoices', title: 'Paginate GET /v2/invoices', prompt: '"GET /v2/invoices times out for big customers. Paginate it."' }] },
+          out: JSON.stringify({ started: [{ id: ID.s.paginate, name: 'paginate-invoices', title: 'Paginate GET /v2/invoices', channel: 'billing' }], next: 'message_session to follow up' }),
+        },
+        { done: { turns: 2, cost: 0.03 } },
       ],
     },
     // Junior's one chat: a standing fact pinned, then two tasks handed to agents as threads.
