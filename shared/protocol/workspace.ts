@@ -56,7 +56,28 @@ export type WorkspaceProvider = {
   /** config-dir backend: where that login lives, and the one-time login command */
   configDir?: string
   loginCommand?: string
+  /** whether its program is on this Mac (Claude is bundled), and how Junior would install it */
+  install?: AgentInstall
 }
+
+/**
+ * An agent's own program on this Mac. Claude comes inside Junior; Codex,
+ * Gemini CLI and Grok Build are installed from Settings → Providers.
+ */
+export type AgentInstall = {
+  installed: boolean
+  /** Claude: shipped inside Junior, nothing to install */
+  bundled?: boolean
+  /** where the program was found */
+  path?: string
+  /** what Install runs */
+  command?: string
+  /** the agent's own docs */
+  docs?: string
+}
+
+/** POST /api/providers/install: install an agent's program. */
+export type ProviderInstallResponse = { ok: true; install: AgentInstall } | { ok: false; error: string }
 
 /** One plan window, "5-hour", "Weekly", a spend cap, as a share used. */
 export type ProviderLimit = {
@@ -152,6 +173,6 @@ export type SessionKind = 'chat' | 'job-run' | 'brief' | 'goal' | 'task' | 'dm'
  * The coding agent a session runs on, fixed for its life. Chats can pick;
  * jobs, briefs and team workers are always `claude`.
  */
-export const PROVIDER_IDS = ['claude', 'codex'] as const
+export const PROVIDER_IDS = ['claude', 'codex', 'gemini', 'grok'] as const
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 export const isProviderId = (v: unknown): v is ProviderId => PROVIDER_IDS.includes(v as ProviderId)

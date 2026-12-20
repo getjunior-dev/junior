@@ -15,6 +15,8 @@ import os from 'node:os'
 import path from 'node:path'
 import type { EffortLevel, PermissionMode, ProviderLimit } from '../../shared/protocol.js'
 import { codexModels, createCodexMapper, toolCallsOf, unwrapShell, type CodexMapper } from './codex-events.js'
+import { EventQueue } from './event-queue.js'
+import { requireAgentBinary } from './install.js'
 import type { AccountStatus, AgentSession, PermissionResult, PermissionUpdate, Provider, ProviderEvent, SpawnEnv, ToolApprovalContext, UserTurn } from './types.js'
 
 const CODEX_API_KEY_VAR = 'OPENAI_API_KEY'
@@ -42,7 +44,7 @@ class CodexClient {
   onExit: (err: Error | null) => void = () => {}
 
   constructor(cwd: string, env: SpawnEnv) {
-    this.proc = spawn('codex', ['app-server'], { cwd, env: env ?? process.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    this.proc = spawn(requireAgentBinary('codex', 'Codex'), ['app-server'], { cwd, env: env ?? process.env, stdio: ['pipe', 'pipe', 'pipe'] })
     this.proc.stdout.setEncoding('utf8')
     this.proc.stdout.on('data', (chunk: string) => this.read(chunk))
     this.proc.stderr.setEncoding('utf8')
@@ -180,37 +182,6 @@ function snapshotLimits(snap: RateSnapshot, prefix: string): ProviderLimit[] {
 function recentTokens(buckets: Array<{ startDate: string; tokens: number }> | null | undefined, days: number, now = Date.now()): number {
   const since = new Date(now - (days - 1) * 86_400_000).toISOString().slice(0, 10)
   return (buckets ?? []).reduce((sum, b) => (b.startDate >= since ? sum + Number(b.tokens) : sum), 0)
-}
-
-/** Events out, pushed as the subprocess talks; fails the reader when it dies. */
-class EventQueue implements AsyncIterable<ProviderEvent> {
-  private items: ProviderEvent[] = []
-  private waiters: Array<{ resolve: (r: IteratorResult<ProviderEvent>) => void; reject: (e: Error) => void }> = []
-  private ended = false
-  private error: Error | null = null
-
-  push(ev: ProviderEvent) {
-    const w = this.waiters.shift()
-    if (w) w.resolve({ value: ev, done: false })
-    else this.items.push(ev)
-  }
-
-  end(err: Error | null = null) {
-    if (this.ended) return
-    this.ended = true
-    this.error = err
-    for (const w of this.waiters.splice(0)) (err ? w.reject(err) : w.resolve({ value: undefined, done: true }))
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<ProviderEvent> {
-    return {
-      next: () => {
-        if (this.items.length) return Promise.resolve({ value: this.items.shift()!, done: false })
-        if (this.ended) return this.error ? Promise.reject(this.error) : Promise.resolve({ value: undefined, done: true })
-        return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }))
-      },
-    }
-  }
 }
 
 /**

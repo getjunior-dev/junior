@@ -40,6 +40,8 @@ type Props = {
 const AUTH_LABEL: Record<ProviderId, Record<WorkspaceAuthBackend, string>> = {
   claude: { inherit: 'your Claude login', 'api-key': 'an API key', 'config-dir': "this workspace's own Claude login" },
   codex: { inherit: 'your Codex login', 'api-key': 'an OpenAI API key', 'config-dir': "this workspace's own Codex login" },
+  gemini: { inherit: 'your Gemini login', 'api-key': 'a Gemini API key', 'config-dir': "this workspace's own Gemini login" },
+  grok: { inherit: 'your Grok login', 'api-key': 'an xAI API key', 'config-dir': "this workspace's own Grok login" },
 }
 
 export function ModelPopover({

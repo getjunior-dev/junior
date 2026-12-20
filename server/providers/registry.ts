@@ -4,9 +4,11 @@
  */
 import { claude } from './claude.js'
 import { codex } from './codex.js'
+import { gemini } from './gemini.js'
+import { grok } from './grok.js'
 import type { Provider, ProviderId } from './types.js'
 
-const PROVIDERS: Record<ProviderId, Provider> = { claude, codex }
+const PROVIDERS: Record<ProviderId, Provider> = { claude, codex, gemini, grok }
 
 /** What a workspace from before providers runs on. */
 export const DEFAULT_PROVIDER: ProviderId = 'claude'

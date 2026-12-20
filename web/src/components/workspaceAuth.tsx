@@ -84,9 +84,58 @@ const CODEX_AUTH_CARDS: AuthCard[] = [
   },
 ]
 
-export const PROVIDER_AUTH_CARDS: Record<ProviderId, AuthCard[]> = { claude: AUTH_CARDS, codex: CODEX_AUTH_CARDS }
+/** Gemini CLI's: a Google login, a Gemini API key, or a home of its own. */
+const GEMINI_AUTH_CARDS: AuthCard[] = [
+  {
+    backend: 'inherit',
+    icon: Laptop,
+    title: 'Use my existing Gemini login',
+    body: 'Whatever signing in to `gemini` set up on this machine (~/.gemini) — your Google account and its MCP servers.',
+  },
+  {
+    backend: 'api-key',
+    icon: KeyRound,
+    title: 'Gemini API key',
+    body: 'Billed to this key from Google AI Studio, per token.',
+  },
+  {
+    backend: 'config-dir',
+    icon: UserRound,
+    title: 'Separate Google login',
+    body: 'Its own Gemini home and its own Google account. Needs a one-time login in your terminal.',
+  },
+]
 
-const KEY_PLACEHOLDER: Record<ProviderId, string> = { claude: 'sk-ant-…', codex: 'sk-…' }
+/** Grok Build's: a Grok login, an xAI API key, or a home of its own. */
+const GROK_AUTH_CARDS: AuthCard[] = [
+  {
+    backend: 'inherit',
+    icon: Laptop,
+    title: 'Use my existing Grok login',
+    body: 'Whatever `grok login` set up on this machine (~/.grok) — your Grok plan and its MCP servers.',
+  },
+  {
+    backend: 'api-key',
+    icon: KeyRound,
+    title: 'xAI API key',
+    body: 'Billed to this key from console.x.ai, per token. Grok uses it over any browser login.',
+  },
+  {
+    backend: 'config-dir',
+    icon: UserRound,
+    title: 'Separate Grok login',
+    body: 'Its own Grok home and its own plan. Needs a one-time login in your terminal.',
+  },
+]
+
+export const PROVIDER_AUTH_CARDS: Record<ProviderId, AuthCard[]> = {
+  claude: AUTH_CARDS,
+  codex: CODEX_AUTH_CARDS,
+  gemini: GEMINI_AUTH_CARDS,
+  grok: GROK_AUTH_CARDS,
+}
+
+const KEY_PLACEHOLDER: Record<ProviderId, string> = { claude: 'sk-ant-…', codex: 'sk-…', gemini: 'AIza…', grok: 'xai-…' }
 
 export const authTitle = (backend: WorkspaceAuthBackend, provider: ProviderId = 'claude'): string =>
   PROVIDER_AUTH_CARDS[provider].find((c) => c.backend === backend)?.title ?? backend
