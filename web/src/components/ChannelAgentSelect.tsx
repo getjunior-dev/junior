@@ -30,15 +30,20 @@ export function parseAgentValue(v: string): { provider: ProviderId; model: strin
 /** One agent's group: its default, then its models. Its own component so each runs its own models hook. */
 function AgentGroup({ provider, current }: { provider: ProviderId; current: string }) {
   const { pickable, status } = useProviderModels(provider, current || undefined)
-  const models: ModelOption[] = current && !pickable.some((m) => m.id === current) ? [...pickable, { id: current, name: current, description: '', efforts: [] }] : pickable
-  const name = provider === 'codex' ? 'ChatGPT · Codex' : PROVIDER_LABEL[provider]
+  // Claude lists its own "Default" row: that row is the agent's default here, not a second one.
+  const ownDefault = pickable.find((m) => m.id === 'default')
+  const listed = pickable.filter((m) => m !== ownDefault)
+  const models: ModelOption[] = current && !listed.some((m) => m.id === current) ? [...listed, { id: current, name: current, description: '', efforts: [] }] : listed
+  const group = provider === 'codex' ? 'ChatGPT · Codex' : PROVIDER_LABEL[provider]
+  // Each row says its agent too: the closed select shows the picked row alone.
+  const name = provider === 'codex' ? 'ChatGPT' : PROVIDER_LABEL[provider]
   return (
     <SelectGroup>
       <SelectLabel>
-        {name} <span className="chAgentVendor">{PROVIDER_VENDOR[provider]}</span>
+        {group} <span className="chAgentVendor">{PROVIDER_VENDOR[provider]}</span>
       </SelectLabel>
       <SelectItem value={agentValue(provider, undefined)} description={status === 'loading' && !models.length ? 'loading models…' : status === 'error' && !models.length ? 'models unavailable: is it signed in?' : undefined}>
-        {name} · default model
+        {name} · {ownDefault?.name ?? 'default model'}
       </SelectItem>
       {models.map((m) => (
         <SelectItem key={m.id} value={agentValue(provider, m.id)}>
