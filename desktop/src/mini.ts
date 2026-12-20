@@ -97,6 +97,8 @@ function createWindow(): BrowserWindow {
   // On whichever Space you are in, over full-screen apps too. skipTransformProcessType: without it
   // Electron turns the whole app into a menu-bar-only one and Junior loses its Dock icon.
   if (mac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  // A click anywhere outside it (another app, the desktop, any screen) puts it away, like Esc. The feed stays.
+  w.on('blur', () => hideMini())
   w.webContents.on('will-navigate', (e) => e.preventDefault())
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   w.webContents.on('did-start-loading', () => {
