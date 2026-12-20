@@ -83,6 +83,7 @@ import { ThreadSheet } from './components/ThreadSheet.js'
 import { ThreadOpenContext } from './components/ThreadCards.js'
 import { JuniorNeedsDock } from './components/JuniorNeedsDock.js'
 import { JuniorAgentPage } from './components/JuniorAgentPage.js'
+import { JuniorSide } from './components/JuniorSide.js'
 import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
@@ -918,7 +919,7 @@ export function App() {
               <>
                 <ChatHeader
                   current={current}
-                  onAbout={team && current.kind === 'dm' && !current.channel ? () => navigate('/junior/about') : undefined}
+                  onAbout={team && current.kind === 'dm' && !current.channel ? () => chatSide.toggle(current.id, 'agent') : undefined}
                   chatHeaderRef={chatHeaderRef}
                   currentCheckout={currentCheckout}
                   newTerminalIn={newTerminalIn}
@@ -1020,6 +1021,8 @@ export function App() {
               {browserOpen && !sheetThread && <BrowserPane key={current.id} tabKey={current.id} onTerminal={currentCheckout ? () => newTerminalIn(currentCheckout.id) : undefined} />}
               {sideTab === 'agent' && channelChat?.channel ? (
                 <ChannelChatSide slug={channelChat.channel} onEdit={(c) => setChannelForm({ open: true, editing: c })} onNavigate={navigate} onClose={() => chatSide.set(channelChat.id, null)} />
+              ) : sideTab === 'agent' && current.kind === 'dm' && !current.channel ? (
+                <JuniorSide onNavigate={navigate} onAsk={(text) => sendMessage(text)} onClose={() => chatSide.set(current.id, null)} />
               ) : sideTab && <ChatSide session={current} tab={sideTab} agents={agents} openAgent={openAgent} showAgent={showAgent} onNavigate={navigate} onPin={pin} newTerminalIn={newTerminalIn} />}
               {wf.sideRun && (
                 <WorkflowSide
