@@ -11,7 +11,9 @@
 import { renameSession } from '@anthropic-ai/claude-agent-sdk'
 import type { StoredSession } from '../../core/store/types.js'
 import type { Channel, Project } from '../../shared/protocol.js'
-import { readChannel } from '../channels.js'
+import { channelAgent, readChannel } from '../channels.js'
+import { providerFor } from '../providers/registry.js'
+import { isConnected } from '../workspaces.js'
 import { isChannelChat } from '../../core/junior/dms.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
 import { cleanSessionName, sameName } from '../../core/sessions/names.js'
@@ -134,12 +136,19 @@ async function startOne(
     checkout = await makeWorktree(rt, project, spec.worktree.trim())
   }
   const title = spec.title?.trim() || name
-  // A thread runs like the chat that started it: same model, effort and fast mode.
-  const row = await createSession(rt, title, checkout?.path ?? channelProject?.path ?? parent.cwd, parent.model, parent.effort, parent.provider === 'claude' && parent.fastMode === true, chatPermissionMode('claude'), {
+  // A thread runs like the chat that started it: same agent, model, effort and fast mode.
+  // In a channel it runs on the channel's agent and model instead: every task and thread there does.
+  const agent = channel ? channelAgent(channel) : { provider: parent.provider, model: parent.model }
+  if (agent.provider !== 'claude' && !isConnected(rt.meta, agent.provider)) throw new Error(`${providerFor(agent.provider).label} isn't connected in this workspace`)
+  const sameAgent = agent.provider === parent.provider
+  const model = agent.model ?? (sameAgent ? parent.model : null)
+  const effort = sameAgent && model === parent.model ? parent.effort : null
+  const row = await createSession(rt, title, checkout?.path ?? channelProject?.path ?? parent.cwd, model, effort, agent.provider === 'claude' && sameAgent && parent.fastMode === true, chatPermissionMode(agent.provider), {
     spawn: false,
+    provider: agent.provider,
+    planning: spec.mode === 'plan' && agent.provider === 'claude',
     projectId: channelProject?.id ?? parent.projectId,
     ...(checkout ? { checkoutId: checkout.id } : {}),
-    planning: spec.mode === 'plan',
     name,
     startedBy: parent.id,
     ...(channel ? { channel: channel.slug } : {}),

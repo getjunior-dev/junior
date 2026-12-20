@@ -24,7 +24,7 @@ import { scheduleOf } from '../../core/job/schedule.js'
 import { settleRunStatus } from '../../core/job/run-guard.js'
 import { isNothingNew, jobReplyReports, jobRunLine, jobThreadTitle, type JobRunMark } from '../../core/job/thread.js'
 import { safeWhen } from '../../core/sources/slack.js'
-import { readChannel } from '../channels.js'
+import { channelAgent, readChannel } from '../channels.js'
 import { VERSION } from '../config.js'
 import { errText } from '../errors.js'
 import { errResult, okResult } from '../junior-mcp.js'
@@ -123,12 +123,15 @@ export async function runJobThread(
   let timer: NodeJS.Timeout | undefined
   try {
     // Its channel's chat, else Junior's DM: the one there is, else a new one, as opening it from the sidebar would make.
+    // A channel's chat runs on the channel's agent, as opening it would make it; the run's own thread stays on Claude (its tools and fence are Claude's).
+    const chatAgent = job.channel ? channelAgent(await readChannel(rt, job.channel)) : channelAgent(null)
     const dm =
       homeChat(rt, job) ??
-      (await createSession(rt, job.channel ? `#${job.channel}` : rt.persona.name, project.path, null, null, false, chatPermissionMode('claude'), {
+      (await createSession(rt, job.channel ? `#${job.channel}` : rt.persona.name, project.path, chatAgent.model, null, false, chatPermissionMode(chatAgent.provider), {
         kind: 'dm',
         spawn: false,
         projectId: project.id,
+        ...(chatAgent.provider !== 'claude' ? { provider: chatAgent.provider } : {}),
         ...(job.channel ? { channel: job.channel } : {}),
       }))
     dmId = dm.id

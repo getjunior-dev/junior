@@ -32,7 +32,7 @@ import { checkModelChoice } from '../workspace/probes.js'
 import { rewindFilesOp } from '../session/rewind-ops.js'
 import { recipeFirstMessage } from '../jobs/ops.js'
 import { setThreadDone } from '../session/task-ops.js'
-import { readChannel } from '../channels.js'
+import { channelAgent, readChannel } from '../channels.js'
 
 export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void {
   const url = new URL(req.url ?? '/ws', `http://localhost:${PORT}`)
@@ -82,13 +82,26 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
               if (text || msg.images?.length) void (await getOrRevive(rt, existing.id))?.sendUserMessage(text ?? '', msg.images, msg.mentions, msg.via ? { via: msg.via } : {})
               break
             }
-            // A DM runs on Claude and belongs to Junior, not to a work item.
+            // Junior's DM runs on Claude and belongs to Junior, not to a work item. A channel's chat runs on the channel's agent (below).
             msg.provider = 'claude'
             msg.itemId = undefined
           }
           // A task or chat in a channel: the channel must exist, and it runs in the channel's project when no folder was picked.
           const channel = msg.channel ? await readChannel(rt, msg.channel) : null
           if (msg.channel && !channel) throw new Error(`no channel #${msg.channel}`)
+          // ...and on the channel's agent and model: every chat, task and thread in it does, whatever the composer had picked.
+          if (channel) {
+            const agent = channelAgent(channel)
+            if (agent.provider !== 'claude' && !isConnected(rt.meta, agent.provider))
+              throw new Error(`#${channel.slug} runs on ${providerFor(agent.provider).label}, which isn't connected in this workspace — connect it in Settings → Providers`)
+            const sameAgent = (msg.provider ?? 'claude') === agent.provider
+            msg.provider = agent.provider
+            if (agent.model) msg.model = agent.model
+            else if (!sameAgent) {
+              msg.model = undefined
+              msg.effort = undefined
+            }
+          }
           if (channel?.project && !msg.checkoutId && !msg.worktree && !msg.cwd && !msg.projectId) msg.projectId = channel.project
           // A checkout names both the folder and the project; it must still be there.
           let checkout = msg.checkoutId ? rt.checkouts.get(msg.checkoutId) : undefined
