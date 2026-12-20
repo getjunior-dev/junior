@@ -68,18 +68,30 @@ export function ChannelSub({ channel }: { channel: Channel }) {
 /** Channels whose chat this page already asked for, so a re-render can't ask twice. */
 const asked = new Set<string>()
 
+/** How long the page waits for the chat before it says something is wrong. */
+const SLOW_MS = 5000
+
 /**
  * A channel with no chat yet: the page asks for one (empty, nothing sent), and from then on
- * the channel's page is that chat (App.tsx). Until it arrives, the page is blank.
+ * the channel's page is that chat (App.tsx). Until it arrives the page says so; if it doesn't
+ * come within a few seconds, the page says why it might not have, with a retry.
  */
 export function ChannelPage({ slug }: { slug: string }) {
   const { channels, error } = useChannels()
   const channel = channels?.find((c) => c.slug === slug) ?? null
+  const [slow, setSlow] = useState(false)
+  const ask = (s: string) => {
+    asked.add(s)
+    setSlow(false)
+    store.send({ type: 'create_session', title: `#${s}`, cwd: '', dm: true, channel: s })
+  }
   useEffect(() => {
-    if (!channel || asked.has(channel.slug)) return
-    asked.add(channel.slug)
-    store.send({ type: 'create_session', title: `#${channel.slug}`, cwd: '', dm: true, channel: channel.slug })
+    if (channel && !asked.has(channel.slug)) ask(channel.slug)
   }, [channel])
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS)
+    return () => clearTimeout(t)
+  }, [slow])
 
   if (channels && !channel)
     return (
@@ -89,7 +101,26 @@ export function ChannelPage({ slug }: { slug: string }) {
         </div>
       </div>
     )
-  return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
+  if (!channel) return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
+  return (
+    <div className="page chanPage">
+      <div className="inner chanOpening">
+        <ChannelIntro slug={slug} />
+        {slow ? (
+          <div className="chanStuck" role="alert">
+            <p className="chanEmpty">
+              This channel's chat hasn't opened. If Junior was just updated, its server may still run the old version: restart it, then try again.
+            </p>
+            <button type="button" className="btn sm" onClick={() => ask(channel.slug)}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p className="chanEmpty">Opening the chat…</p>
+        )}
+      </div>
+    </div>
+  )
 }
 
 /** The top of a channel's chat: what the channel is, like the first line of a Slack channel. */
