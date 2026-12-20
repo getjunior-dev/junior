@@ -178,3 +178,27 @@ test('sidebar counts: open tasks per channel, and an orange dot when one needs y
   assert.deepEqual(counts.get('docs-site'), { open: 1, needsYou: false })
   assert.equal(counts.size, 2)
 })
+
+test('channel.md: the agent and model a channel runs on round-trip; Claude stays out of the file', async () => {
+  const { parseChannelFile, serializeChannelFile, channelAgent } = await import('../server/channels.js')
+  const spec = { title: 'Gemini lab', created: '2026-12-21', provider: 'gemini' as const, model: 'gemini-2.5-pro', instructions: 'Try things.' }
+  const text = serializeChannelFile(spec)
+  assert.match(text, /\nprovider: gemini\nmodel: gemini-2\.5-pro\n/)
+  const back = parseChannelFile('gemini-lab', text)
+  assert.deepEqual(back.errors, [])
+  assert.deepEqual(back.spec, spec)
+  assert.deepEqual(channelAgent(back.spec), { provider: 'gemini', model: 'gemini-2.5-pro' })
+
+  // claude is the default: written by hand it reads back as no provider at all
+  const claude = parseChannelFile('x', '---\ntitle: X\nprovider: claude\nmodel: opus\n---\n')
+  assert.deepEqual(claude.errors, [])
+  assert.equal(claude.spec.provider, undefined)
+  assert.deepEqual(channelAgent(claude.spec), { provider: 'claude', model: 'opus' })
+  assert.doesNotMatch(serializeChannelFile({ title: 'X', created: '', provider: 'claude', instructions: '' }), /provider/)
+
+  // an agent Junior doesn't know is listed, and the channel loads on Claude
+  const bad = parseChannelFile('y', '---\ntitle: Y\nprovider: llama\n---\n')
+  assert.ok(bad.errors.some((e) => e.includes('provider "llama"')))
+  assert.deepEqual(channelAgent(bad.spec), { provider: 'claude', model: null })
+  assert.deepEqual(channelAgent(null), { provider: 'claude', model: null })
+})

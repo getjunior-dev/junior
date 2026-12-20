@@ -701,6 +701,8 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           instructions: z.string().describe('markdown: what this channel is for and how tasks in it should be done'),
           project: z.string().optional().describe('the project (id or name) its tasks run in; leave out for the default'),
           color: z.string().optional().describe('its colour, #rrggbb, when the user names one: the # and your face in its chat take it'),
+          provider: z.enum(['claude', 'codex', 'gemini', 'grok']).optional().describe('the agent its chat, tasks and threads run on: claude (default), codex (ChatGPT models), gemini or grok (Grok Build). Only one connected in Settings → Providers'),
+          model: z.string().optional().describe("that agent's model id, when the user names one; leave out for the agent's default"),
         },
         async (args) => {
           try {
@@ -713,13 +715,15 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       ),
       tool(
         'update_channel',
-        "Change a channel's name, instructions, project or colour. The instructions you pass replace the old ones whole: read them with list_channels first and keep what still holds.",
+        "Change a channel's name, instructions, project, colour, or the agent and model its tasks run on. The instructions you pass replace the old ones whole: read them with list_channels first and keep what still holds.",
         {
           slug: z.string().describe('the channel\'s slug'),
           title: z.string().optional(),
           instructions: z.string().optional().describe('the WHOLE new instructions, markdown'),
           project: z.string().optional().describe('a project id or name; "" for none'),
           color: z.string().optional().describe('its colour, #rrggbb; "" for none'),
+          provider: z.enum(['', 'claude', 'codex', 'gemini', 'grok']).optional().describe('the agent its new tasks run on; "" or claude for Claude'),
+          model: z.string().optional().describe('that agent\'s model id; "" for its default'),
         },
         async (args) => {
           try {
