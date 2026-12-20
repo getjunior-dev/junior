@@ -20,6 +20,11 @@ import { invalidateInbox } from '../ws/send.js'
 import { deliverSendBack, dispatchAction } from './actions-send.js'
 import { protectedEdit, protectedReason } from '../../core/work/contract-apply.js'
 import { readRepoContract } from '../repo-contract.js'
+import os from 'node:os'
+import path from 'node:path'
+import { vouchCommand, type VouchScope } from '../../core/actions/vouch.js'
+import { workspaceDir } from '../workspaces.js'
+import { sessionNotice } from './notice.js'
 
 // One policy (core/actions/policy.ts): in a chat, a job run or a task run, a send goes out on its own and is recorded (a Sent card, a
 // line in Junior's log). Only a call that destroys work waits for the user:
@@ -135,6 +140,16 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
     }
     if (v.verdict === 'local') return { allow: true }
     if (v.verdict === 'send') return sentWithoutAsking(taskRun)
+    // Junior's own mess (core/actions/vouch.ts): a scratch folder, build cache, a worktree it made. It clears it without asking you.
+    // A routine's shell stays fenced to reads.
+    if (v.verdict === 'destroys' && row.kind !== 'job-run') {
+      const j = vouchCommand(command, vouchScope(rt, row))
+      if (j.ok) {
+        log('info', 'actions', `Junior allowed a command: ${j.why}`, { session: row.id, workspace: rt.meta.id })
+        void sessionNotice(rt, row.id, `${rt.persona.name} let this run without asking you: ${j.why}.`).catch(() => {})
+        return { allow: true, sure: `${rt.persona.name} allowed it: ${j.why}.` }
+      }
+    }
     const why = v.verdict === 'destroys' ? `This command ${v.why}` : 'Only the shell knows what this command runs'
     if (watched) return { allow: false, ask: true, reason: `${why}, so it needs your OK.` }
     // A job's shell is fenced to reads, and a held command needs the folder it ran in: refuse it.
@@ -163,6 +178,17 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
     if (watched) return { allow: false, ask: true, reason: `${waits.why}, so it needs your OK.` }
   }
   return holdForUser(rt, row, toolName, args, waits.sorted, ctx)
+}
+
+/** What counts as Junior's own to throw away, for this session: the temp dirs and the workspace's worktrees. */
+export function vouchScope(rt: WorkspaceRuntime, row: StoredSession): VouchScope {
+  const tmp = os.tmpdir()
+  return {
+    cwd: row.cwd,
+    scratch: [...new Set(['/tmp', '/private/tmp', tmp, tmp.startsWith('/var/') ? `/private${tmp}` : tmp])],
+    owned: [path.join(workspaceDir(rt.meta.id), 'worktrees')],
+    home: os.homedir(),
+  }
 }
 
 /** A send the policy lets out on its own: the record says so (core/actions/track.ts allowedBy). */

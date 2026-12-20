@@ -95,6 +95,8 @@ export class LiveSession {
       toolName: string
       /** The SDK's own "don't ask again" rules, replayed on `allow_always`. */
       suggestions: PermissionUpdate[]
+      /** why it asks, as the card says it */
+      description?: string
       resolve: (r: PermissionResult) => void
     }
   >()
@@ -679,7 +681,7 @@ export class LiveSession {
     const id = randomUUID()
     const suggestions = opts.suggestions ?? []
     return new Promise<PermissionResult>((resolve) => {
-      this.pendingPermissions.set(id, { input: toolInput, toolName, suggestions, resolve })
+      this.pendingPermissions.set(id, { input: toolInput, toolName, suggestions, ...(opts.description ? { description: opts.description } : {}), resolve })
       if (this.pendingPermissions.size === 1) {
         broadcastSessionList(this.rt)
         // A thread started from a DM now waits on the user: the DM hears, once per wait.
@@ -709,7 +711,16 @@ export class LiveSession {
     })
   }
 
-  resolvePermission(id: string, behavior: PermissionBehavior, answers?: QuestionAnswers) {
+  /** The oldest prompt still waiting here, for Junior to read and answer (server/session/spawn-ops.ts answerThreadOp). */
+  firstPending(): { id: string; toolName: string; input: Record<string, unknown>; description?: string } | null {
+    const first = this.pendingPermissions.entries().next().value
+    if (!first) return null
+    const [id, p] = first
+    return { id, toolName: p.toolName, input: p.input, ...(p.description ? { description: p.description } : {}) }
+  }
+
+  /** `by`: Junior answered for the user, and why (core/junior/answer-prompt.ts). */
+  resolvePermission(id: string, behavior: PermissionBehavior, answers?: QuestionAnswers, by?: { name: string; why: string }) {
     const pending = this.pendingPermissions.get(id)
     if (!pending) return
     this.pendingPermissions.delete(id)
@@ -717,7 +728,14 @@ export class LiveSession {
     this.turnWatch.heard(Date.now())
     if (this.pendingPermissions.size === 0) broadcastSessionList(this.rt)
     if (pending.toolName === 'ExitPlanMode') {
-      if (behavior === 'deny') pending.resolve({ behavior: 'deny', message: 'The user wants to keep planning. Wait for what they say should change, then revise the plan.' })
+      if (behavior === 'deny') {
+        pending.resolve({
+          behavior: 'deny',
+          message: by
+            ? `The user, through ${by.name}, wants to keep planning: ${by.why} Revise the plan for that.`
+            : 'The user wants to keep planning. Wait for what they say should change, then revise the plan.',
+        })
+      }
       else {
         // Out of plan mode, back to the session's own level, in the same answer, so nothing runs in between.
         const back = this.row.permissionMode ?? 'default'
@@ -726,7 +744,7 @@ export class LiveSession {
         void this.planApproved(typeof pending.input.plan === 'string' ? pending.input.plan : '')
       }
     } else if (behavior === 'deny') {
-      pending.resolve({ behavior: 'deny', message: 'Denied by the user in the junior web UI.' })
+      pending.resolve({ behavior: 'deny', message: by ? `Denied by ${by.name}, for the user: ${by.why}` : 'Denied by the user in the junior web UI.' })
     } else if (answers) {
       // AskUserQuestion: the picked labels ride back in on the tool's input,
       // which is where the tool reads the user's answer from.
@@ -749,7 +767,7 @@ export class LiveSession {
           : {}),
       })
     }
-    this.emit({ kind: 'permission_resolved', id, behavior, ...(answers ? { answers } : {}) }, true)
+    this.emit({ kind: 'permission_resolved', id, behavior, ...(answers ? { answers } : {}), ...(by ? { by: 'junior' as const, why: by.why } : {}) }, true)
   }
 
   /** Plan mode on or off, for the next turn on. Returns false when the subprocess can't switch (it is revived instead). */

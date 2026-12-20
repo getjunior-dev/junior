@@ -21,7 +21,8 @@ import { recentWork, WORKLOG_KEEP_DAYS, worklogLine } from '../core/junior/workl
 import { worklogFor } from './worklog-ops.js'
 import { forgetOp, memoryForPrompt, rememberOp } from './memory-ops.js'
 import { MEMORY_MAX_BYTES, memoryLine } from '../core/junior/memory.js'
-import { messageSessionOp, sessionByName, sessionReport, startedBy, startSessionsOp } from './session/spawn-ops.js'
+import { isCoordinator } from '../core/junior/dms.js'
+import { answerThreadOp, messageSessionOp, sessionByName, sessionReport, startedBy, startSessionsOp } from './session/spawn-ops.js'
 import { MAX_FORWARDED } from './attachments.js'
 import { setThreadBlocked } from './session/task-ops.js'
 import { channelNoteOp, createChannelOp, listChannels, updateChannelOp } from './channels.js'
@@ -44,6 +45,9 @@ const ATTACHMENTS_ARG = z
  * what the session publishes to the session, so the model never has to pass it.
  */
 export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
+  // Junior's own chats (its DM, a channel's chat) answer threads for the user.
+  const self = sessionId ? rt.rows?.get(sessionId) : undefined
+  const answersThreads = !!self && isCoordinator(self)
   return createSdkMcpServer({
     name: 'junior',
     version: VERSION,
@@ -769,6 +773,30 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           }
         },
       ),
+      ...(answersThreads
+        ? [
+            tool(
+              'answer_thread',
+              "Answer what a thread waits on, for the user: allow or deny a permission prompt, approve a plan (allow) or send it back (deny), or answer a question (answer, with answers). Read it first with read_session: its `waiting` has the command, the plan or the questions with their options. When the user tells you to (\"allow it\", \"approve the plan\", \"tell it to use Postgres\"), do it. On your own, when a thread's report woke you, you may only answer a question, and only when the user already decided it (your memory, a pin, this chat): say which in why. A permission or a plan stays the user's: tell them in one line what it asks and what you recommend.",
+              {
+                name: z.string().describe("the thread's session name"),
+                answer: z.enum(['allow', 'deny', 'answer']).describe('allow: grant the permission or approve the plan; deny: refuse it, send the plan back, or skip the question; answer: answer the question'),
+                answers: z.record(z.string(), z.string()).optional().describe('for answer: each question\'s exact text → the option label picked (several labels joined with ", " for multi-select), or the user\'s own words'),
+                why: z.string().describe('one line the user sees on the card: "you said allow it", or for a plan sent back, what should change'),
+              },
+              async (args) => {
+                if (!sessionId) return errResult('answer_thread needs a chat session')
+                try {
+                  const r = await answerThreadOp(rt, sessionId, args)
+                  const did = r.kind === 'question' ? (r.behavior === 'deny' ? 'skipped the question' : 'answered') : r.kind === 'plan' ? (r.behavior === 'deny' ? 'sent the plan back' : 'approved the plan') : r.behavior === 'deny' ? 'denied it' : 'allowed it'
+                  return okResult(`ok: ${did} in "${r.thread.name ?? r.thread.title}". It carries on; read_session later to see where it stands.`)
+                } catch (err) {
+                  return errResult(errText(err))
+                }
+              },
+            ),
+          ]
+        : []),
       tool(
         'read_session',
         'Where a chat session stands, by its name: working, waiting on the user, idle or error, and the last thing it said.',

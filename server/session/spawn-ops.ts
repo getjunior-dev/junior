@@ -14,7 +14,7 @@ import type { Channel, Project } from '../../shared/protocol.js'
 import { channelAgent, readChannel } from '../channels.js'
 import { providerFor } from '../providers/registry.js'
 import { isConnected } from '../workspaces.js'
-import { isChannelChat } from '../../core/junior/dms.js'
+import { isChannelChat, isCoordinator } from '../../core/junior/dms.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
 import { cleanSessionName, sameName } from '../../core/sessions/names.js'
 import type { WorkspaceRuntime } from '../workspace/runtime.js'
@@ -25,7 +25,9 @@ import { checkoutById, mainCheckout, makeWorktree } from './checkouts.js'
 import { copyForwardedFiles, readForwarded, type ForwardedAttachments } from '../attachments.js'
 import { lastReplyText } from './mentions.js'
 import { createSession, getOrRevive } from './sessions.js'
-import { checkAnswer } from './thread-wake.js'
+import { checkAnswer, inReportTurn } from './thread-wake.js'
+import { judgeAnswer, promptKind, waitingDetail, type PromptAnswer } from '../../core/junior/answer-prompt.js'
+import type { QuestionAnswers } from '../../shared/protocol.js'
 
 /** At most this many sessions in one start_session call. */
 export const MAX_STARTED_PER_CALL = 6
@@ -185,6 +187,42 @@ export async function messageSessionOp(rt: WorkspaceRuntime, fromId: string, nam
   return target
 }
 
+/**
+ * Junior answers what a thread waits on, for the user (core/junior/answer-prompt.ts):
+ * allow or deny a permission, approve a plan or send it back, answer a question.
+ * Only Junior's chats (its DM, a channel's chat) do this. In a report turn,
+ * where the user said nothing, it may only answer a question.
+ */
+export async function answerThreadOp(
+  rt: WorkspaceRuntime,
+  fromId: string,
+  args: { name: string; answer: PromptAnswer; answers?: QuestionAnswers; why: string },
+): Promise<{ thread: StoredSession; kind: string; behavior: string }> {
+  const from = rt.rows.get(fromId)
+  if (!from) throw new Error('unknown session')
+  if (!isCoordinator(from)) throw new Error("Only Junior's chat answers for the user.")
+  const target = sessionByName(rt, args.name)
+  if (!target) throw new Error(`no session is named "${args.name}"`)
+  const why = args.why.trim()
+  if (!why) throw new Error('Say why, in one line: it shows on the card the user sees.')
+  const live = rt.live.get(target.id)
+  const waiting = live?.firstPending()
+  if (!live || !waiting) throw new Error(`"${args.name}" isn't waiting on anything`)
+  const onItsOwn = inReportTurn(rt, fromId)
+  // On its own, only the threads it started: their reports are what woke it.
+  if (onItsOwn && target.startedBy !== fromId) throw new Error("You didn't start that thread: ask the user.")
+  const v = judgeAnswer(waiting, args.answer, args.answers, onItsOwn)
+  if (!v.ok) throw new Error(v.why)
+  const kind = promptKind(waiting)
+  live.resolvePermission(waiting.id, v.behavior, v.answers, { name: rt.persona.name, why })
+  log('info', 'junior', `${rt.persona.name} answered a ${kind} in "${target.title}" (${v.behavior}${onItsOwn ? ', on its own' : ", on the user's word"}): ${why}`, {
+    session: target.id,
+    from: fromId,
+    workspace: rt.meta.id,
+  })
+  return { thread: target, kind, behavior: v.behavior }
+}
+
 /** One session as a chat that started it reads it: where it stands and what it last said. */
 export async function sessionReport(rt: WorkspaceRuntime, row: StoredSession, withReply: boolean) {
   const l = rt.live.get(row.id)
@@ -195,6 +233,11 @@ export async function sessionReport(rt: WorkspaceRuntime, row: StoredSession, wi
     id: row.id,
     state,
     ...(l?.waiting && l.waitingOn ? { waitingOn: l.waitingOn } : {}),
+    // What it waits on, whole enough to answer: answer_thread takes it from here.
+    ...(() => {
+      const p = l?.firstPending()
+      return p ? { waiting: waitingDetail(p) } : {}
+    })(),
     cwd: row.cwd,
     ...(withReply ? { lastReply: (await lastReplyText(rt, row.id).catch(() => null)) ?? null } : {}),
   }

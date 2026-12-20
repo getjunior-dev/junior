@@ -99,6 +99,11 @@ export function dmTurnEnded(rt: WorkspaceRuntime, parentId: string): void {
   if (s.queue.get(parentId)?.length) schedule(rt, parentId)
 }
 
+/** The DM is in a report turn: a thread woke it, the user didn't speak. What it does now, it does on its own. */
+export function inReportTurn(rt: WorkspaceRuntime, dmId: string): boolean {
+  return !!states.get(rt)?.guards.get(dmId)?.turn
+}
+
 /** The DM `fromId` messages `targetId`: throws when the loop guard says no; an allowed auto-answer is counted. */
 export function checkAnswer(rt: WorkspaceRuntime, fromId: string, targetId: string): void {
   const g = states.get(rt)?.guards.get(fromId)

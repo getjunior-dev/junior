@@ -92,6 +92,10 @@ export type SessionEvent =
       behavior: PermissionBehavior | 'expired'
       /** What the user picked, when the prompt was an AskUserQuestion. */
       answers?: QuestionAnswers
+      /** Junior answered it for the user (core/junior/answer-prompt.ts): on their word, or a question on its own. */
+      by?: 'junior'
+      /** why Junior answered as it did, in its words */
+      why?: string
     }
 
 /** Who a relayed message is for: the subagent's Agent tool_use id, its agent id, and its label. */

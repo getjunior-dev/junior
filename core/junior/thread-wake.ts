@@ -146,7 +146,13 @@ export function wakeMessage(reports: readonly ThreadReport[], answerable: Readon
     return [
       `Thread "${r.title}" (${r.who}): ${state}.`,
       ...(r.state === 'done' ? [body ? `Its reply:\n${body}` : 'It said nothing.'] : []),
-      answerable.has(r.threadId) ? 'You may answer this thread yourself, once.' : 'Do not message this thread; only the user can answer it.',
+      r.state === 'blocked'
+        ? r.text.startsWith('a question')
+          ? 'If the user already decided this (your memory, a pin, this chat), answer it yourself with answer_thread and say which in why. Otherwise ask the user, with the answer you recommend.'
+          : "Only the user can grant this. Tell them in one line what it asks and what you recommend; when they say so, answer_thread does it."
+        : answerable.has(r.threadId)
+          ? 'You may answer this thread yourself, once.'
+          : 'Do not message this thread; only the user can answer it.',
     ].join('\n')
   })
   const rules = [
