@@ -404,12 +404,12 @@ function TaskGroup({
               false,
               <button
                 type="button"
-                className={`tsThread tsTask ${state}${t.blockedOn ? ' why' : ''}${fresh ? ' fresh' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
+                className={`tsThread tsTaskRow ${state}${t.blockedOn ? ' why' : ''}${fresh ? ' fresh' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
                 aria-current={active === t.id ? 'page' : undefined}
                 title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}${fresh ? ', new' : ''}`}
                 onClick={() => onOpen(t.id)}
               >
-                <span className="tsMark" aria-hidden="true" />
+                <span className="tsState" aria-hidden="true" />
                 {t.job && <Clock size={11} className="tsJob" aria-label="a routine's run" />}
                 <span className="tsTT">
                   <span className="tsTitle">{t.title}</span>

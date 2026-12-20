@@ -137,16 +137,16 @@
 
 /* tasks by state (.docs/v0.20.md): Working, Blocked, Ready to review, Done today. Only Needs you is orange.
    A task row lines up with a channel row: a 14px mark slot where the channel has its #, then the title. */
-.tsTask { height: 30px; font-size: 0.9286rem; }
-.tsMark { flex: none; position: relative; width: 14px; height: 14px; }
-.tsMark::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1px solid var(--stone); }
-.tsTask.working .tsMark::before { border: 0; background: var(--blue); animation: tsBlink 1.6s ease-in-out infinite; }
-.tsTask.blocked .tsMark::before { border-color: var(--yellow); }
-.tsTask.ready .tsMark::before { border-color: var(--blue); }
-.tsTask.ready.fresh .tsMark::before { background: var(--blue); }
-.tsTask.ready.fresh .tsTitle { color: var(--ink); font-weight: 500; }
-.tsTask.done .tsMark::before { border-color: var(--hair-strong); }
-@media (prefers-reduced-motion: reduce) { .tsTask.working .tsMark::before { animation: none; } }
+.tsTaskRow { height: 30px; font-size: 0.9286rem; }
+.tsState { flex: none; position: relative; width: 14px; height: 14px; }
+.tsState::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1px solid var(--stone); }
+.tsTaskRow.working .tsState::before { border: 0; background: var(--blue); animation: tsBlink 1.6s ease-in-out infinite; }
+.tsTaskRow.blocked .tsState::before { border-color: var(--yellow); }
+.tsTaskRow.ready .tsState::before { border-color: var(--blue); }
+.tsTaskRow.ready.fresh .tsState::before { background: var(--blue); }
+.tsTaskRow.ready.fresh .tsTitle { color: var(--ink); font-weight: 500; }
+.tsTaskRow.done .tsState::before { border-color: var(--hair-strong); }
+@media (prefers-reduced-motion: reduce) { .tsTaskRow.working .tsState::before { animation: none; } }
 .tsGroup .tsThread .tsJob { flex: none; color: var(--stone); }
 .tsTT { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tsTT .tsTitle { flex: none; }
