@@ -87,7 +87,7 @@ import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 import { ChannelDialog } from './components/ChannelDialog.js'
-import { ChannelChatSide, ChannelIntro, ChannelPage, useChannelSideOnce } from './components/ChannelPage.js'
+import { ChannelChatSide, ChannelIntro, ChannelPage } from './components/ChannelPage.js'
 import { channelSetupBrief } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
 
@@ -95,9 +95,6 @@ import type { Channel } from '../../shared/protocol.js'
 const PR_REASONS = new Set(['your-pr', 'review-requested'])
 /** The band's menu reads a thread's own state; the sidebar adds what the day's needs point at. */
 const NO_NEEDS: ReadonlySet<string> = new Set()
-
-/** A channel's chat: its About tab is the channel's panel. */
-const openChannelSide = (id: string) => chatSide.set(id, 'agent')
 
 /** A place's tab: its own name and mark. */
 function placeTab(key: string): OpenTab | null {
@@ -214,8 +211,6 @@ export function App() {
   // The chat's right sidebar (chatSide.ts): Artifacts or Background agents here; Browser is the pane above.
   const sideTabRaw = useChatSide(currentId)
   const sideTab = !mobile && sideTabRaw && sideTabRaw !== 'browser' ? sideTabRaw : null
-  // A channel's chat opens with the channel's panel (its About tab) the first time.
-  useChannelSideOnce(channelChat?.id, openChannelSide)
   // A narrow window can't hold the chats list, a chat and the browser at once: while
   // the pane shows, the list steps aside for display only (the saved setting stays),
   // and comes back when the pane closes, the window widens, or you ask for it.

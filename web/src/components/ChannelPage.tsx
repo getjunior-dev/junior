@@ -104,8 +104,8 @@ export function ChannelIntro({ slug }: { slug: string }) {
         {channel.title}
       </h2>
       <p className="chanEmpty">
-        This is your chat with {who} about {channel.title}: <ChannelSub channel={channel} />. {who} knows the instructions and files in the side panel, and hands real work to
-        tasks that report back here.
+        This is your chat with {who} about {channel.title}: <ChannelSub channel={channel} />. {who} knows this channel's instructions and files (ⓘ above), and hands real
+        work to tasks that report back here.
       </p>
     </div>
   )
@@ -308,19 +308,4 @@ export function ChannelChatSide({ slug, onEdit, onNavigate, onClose }: { slug: s
   const channel = useChannels().channels?.find((c) => c.slug === slug)
   if (!channel) return null
   return <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} onClose={onClose} />
-}
-
-/** A channel's chat opens with its About tab showing, once; after that the sidebar is the user's to hide. */
-export function useChannelSideOnce(sessionId: string | undefined, open: (id: string) => void): void {
-  useEffect(() => {
-    if (!sessionId) return
-    const key = `junior.chanSideSeen.${sessionId}`
-    try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, '1')
-    } catch {
-      return
-    }
-    open(sessionId)
-  }, [sessionId, open])
 }
