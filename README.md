@@ -7,6 +7,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-rules">The rules</a> ·
   <a href="#features">Features</a> ·
+  <a href="#your-agents">Agents</a> ·
   <a href="#fair-questions">FAQ</a> ·
   <a href="#development">Development</a> ·
   <a href="https://getjunior.dev">Website</a>
@@ -15,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/getjunior-dev/junior/releases/latest"><img src="https://img.shields.io/github/v/release/getjunior-dev/junior?label=release&color=a593f5&labelColor=16131f" alt="latest release"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20silicon%20%C2%B7%20Intel-f8f7fc?labelColor=16131f" alt="macOS, Apple silicon or Intel">
-  <img src="https://img.shields.io/badge/runs%20on-Claude%20Code%20%C2%B7%20Codex-cbbffa?labelColor=16131f" alt="runs on Claude Code and Codex">
+  <img src="https://img.shields.io/badge/runs%20on-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Gemini%20%C2%B7%20Grok%20Build-cbbffa?labelColor=16131f" alt="runs on Claude Code, Codex, Gemini and Grok Build">
   <a href="https://github.com/getjunior-dev/junior/commits/main"><img src="https://img.shields.io/github/last-commit/getjunior-dev/junior?color=f8f7fc&labelColor=16131f" alt="last commit"></a>
 </p>
 
@@ -53,7 +54,7 @@ You talk to Junior in one chat. Junior hands each task to one of its agents, suc
 
 - **Only what needs you.** GitHub, Slack, Linear and anything with an MCP server, in one ranked list. Each item says why it's there. People waiting go to the top.
 - **Junior takes the rest.** Junior fixes, retries and waits on CI. It drafts replies and runs your chores on a schedule. You approve what goes out.
-- **Your Mac, your plan.** Junior runs on your Mac, on the Claude Code or Codex plan you already pay for. No API keys to paste. No bill from us.
+- **Your Mac, your plan.** Junior runs on your Mac, on the Claude Code plan you already pay for. Chats can also run on ChatGPT (Codex), Gemini or Grok Build. No API keys to paste. No bill from us.
 
 Every row in the inbox belongs to you or to Junior.
 
@@ -120,9 +121,29 @@ The rest of the job. What happens between the inbox and the push.
 | **Replies** | Same answers, fewer keystrokes. Junior drafts them. They wait for your OK. |
 | **Briefs** | Never open a PR cold. Ask for a brief and start with the context. It reads the diff, the thread and the history, and says where to look first. |
 | **Log** | Every send waits on a card for your OK, word for word. The log shows what went out and who allowed it. |
-| **Sessions** | Full Claude Code chats, Codex chats too, and real terminals in the same workspace. Junior checks its UI work in a browser pane you can watch. |
+| **Sessions** | Full Claude Code chats, plus Codex, Gemini and Grok Build chats, and real terminals in the same workspace. Junior checks its UI work in a browser pane you can watch. |
+| **Channels** | A standing place for one area of work: its instructions, files, repo and notes. Pick the agent and model it runs on. Every task and thread in it uses them. |
 | **Receipts** | Every automated run is a session you can open. "Found nothing" means it looked and found nothing. |
 | **Workspaces** | Work and personal stay apart: separate inbox, routines, connectors and Claude login. |
+
+## Your agents
+
+**Claude Code runs Junior. Other agents can run your chats.** Install them from Settings → Providers, sign in, and their models join the picker.
+
+| Agent | Models | What runs on it | How it gets on your Mac |
+| --- | --- | --- | --- |
+| [Claude Code](https://claude.com/claude-code) | Claude | Everything: chats, channels, routines, briefs, teams | Comes with Junior |
+| [Codex](https://developers.openai.com/codex/cli) | ChatGPT | Chats and channels | Install in Settings → Providers |
+| [Gemini CLI](https://geminicli.com) | Gemini | Chats and channels | Install in Settings → Providers |
+| [Grok Build](https://x.ai/cli) | Grok | Chats and channels | Install in Settings → Providers |
+
+Grok Build is Cursor's CLI, renamed. If Cursor's `agent` command is on your Mac, Junior finds it.
+
+Each agent signs in its own way: your existing login, an API key, or a separate login per workspace.
+
+**Pick an agent per channel.** Make a channel and choose, say, Gemini 2.5 Pro. Its chat, tasks and threads all run on it. Change it later; tasks already started keep theirs.
+
+Routines and team workers stay on Claude Code. Junior checks each of their tool calls before it runs, and only Claude Code allows that today.
 
 ## Its face
 
@@ -159,7 +180,7 @@ Junior moves up a step only when you say so. It asks with its track record:
 
 ## Who it's for
 
-Senior and staff engineers, and tech leads who still write code. They use Claude Code or Codex every day, work on a Mac, and have teammates waiting on them.
+Senior and staff engineers, and tech leads who still write code. They use Claude Code every day, work on a Mac, and have teammates waiting on them.
 
 **Not for (yet):** teams that want a shared fleet of cloud agents, people who want AI to act without review, and anyone not on a Mac.
 
@@ -178,22 +199,22 @@ You can also approve a send in advance: one person, one kind of send. "Junior ma
 It asks before it pushes a branch. You're fine.
 
 **Is Junior its own AI model?**<br>
-No. Junior is Claude Code, or Codex for chats, running with your login. The name, the face and the rules are ours.
+No. Junior is Claude Code, running with your login. Chats and channels can also run on Codex, Gemini or Grok Build. The name, the face and the rules are ours.
 
 **Does it work while my Mac sleeps?**<br>
 No. Junior runs on your Mac and stops when it sleeps, like the rest of us. Junior starts again after a reboot. Scheduled routines that couldn't run are recorded as missed, not quietly dropped. Quitting the window doesn't stop it either. A LaunchAgent keeps the server up.
 
 **What do I need?**<br>
-A Mac, Apple silicon or Intel. Claude Code, installed and logged in. Codex works too, for chats. The full list is under [Install](#install).
+A Mac, Apple silicon or Intel. Claude Code, installed and logged in. Codex, Gemini and Grok Build work too, for chats and channels. The full list is under [Install](#install).
 
 **Which tools can it watch?**<br>
 GitHub and Slack out of the box. Linear, Sentry, Notion or anything with an MCP server comes in through a routine. You set up a routine by chatting with Junior. Details under [What feeds it](#what-feeds-it).
 
 **Where does my data live?**<br>
-On your Mac, under `~/.junior`. Junior holds no GitHub, Slack or Linear credentials; it uses the logins you already have. What you send to Claude, Codex or a connector still goes to that service. We won't pretend otherwise. More under [Privacy](#privacy).
+On your Mac, under `~/.junior`. Junior holds no GitHub, Slack or Linear credentials; it uses the logins you already have. What you send to Claude, Codex, Gemini, Grok or a connector still goes to that service. We won't pretend otherwise. More under [Privacy](#privacy).
 
 **What does it cost?**<br>
-Nothing. Junior is free and open source, under the MIT licence. Junior runs on your own Claude or Codex plan, and each session shows what it cost, in dollars.
+Nothing. Junior is free and open source, under the MIT licence. Junior runs on your own Claude plan. A chat on Codex, Gemini or Grok Build uses that plan instead.
 
 **Can it merge PRs?**<br>
 Not today. You merge. Later, for work you've trusted it with, and only when you say so.
@@ -206,7 +227,7 @@ The app isn't notarized by Apple yet, so a browser download would get blocked. T
 
 ## Install
 
-**Let Junior do the triage.** One line installs it. Free and open source, on the Claude Code or Codex plan you already pay for. No account, no card.
+**Let Junior do the triage.** One line installs it. Free and open source, on the Claude Code plan you already pay for. No account, no card.
 
 ```sh
 curl -fsSL https://getjunior.dev/install.sh | sh
@@ -220,7 +241,9 @@ Run the same line again to update. Junior.app brings its own Node, so there's no
 | [Claude Code](https://claude.com/claude-code), logged in | Junior, routines and briefs run on your login, not an API key |
 | `gh`, logged in | the GitHub source · optional |
 | claude.ai Slack connector | the Slack source · optional |
-| Codex, logged in | Codex chats · optional |
+| Codex, logged in | ChatGPT chats and channels · optional, install from Settings → Providers |
+| Gemini CLI, logged in | Gemini chats and channels · optional, install from Settings → Providers |
+| Grok Build (Cursor's CLI), logged in | Grok chats and channels · optional, install from Settings → Providers |
 
 The installer also puts `junior` and `junior-mcp` in `~/.local/bin`. The `junior` command is safe to run any time.
 
@@ -265,7 +288,7 @@ Settings → MCP shows the URL for the workspace you're in, and the one command 
 
 ## Privacy
 
-Everything runs on your Mac. Data lives in SQLite under `~/.junior`, one database per workspace. The server answers only this machine, unless you pair a phone from the top bar. Sources go through your `gh` login and your claude.ai connectors. Junior, routines and briefs spend your Claude or Codex plan, and the app shows what each one cost.
+Everything runs on your Mac. Data lives in SQLite under `~/.junior`, one database per workspace. The server answers only this machine, unless you pair a phone from the top bar. Sources go through your `gh` login and your claude.ai connectors. Junior, routines and briefs spend your Claude plan. Chats on Codex, Gemini or Grok Build spend theirs. The app shows what each one cost.
 
 ## Development
 
