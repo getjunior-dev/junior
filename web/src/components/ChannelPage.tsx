@@ -1,11 +1,12 @@
 /**
  * A channel's page (`#/channel/<slug>`, .docs/v0.20.md decision 6): a
- * standing context Junior works in. The box on top starts a task in it; then
- * its tasks by state, its instructions, files, the notes Junior keeps and the
- * spot where routines will live (Phase 5: set up by asking Junior).
+ * standing context Junior works in. The homepage is for work: the box on top
+ * starts a task in it, then its tasks by state. The side panel holds what
+ * Junior knows there: instructions, files, the notes it keeps and the spot
+ * where routines will live (Phase 5: set up by asking Junior).
  */
 import * as Collapsible from '@radix-ui/react-collapsible'
-import { ChevronRight, FileText, Paperclip, Pencil, X } from 'lucide-react'
+import { ChevronRight, FileText, PanelRight, Paperclip, Pencil, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
 import type { Channel, Project, ProjectsResponse, SessionSummary } from '../../../shared/protocol.js'
@@ -67,6 +68,7 @@ export function ChannelPage({
   }, [])
   const groups = useMemo(() => taskGroups(sessions.filter((s) => s.channel === slug), needing, now), [sessions, slug, needing, now])
   const total = GROUPS.reduce((n, [k]) => n + groups[k].length, 0)
+  const [side, setSide] = useSidePanel(slug)
 
   if (!channels) return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
   if (!channel)
@@ -78,84 +80,137 @@ export function ChannelPage({
       </div>
     )
 
+  const setupOnly = total === 1 && [...groups.you, ...groups.working].some((t) => t.title === setupTitle(slug))
+
   return (
-    <div className="page chanPage">
-      <div className="inner">
-        <div className="pageHead chanHead">
-          <div>
-            <h1 className="display md">
-              <span className="chanHash">#</span>
-              {channel.title}
-            </h1>
-            <p className="sub chanSub">
-              <span className="mono">#{channel.slug}</span>
-              {project ? (
-                <>
-                  {' · runs in '}
-                  <span className="mono">{project.name}</span>
-                </>
-              ) : (
-                ' · runs in the default project'
-              )}
-            </p>
+    <div className="chanLayout">
+      <div className="page chanPage">
+        <div className="inner">
+          <div className="pageHead chanHead">
+            <div>
+              <h1 className="display md">
+                <span className="chanHash">#</span>
+                {channel.title}
+              </h1>
+              <p className="sub chanSub">
+                <span className="mono">#{channel.slug}</span>
+                {project ? (
+                  <>
+                    {' · runs in '}
+                    <span className="mono">{project.name}</span>
+                  </>
+                ) : (
+                  ' · runs in the default project'
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`iconBtn chanSideToggle${side ? ' on' : ''}`}
+              aria-pressed={side}
+              aria-label={side ? 'Hide the side panel' : 'Show the side panel'}
+              title={side ? 'Hide the side panel' : 'Show instructions, files and notes'}
+              onClick={() => setSide(!side)}
+            >
+              <PanelRight size={15} aria-hidden="true" />
+            </button>
           </div>
-          <button type="button" className="btn" onClick={() => onEdit(channel)}>
-            <Pencil size={13} aria-hidden="true" /> Edit
-          </button>
-        </div>
 
-        {channel.errors?.length ? (
-          <div className="notice chanErrs">
-            <b>channel.md</b> has {channel.errors.length === 1 ? 'a problem' : 'problems'}: {channel.errors.join('; ')}
-          </div>
-        ) : null}
+          {channel.errors?.length ? (
+            <div className="notice chanErrs">
+              <b>channel.md</b> has {channel.errors.length === 1 ? 'a problem' : 'problems'}: {channel.errors.join('; ')}
+            </div>
+          ) : null}
 
-        <ChannelComposer slug={slug} cwd={project?.path} who={persona.name} title={channel.title} onCreate={onCreate} createError={createError} createStep={createStep} />
+          <ChannelComposer slug={slug} cwd={project?.path} who={persona.name} title={channel.title} onCreate={onCreate} createError={createError} createStep={createStep} />
 
-        <section className="chanSec" aria-label="Tasks">
-          <h2 className="chanH">
-            Tasks <span className="chanN">{total}</span>
-          </h2>
-          {total === 0 && <p className="chanEmpty">No tasks here yet. Start one above, or ask {persona.name} in its chat.</p>}
-          {GROUPS.map(([key, label, state]) =>
-            groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null,
-          )}
-        </section>
-
-        <div className="chanGrid">
-          <section className="chanSec" aria-label="Instructions">
-            <h2 className="chanH">Instructions</h2>
-            <Instructions text={channel.instructions} path={channel.path} who={persona.name} />
-          </section>
-
-          <section className="chanSec" aria-label="Files">
+          <section className="chanSec" aria-label="Tasks">
             <h2 className="chanH">
-              Files <span className="chanN">{channel.files.length}</span>
+              Tasks <span className="chanN">{total}</span>
             </h2>
-            <Files channel={channel} who={persona.name} />
-          </section>
-
-          <section className="chanSec" aria-label="Notes">
-            <h2 className="chanH">Notes</h2>
-            {channel.notes.trim() ? (
-              <div className="chanNotes">
-                <Markdown text={channel.notes.replace(/^# .*\n+/, '')} />
-              </div>
-            ) : (
-              <p className="chanEmpty">{persona.name} keeps notes here as it works in this channel: conventions, gotchas, where things live.</p>
+            {total === 0 && <p className="chanEmpty">No tasks here yet. Start one above, or ask {persona.name} in its chat.</p>}
+            {setupOnly && <p className="chanEmpty chanSetup">{persona.name} is setting this up. Answer its questions in the task below.</p>}
+            {GROUPS.map(([key, label, state]) =>
+              groups[key].length ? <TaskList key={key} label={label} state={state} rows={groups[key]} onOpen={(id) => onNavigate(id)} /> : null,
             )}
-          </section>
-
-          {/* Phase 5 builds routines; until then this spot says where they come from. */}
-          <section className="chanSec chanRoutines" aria-label="Routines">
-            <h2 className="chanH">Routines</h2>
-            <p className="chanEmpty">
-              Routines are set up by asking {persona.name}: tell it what to check and when, and it runs here on that schedule. Coming soon.
-            </p>
           </section>
         </div>
       </div>
+      {side && <ChannelSide channel={channel} who={persona.name} onEdit={() => onEdit(channel)} onClose={() => setSide(false)} />}
     </div>
+  )
+}
+
+/** The title of the task that sets a new channel up ("Continue in chat" in the form). */
+export function setupTitle(slug: string): string {
+  return `Set up #${slug}`
+}
+
+/** Open or hidden, per channel; open until hidden once. */
+function useSidePanel(slug: string): [boolean, (open: boolean) => void] {
+  const key = `junior.chanSide.${slug}`
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const set = (o: boolean) => {
+    setOpen(o)
+    try {
+      localStorage.setItem(key, o ? '1' : '0')
+    } catch {
+      /* private mode: open/hidden lasts the visit */
+    }
+  }
+  return [open, set]
+}
+
+/** The side panel: what Junior knows in this channel (instructions, files, its notes) and its routines. */
+function ChannelSide({ channel, who, onEdit, onClose }: { channel: Channel; who: string; onEdit: () => void; onClose: () => void }) {
+  return (
+    <aside className="chanSide" aria-label="About this channel">
+      <div className="csHead">
+        <span className="t">About</span>
+        <button type="button" className="btn sm chanEdit" onClick={onEdit}>
+          <Pencil size={12} aria-hidden="true" /> Edit
+        </button>
+        <button type="button" className="iconBtn" title="Hide the side panel" aria-label="Hide the side panel" onClick={onClose}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="chanSideBody">
+        <section className="chanSec" aria-label="Instructions">
+          <h2 className="chanH">Instructions</h2>
+          <Instructions text={channel.instructions} path={channel.path} who={who} />
+        </section>
+
+        <section className="chanSec" aria-label="Files">
+          <h2 className="chanH">
+            Files <span className="chanN">{channel.files.length}</span>
+          </h2>
+          <Files channel={channel} who={who} />
+        </section>
+
+        <section className="chanSec" aria-label="Notes">
+          <h2 className="chanH">Notes</h2>
+          {channel.notes.trim() ? (
+            <div className="chanNotes">
+              <Markdown text={channel.notes.replace(/^# .*\n+/, '')} />
+            </div>
+          ) : (
+            <p className="chanEmpty">{who} keeps notes here as it works in this channel: conventions, gotchas, where things live.</p>
+          )}
+        </section>
+
+        {/* Phase 5 builds routines; until then this spot says where they come from. */}
+        <section className="chanSec chanRoutines" aria-label="Routines">
+          <h2 className="chanH">Routines</h2>
+          <p className="chanEmpty">Routines are set up by asking {who}: tell it what to check and when, and it runs here on that schedule. Coming soon.</p>
+        </section>
+      </div>
+    </aside>
   )
 }
 

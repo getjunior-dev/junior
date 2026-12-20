@@ -1,10 +1,21 @@
 /* Channels (.docs/v0.20.md decision 6): the channel page and the channel form. Tokens only; hairlines, no shadows;
    orange only for a task that needs you. */
 
-/* the page */
-.chanPage .inner { max-width: 960px; }
+/* the page: the homepage (work) beside the side panel (what Junior knows here) */
+.chanLayout { flex: 1; min-height: 0; display: flex; }
+.chanPage .inner { max-width: 760px; }
 .chanHead { align-items: flex-start; }
-.chanHead > .btn { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.chanSideToggle { margin-left: auto; flex: none; color: var(--ash); }
+.chanSideToggle.on { color: var(--ink); background: var(--elev); }
+.chanSetup { margin-bottom: 10px; }
+
+.chanSide { width: 320px; max-width: 45%; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--hair); background: var(--card); }
+.chanSide .csHead { height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--hair); }
+.chanSide .csHead .t { flex: 1; color: var(--ink); font-weight: 500; }
+.chanEdit { display: inline-flex; align-items: center; gap: 5px; }
+.chanSideBody { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 16px 24px; }
+.chanSide .chanSec { margin-bottom: 22px; }
+.chanSide .chanInst, .chanSide .chanNotes { background: var(--canvas); }
 .chanHash { color: var(--ash); margin-right: 4px; }
 .chanSub .mono { font-family: var(--mono); font-size: 0.9231rem; color: var(--body); }
 .chanErrs { color: var(--yellow); }
@@ -20,7 +31,6 @@
 }
 .chanN { color: var(--stone); }
 .chanEmpty { margin: 0; color: var(--mute); font-size: 0.9231rem; line-height: 1.5; }
-.chanGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; }
 
 /* tasks by state */
 .chanGroup { margin-bottom: 12px; }
@@ -90,7 +100,10 @@
 .chErr { margin: 10px 0 0; color: var(--red); font-size: 0.9231rem; }
 
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
-  .chanGrid { grid-template-columns: minmax(0, 1fr); }
+  .chanLayout { flex-direction: column; overflow-y: auto; }
+  .chanLayout > .page { flex: none; overflow: visible; }
+  .chanSide { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--hair); }
+  .chanSideBody { overflow: visible; }
   .chanHead { flex-wrap: nowrap; }
   .chanFileX { opacity: 1; }
   .uiDialog.chanDialog { width: auto; }

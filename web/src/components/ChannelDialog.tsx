@@ -1,9 +1,9 @@
 /**
  * The channel form (.docs/v0.20.md decision 6): the one small form besides
  * talking to Junior. Name, instructions, files and an optional repo; Create
- * makes the channel, Continue in chat makes it and opens Junior's chat with a
- * message asking Junior to finish setting it up (routines live there, not
- * here). The same dialog edits a channel: prefilled, files managed on the
+ * makes the channel, Continue in chat makes it, opens its page and starts a
+ * "Set up #slug" task there asking Junior to finish setting it up (routines
+ * live there, not here). The same dialog edits a channel: prefilled, files managed on the
  * channel page.
  */
 import * as Dialog from '@radix-ui/react-dialog'
@@ -31,7 +31,7 @@ export function ChannelDialog({
   editing?: Channel | null
   /** made: open it */
   onCreated: (c: Channel) => void
-  /** made, and hand the rest to Junior in its chat */
+  /** made, and hand the rest to Junior in a setup task in the channel */
   onContinue: (c: Channel) => void
 }) {
   const persona = usePersona()

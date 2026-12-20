@@ -87,7 +87,7 @@ import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 import { ChannelDialog } from './components/ChannelDialog.js'
-import { ChannelPage } from './components/ChannelPage.js'
+import { ChannelPage, setupTitle } from './components/ChannelPage.js'
 import { channelSetupBrief } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
 
@@ -312,7 +312,7 @@ export function App() {
     if (conn === 'connected' && wanted) void artifactStore.refresh()
   }, [conn, route.page, docKeys])
 
-  const { pendingDraft, createError, setCreateError, createStep } = useNewSessionFlow({ navigate, replaceTab, openTab, currentTerminalId, currentDraftId })
+  const { pendingDraft, stayDraft, createError, setCreateError, createStep } = useNewSessionFlow({ navigate, replaceTab, openTab, currentTerminalId, currentDraftId })
 
   // Replay the log whenever the selection changes (and after a reconnect);
   // a visited session gets a tab.
@@ -418,7 +418,7 @@ export function App() {
   const newFromKey = useCallback(() => newFromKeyRef.current(), [])
   useGlobalHotkeys({ route, navigate, newSession: newFromKey, newTerminal, terminalCwd, goTo, currentId, panelSize, setHelpOpen, setPaletteOpen, setFrictionOpen, setComposeSignal })
 
-  const { create, addJob, refineJob, dispatch, dispatchById, continueInMain } = useDispatchers({ navigate, pendingDraft, setCreateError, inbox, checkouts })
+  const { create, addJob, refineJob, dispatch, dispatchById, continueInMain } = useDispatchers({ navigate, pendingDraft, stayDraft, setCreateError, inbox, checkouts })
 
   // derived shell state
 
@@ -1052,10 +1052,11 @@ export function App() {
         onClose={() => setChannelForm((f) => ({ ...f, open: false }))}
         onCreated={(c) => navigate(`/channel/${c.slug}`)}
         onContinue={(c) => {
-          // Junior's chat gets the rest (sharper instructions, a repo, routines): it has the channel tools there.
-          const text = channelSetupBrief(c)
-          const d = draftStore.all().find((x) => x.dm === 'junior') ?? draftStore.create({ dm: 'junior' })
-          create(d.id, { title: persona.name, cwd: '', firstMessage: text }, true)
+          // The rest (sharper instructions, a repo, routines) is a task in the channel itself, not Junior's DM:
+          // you land on the channel page and the setup task is there. It runs in the channel's project.
+          navigate(`/channel/${c.slug}`)
+          const d = draftStore.create({ channel: c.slug })
+          create(d.id, { title: setupTitle(c.slug), cwd: '', channel: c.slug, firstMessage: channelSetupBrief(c) }, false, { stay: true })
         }}
       />
 
