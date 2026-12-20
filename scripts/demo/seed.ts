@@ -15,6 +15,7 @@ import { openSqliteStore } from '../../core/store/sqlite.js'
 import { builtinGrant, type BuiltinToolId } from '../../core/job/tools.js'
 import { nextScheduled } from '../../core/job/cron.js'
 import { serializeFrontmatter } from '../../server/artifacts.js'
+import { serializeChannelFile } from '../../server/channels.js'
 import type { ActionRecord } from '../../core/actions/types.js'
 import type { SessionEvent } from '../../shared/protocol.js'
 import type { Store } from '../../core/store/types.js'
@@ -81,6 +82,7 @@ export async function seed(home = DEFAULT_HOME): Promise<{ home: string; project
 
     const lastRun = await seedJobs(store, ws, projectPath, now)
     await seedItems(store, now, dayAt, today, lastRun)
+    seedChannels(ws, now)
     await seedSessions(store, projectPath, now)
     await seedArtifacts(store, ws, now)
     await seedActions(store, now)
@@ -268,6 +270,7 @@ async function seedSessions(store: Store, cwd: string, now: number): Promise<voi
       ...(s.agent ? { agent: s.agent } : {}),
       ...(s.startedBy ? { startedBy: s.startedBy } : {}),
       ...(s.name ? { name: s.name } : {}),
+      ...(s.channel ? { channel: s.channel } : {}),
     })
     if (s.itemId) await store.links.add({ fromKind: 'session', fromId: s.id, toKind: 'item', toId: s.itemId, role: 'dispatch' })
     const end = await writeTranscript(store, s.id, model, s.steps, start, cwd)
@@ -275,6 +278,34 @@ async function seedSessions(store: Store, cwd: string, now: number): Promise<voi
     await store.sessions.touch(s.id)
     if (s.pinned) await store.sessions.setPinned(s.id, true)
   }
+}
+
+// Channels: one, #billing, with instructions, two files and Junior's notes; its tasks are tagged in world/sessions.ts
+
+function seedChannels(ws: string, now: number): void {
+  const dir = path.join(ws, 'channels', 'billing')
+  mkdirSync(path.join(dir, 'files'), { recursive: true })
+  writeFileSync(
+    path.join(dir, 'channel.md'),
+    serializeChannelFile({
+      title: 'Billing',
+      project: W.ID.project,
+      created: new Date(now - 6 * DAY).toISOString().slice(0, 10),
+      instructions: [
+        'Invoices, payments and the Stripe webhooks in acme/api.',
+        '',
+        '- Money is integer cents, never floats.',
+        '- Every change to `src/billing/` gets a test against the Stripe fixtures.',
+        '- Ask before touching anything that charges a card.',
+      ].join('\n'),
+    }),
+  )
+  writeFileSync(path.join(dir, 'files', 'stripe-webhooks.md'), '# Stripe webhooks\n\nWhich events we handle and how retries work.\n')
+  writeFileSync(path.join(dir, 'files', 'invoice-states.png'), Buffer.alloc(48_000))
+  writeFileSync(
+    path.join(dir, 'notes.md'),
+    '# Notes\n\n- Webhook retries back off 1m, 5m, 30m; the handler must be idempotent on `event.id`.\n- `npm run test:billing` runs only the billing suite, about 40s.\n',
+  )
 }
 
 // Jobs: files + rows + a week of run history (sessions and ledger rows)

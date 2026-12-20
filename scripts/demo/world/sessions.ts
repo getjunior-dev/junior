@@ -24,6 +24,8 @@ export type DemoSession = {
   startedBy?: string
   /** its handle, what message_session addresses */
   name?: string
+  /** the channel (slug) it is a task in */
+  channel?: string
   steps: Step[]
 }
 
@@ -131,6 +133,7 @@ export function sessions(root: string): DemoSession[] {
     },
     {
       id: ID.s.paginate,
+      channel: 'billing',
       title: 'Paginate GET /v2/invoices',
       started: 14 * MIN,
       itemId: ID.item.paginate,
@@ -176,6 +179,7 @@ export function sessions(root: string): DemoSession[] {
     },
     {
       id: ID.s.replyPriya,
+      channel: 'billing',
       title: 'Reply to Priya about webhook retries',
       started: 40 * MIN,
       itemId: ID.item.priya,

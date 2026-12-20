@@ -120,6 +120,21 @@ export const SCENES: Scene[] = [
     headline: 'Each agent learns how you like the job done.',
     sub: 'Its instructions, its threads, and the notes you kept. Nothing is kept until you say so.',
   },
+  {
+    name: 'channel',
+    hash: '#/channel/billing',
+    headline: 'A channel: what Junior knows, where it works.',
+    sub: 'Hand it a task here. Instructions, files and notes sit beside it.',
+    settleMs: 1200,
+    hide: ['.frOverlay', '.frCard'],
+  },
+  {
+    name: 'channel-phone',
+    hash: '#/channel/billing',
+    mobile: true,
+    viewport: { width: 390, height: 844 },
+    settleMs: 1200,
+  },
 ]
 
 /** The tab strip every desktop scene opens with, like a real afternoon. */
