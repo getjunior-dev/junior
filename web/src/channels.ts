@@ -5,7 +5,7 @@
  * `channels_changed`.
  */
 import { useEffect, useState } from 'react'
-import type { Channel, ChannelResponse, ChannelsResponse } from '../../shared/protocol.js'
+import type { Channel, ChannelResponse, ChannelsResponse, ProviderId } from '../../shared/protocol.js'
 import { store } from './store.js'
 
 export type ChannelsState = { channels: Channel[] | null; error: string | null }
@@ -76,15 +76,15 @@ async function post(url: string, body: unknown): Promise<ChannelAnswer> {
 const at = (slug: string) => `/api/channels/${encodeURIComponent(slug)}`
 
 /** Make a channel. `files` are upload ids from POST /api/uploads. */
-export const createChannel = (c: { title: string; instructions: string; project?: string; color?: string; files?: string[] }) => post('/api/channels', c)
+export const createChannel = (c: { title: string; instructions: string; project?: string; color?: string; files?: string[]; provider?: ProviderId; model?: string }) => post('/api/channels', c)
 /** A channel's colour, once the list is in; undefined when it has none. */
 export function useChannelColor(slug: string | undefined | null): string | undefined {
   const { channels } = useChannels()
   return slug ? channels?.find((c) => c.slug === slug)?.color : undefined
 }
 
-/** Change a channel's name, instructions, project or colour ('' = none). */
-export const updateChannel = (slug: string, c: { title?: string; instructions?: string; project?: string; color?: string }) => post(at(slug), c)
+/** Change a channel's name, instructions, project, colour ('' = none), or its agent and model ('' = Claude / the default). */
+export const updateChannel = (slug: string, c: { title?: string; instructions?: string; project?: string; color?: string; provider?: ProviderId; model?: string }) => post(at(slug), c)
 /** Add uploaded files to a channel. */
 export const addChannelFiles = (slug: string, files: string[]) => post(`${at(slug)}/files`, { files })
 /** Take one file off a channel. */

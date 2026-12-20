@@ -27,6 +27,14 @@ import { useLiveJobs } from '../liveJobs.js'
 import { Markdown } from './Markdown.js'
 import { nextRunText } from './JobsPage.js'
 import { STATE_WORDS } from './ThreadCards.js'
+import { PROVIDER_LABEL, ProviderIcon } from './ProviderIcon.js'
+
+/** "Gemini · gemini-2.5-pro": the agent a channel's tasks run on; null for Claude on its default. */
+export function channelAgentText(channel: Pick<Channel, 'provider' | 'model'>): string | null {
+  if (!channel.provider && !channel.model) return null
+  const agent = channel.provider === 'codex' ? 'ChatGPT' : PROVIDER_LABEL[channel.provider ?? 'claude']
+  return channel.model ? `${agent} · ${channel.model}` : agent
+}
 
 const GROUPS: readonly [key: 'you' | 'working' | 'blocked' | 'ready' | 'doneToday', label: string, state: ThreadState][] = [
   ['you', 'Needs you', 'you'],
@@ -63,6 +71,12 @@ export function ChannelSub({ channel }: { channel: Channel }) {
         </>
       ) : (
         ' · runs in the default project'
+      )}
+      {channelAgentText(channel) && (
+        <>
+          {' · on '}
+          <span className="mono">{channelAgentText(channel)}</span>
+        </>
       )}
     </>
   )
@@ -174,6 +188,12 @@ export function ChannelIntro({ slug, empty = false, onStart, onEdit }: { slug: s
           <FolderGit2 size={12} aria-hidden="true" />
           {project ? project.name : 'default project'}
         </span>
+        {channelAgentText(channel) && (
+          <span className="chanFact" title="Its chat, tasks and threads run on this agent">
+            <ProviderIcon provider={channel.provider ?? 'claude'} size={12} />
+            {channelAgentText(channel)}
+          </span>
+        )}
         {channel.files.length > 0 && (
           <span className="chanFact">
             <Paperclip size={12} aria-hidden="true" />

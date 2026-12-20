@@ -152,6 +152,9 @@
 .chSw:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .chanDialog .chInst { resize: vertical; min-height: 120px; line-height: 1.5; }
 .chanDialog .chRepo { width: 100%; }
+.chAgentHint { margin: 6px 0 0; color: var(--ash); font-size: 0.8571rem; line-height: 1.45; }
+.chAgentHint .linkBtn { font-size: inherit; }
+.chAgentVendor { margin-left: 4px; color: var(--ash); font: 400 0.7857rem/1 var(--mono); text-transform: none; letter-spacing: 0; }
 .chDrop { padding: 8px; border: 1px dashed var(--hair-strong); border-radius: var(--r); }
 .chDrop.on { border-color: var(--hair-bright); background: var(--wash-2); }
 .chPick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--mute); font: inherit; font-size: 0.9231rem; cursor: pointer; }

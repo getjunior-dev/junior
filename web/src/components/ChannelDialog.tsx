@@ -1,6 +1,7 @@
 /**
  * The channel form (.docs/v0.20.md decision 6): the one small form besides
- * talking to Junior. Name, instructions, files and an optional repo; Create
+ * talking to Junior. Name, instructions, files, an optional repo, and the
+ * agent and model its chat, tasks and threads run on (ChannelAgentSelect); Create
  * makes the channel, Continue in chat makes it, opens its page and starts a
  * "Set up #slug" task there asking Junior to finish setting it up (routines
  * live there, not here). The same dialog edits a channel: prefilled, files managed on the
@@ -16,6 +17,7 @@ import { fileSize } from '../attachments.js'
 import { createChannel, updateChannel, uploadFile } from '../channels.js'
 import { usePersona } from '../junior.js'
 import { useReturnFocus } from '../ui/returnFocus.js'
+import { agentValue, ChannelAgentSelect, parseAgentValue } from './ChannelAgentSelect.js'
 import { Select, SelectItem } from '../ui/Select.js'
 
 type Picked = { key: string; name: string; bytes: number; uploadId?: string; error?: string }
@@ -41,6 +43,7 @@ export function ChannelDialog({
   const [instructions, setInstructions] = useState('')
   const [project, setProject] = useState('')
   const [color, setColor] = useState('')
+  const [agent, setAgent] = useState('')
   const [projects, setProjects] = useState<Project[]>([])
   const [files, setFiles] = useState<Picked[]>([])
   const [busy, setBusy] = useState(false)
@@ -56,6 +59,7 @@ export function ChannelDialog({
     setInstructions(editing?.instructions ?? '')
     setProject(editing?.project ?? '')
     setColor(editing?.color ?? '')
+    setAgent(agentValue(editing?.provider, editing?.model))
     setFiles([])
     setError(null)
     setBusy(false)
@@ -83,9 +87,18 @@ export function ChannelDialog({
     }
     setBusy(true)
     setError(null)
+    const { provider, model } = parseAgentValue(agent)
     const r = editing
-      ? await updateChannel(editing.slug, { title, instructions, project, color })
-      : await createChannel({ title, instructions, ...(project ? { project } : {}), ...(color ? { color } : {}), files: files.flatMap((f) => (f.uploadId ? [f.uploadId] : [])) })
+      ? await updateChannel(editing.slug, { title, instructions, project, color, provider, model })
+      : await createChannel({
+          title,
+          instructions,
+          ...(project ? { project } : {}),
+          ...(color ? { color } : {}),
+          ...(provider !== 'claude' ? { provider } : {}),
+          ...(model ? { model } : {}),
+          files: files.flatMap((f) => (f.uploadId ? [f.uploadId] : [])),
+        })
     setBusy(false)
     if (!r.ok) {
       setError(r.error)
@@ -187,6 +200,13 @@ export function ChannelDialog({
               </SelectItem>
             ))}
           </Select>
+          <label htmlFor="ch-agent">
+            Agent and model <span className="hint">· its chat, tasks and threads run on it</span>
+          </label>
+          <ChannelAgentSelect value={agent} onChange={setAgent} />
+          {editing && (editing.provider ?? 'claude') !== parseAgentValue(agent).provider && (
+            <p className="chAgentHint">New tasks run on the new agent; tasks already started keep the one they began on.</p>
+          )}
           {error && <p className="chErr">{error}</p>}
           <div className="row">
             <Dialog.Close asChild>
