@@ -5,24 +5,23 @@
  * (core/junior/dms.ts): it talks and hands real work to tasks, which land in
  * the channel and report back to its chat.
  *
- * Before the first message the page is this start view: the channel's name
- * and the box. After it, the page is the channel's chat (App.tsx), and the
- * side panel here is its About tab (ChatSide): the channel's tasks, then
- * what Junior knows there.
+ * The page is always the channel's chat (App.tsx): opening a channel makes
+ * its chat, empty, the first time. The side panel here is the chat's About
+ * tab (where ChatSide would be): the channel's tasks, then what Junior knows
+ * there.
  */
 import * as Collapsible from '@radix-ui/react-collapsible'
 import { ChevronRight, FileText, Paperclip, Pencil, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
-import type { Channel, CreateStep, Project, ProjectsResponse } from '../../../shared/protocol.js'
+import type { Channel, Project, ProjectsResponse } from '../../../shared/protocol.js'
 import { fileSize } from '../attachments.js'
 import { addChannelFiles, removeChannelFile, uploadFile, useChannels } from '../channels.js'
-import { draftStore, useChannelDraft } from '../drafts.js'
+import { store } from '../store.js'
 import { useSessions } from '../hooks.js'
 import { relTime } from '../itemUi.js'
 import { usePersona } from '../junior.js'
 import { useNeeding } from '../needing.js'
-import { ChatComposer, type NewSession } from './ChatComposer.js'
 import { Markdown } from './Markdown.js'
 import { STATE_WORDS } from './ThreadCards.js'
 
@@ -66,30 +65,23 @@ export function ChannelSub({ channel }: { channel: Channel }) {
   )
 }
 
-/** A channel before its first message: its name, the box, and the side panel. */
-export function ChannelPage({
-  slug,
-  onEdit,
-  onCreate,
-  onNavigate,
-  createError,
-  createStep,
-}: {
-  slug: string
-  onEdit: (c: Channel) => void
-  onCreate: (draftId: string, s: NewSession, dm: true) => void
-  onNavigate: (hash: string) => void
-  createError: { draftId: string; message: string } | null
-  createStep: { draftId: string; step: CreateStep } | null
-}) {
-  const persona = usePersona()
+/** Channels whose chat this page already asked for, so a re-render can't ask twice. */
+const asked = new Set<string>()
+
+/**
+ * A channel with no chat yet: the page asks for one (empty, nothing sent), and from then on
+ * the channel's page is that chat (App.tsx). Until it arrives, the page is blank.
+ */
+export function ChannelPage({ slug }: { slug: string }) {
   const { channels, error } = useChannels()
   const channel = channels?.find((c) => c.slug === slug) ?? null
-  const project = useChannelProject(channel)
-  const draft = useChannelDraft(slug, project?.path)
+  useEffect(() => {
+    if (!channel || asked.has(channel.slug)) return
+    asked.add(channel.slug)
+    store.send({ type: 'create_session', title: `#${channel.slug}`, cwd: '', dm: true, channel: channel.slug })
+  }, [channel])
 
-  if (!channels) return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
-  if (!channel)
+  if (channels && !channel)
     return (
       <div className="page chanPage">
         <div className="inner">
@@ -97,40 +89,24 @@ export function ChannelPage({
         </div>
       </div>
     )
+  return <div className="page chanPage">{error ? <p className="msg error">{error}</p> : null}</div>
+}
 
+/** The top of a channel's chat: what the channel is, like the first line of a Slack channel. */
+export function ChannelIntro({ slug }: { slug: string }) {
+  const who = usePersona().name
+  const channel = useChannels().channels?.find((c) => c.slug === slug)
+  if (!channel) return null
   return (
-    <div className="chanLayout">
-      <div className="chanStart">
-        <div className="chanStartHead">
-          <h1 className="display md">
-            <span className="chanHash">#</span>
-            {channel.title}
-          </h1>
-          <p className="sub chanSub">
-            <ChannelSub channel={channel} />
-          </p>
-          {channel.errors?.length ? (
-            <div className="notice chanErrs">
-              <b>channel.md</b> has {channel.errors.length === 1 ? 'a problem' : 'problems'}: {channel.errors.join('; ')}
-            </div>
-          ) : null}
-        </div>
-        {draft && (
-          <ChatComposer
-            key={draft.id}
-            placeholder={`Message ${persona.name} in #${channel.slug}…`}
-            draft={draft}
-            onChange={(patch) => draftStore.update(draft.id, patch)}
-            onCreate={(s) => onCreate(draft.id, { ...s, title: `#${channel.slug}`, channel: slug }, true)}
-            error={createError?.draftId === draft.id ? createError : null}
-            step={createStep?.draftId === draft.id ? createStep.step : null}
-          />
-        )}
-        <p className="chanEmpty chanHint">
-          This is your chat with {persona.name} about {channel.title}. It knows the instructions and files on the right, and hands real work to tasks that report back here.
-        </p>
-      </div>
-      <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} />
+    <div className="chanIntro">
+      <h2 className="display sm">
+        <span className="chanHash">#</span>
+        {channel.title}
+      </h2>
+      <p className="chanEmpty">
+        This is your chat with {who} about {channel.title}: <ChannelSub channel={channel} />. {who} knows the instructions and files in the side panel, and hands real work to
+        tasks that report back here.
+      </p>
     </div>
   )
 }

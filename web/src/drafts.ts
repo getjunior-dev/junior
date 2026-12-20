@@ -166,14 +166,3 @@ export function useDmDraft(): Draft | null {
   }, [d])
   return d
 }
-
-/** A channel page's box: one draft per channel, starting tasks in it (and in its project's folder, when it has one). */
-export function useChannelDraft(slug: string, cwd: string | undefined): Draft | null {
-  const all = useSyncExternalStore(draftStore.subscribe, draftStore.all)
-  const d = all.find((x) => x.channelBox === slug) ?? null
-  useEffect(() => {
-    if (!d) draftStore.create({ channelBox: slug, channel: slug, ...(cwd ? { cwd } : {}) })
-    else if (cwd && !d.cwd) draftStore.update(d.id, { cwd })
-  }, [d, slug, cwd])
-  return d
-}

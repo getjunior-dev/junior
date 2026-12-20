@@ -300,6 +300,13 @@ function seedChannels(ws: string, now: number): void {
       ].join('\n'),
     }),
   )
+  // A second channel nobody has talked in yet: opening it makes its chat, empty.
+  const docs = path.join(ws, 'channels', 'docs-site')
+  mkdirSync(path.join(docs, 'files'), { recursive: true })
+  writeFileSync(
+    path.join(docs, 'channel.md'),
+    serializeChannelFile({ title: 'Docs site', project: W.ID.project, created: new Date(now - DAY).toISOString().slice(0, 10), instructions: 'The public docs in `docs/`. Keep examples runnable; every page links its API reference.' }),
+  )
   writeFileSync(path.join(dir, 'files', 'stripe-webhooks.md'), '# Stripe webhooks\n\nWhich events we handle and how retries work.\n')
   writeFileSync(path.join(dir, 'files', 'invoice-states.png'), Buffer.alloc(48_000))
   writeFileSync(

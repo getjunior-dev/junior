@@ -87,7 +87,7 @@ import { PullRequestsPage } from './components/PullRequestsPage.js'
 import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 import { ChannelDialog } from './components/ChannelDialog.js'
-import { ChannelChatSide, ChannelPage, useChannelSideOnce } from './components/ChannelPage.js'
+import { ChannelChatSide, ChannelIntro, ChannelPage, useChannelSideOnce } from './components/ChannelPage.js'
 import { channelSetupBrief } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
 
@@ -897,15 +897,7 @@ export function App() {
             ) : route.page === 'job-form' ? (
               <JobFormPage key={route.id ?? 'new'} id={route.id} onNavigate={navigate} />
             ) : route.page === 'channel' && !channelChat ? (
-              <ChannelPage
-                key={route.id}
-                slug={route.id}
-                onNavigate={navigate}
-                onEdit={(c) => setChannelForm({ open: true, editing: c })}
-                onCreate={create}
-                createError={createError}
-                createStep={createStep}
-              />
+              <ChannelPage key={route.id} slug={route.id} />
             ) : route.page === 'draft' ? (
               currentDraft ? (
                 <NewSessionComposer
@@ -973,7 +965,7 @@ export function App() {
                   shells={shells}
                   scope={openAgent?.toolUseId ?? null}
                   onOpenAgent={showAgent}
-                  lead={openAgent && <AgentBrief run={openAgent} from={spawnerOf(agents, openAgent)} />}
+                  lead={openAgent ? <AgentBrief run={openAgent} from={spawnerOf(agents, openAgent)} /> : channelChat?.channel ? <ChannelIntro slug={channelChat.channel} /> : undefined}
                   tail={openAgent && <AgentOutcome run={openAgent} to={spawnerOf(agents, openAgent)} />}
                   speaker={!openAgent && (current.provider ?? 'claude') === 'claude' ? { status: current.status } : undefined}
                   workflows={workflows}

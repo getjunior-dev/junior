@@ -124,6 +124,8 @@ export function handleConnection(ws: WebSocket, req: http.IncomingMessage): void
               ultracode: msg.mode === 'ultracode' && (msg.provider ?? 'claude') === 'claude',
               ...(msg.dm ? { kind: 'dm' as const } : {}),
               ...(channel ? { channel: channel.slug } : {}),
+              // A channel's chat made by opening the channel, with nothing said yet: a row only; the first message starts it.
+              ...(msg.dm && channel && !msg.firstMessage?.trim() && !msg.images?.length && !msg.files?.length ? { spawn: false } : {}),
             },
           )
           // Dispatched from an item: the link is what the item page shows as "sessions".

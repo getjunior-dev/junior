@@ -1,13 +1,11 @@
 /* Channels (.docs/v0.20.md decision 6): the channel page and the channel form. Tokens only; hairlines, no shadows;
    orange only for a task that needs you. */
 
-/* the page: the channel's chat (App.tsx) or, before its first message, this start view; the side panel beside either */
+/* the side panel's layout when the page shows no chat yet (a gone channel) */
 .chanLayout { flex: 1; min-height: 0; display: flex; }
-.chanStart { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px 40px calc(28px + 12vh); }
-.chanStart > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
-.chanStart .chatComposer { width: 100%; }
-.chanStartHead .chanSub { margin-top: 6px; }
-.chanHint { text-align: center; }
+.chanIntro { max-width: 760px; margin: 8px auto 28px; padding: 0 0 20px; border-bottom: 1px solid var(--hair); }
+.chanIntro h2 { margin: 0 0 8px; }
+.chanIntro .chanEmpty { max-width: 620px; }
 .chanHash { color: var(--ash); margin-right: 4px; }
 .chanSub .mono { font-family: var(--mono); font-size: 0.9231rem; color: var(--body); }
 .chanErrs { color: var(--yellow); }
@@ -106,7 +104,6 @@
 
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .chanLayout { flex-direction: column; overflow-y: auto; }
-  .chanStart { flex: none; overflow: visible; padding: 20px 16px; }
   .chanSide { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--hair); }
   .chanSideBody { overflow: visible; }
   .chanFileX { opacity: 1; }
