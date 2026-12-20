@@ -252,8 +252,9 @@ async function shoot(browser: Browser, scene: Scene, file: string) {
     await page.goto(`${BASE}/${scene.hash}`)
     await page.waitForLoadState('networkidle').catch(() => {})
     await page.evaluate(() => document.fonts.ready)
-    if (scene.click) await page.getByText(scene.click, { exact: true }).first().click()
+    // hidden first, so what a scene hides (an overlay) can't sit over what it clicks
     await page.addStyleTag({ content: HIDE_CSS + (scene.hide?.length ? `${scene.hide.join(', ')} { display: none !important; }` : '') })
+    if (scene.click) await (scene.click.startsWith('css=') ? page.locator(scene.click.slice(4)) : page.getByText(scene.click, { exact: true })).first().click()
     if (!scene.mobile) await page.evaluate(TRAFFIC_LIGHTS)
     // park the pointer off-window so no hover state lands in the shot
     await page.mouse.move(viewport.width - 1, viewport.height - 1)

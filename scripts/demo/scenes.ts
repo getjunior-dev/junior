@@ -17,7 +17,7 @@ export type Scene = {
   mobile?: boolean
   /** extra ms to wait after load, for routes that fetch late */
   settleMs?: number
-  /** click the first element with this exact text before the shot (e.g. a file in Changes) */
+  /** click the first element with this exact text before the shot (e.g. a file in Changes); `css=<selector>` clicks by selector */
   click?: string
   /** CSS selectors hidden for this scene only */
   hide?: string[]
@@ -123,6 +123,7 @@ export const SCENES: Scene[] = [
   {
     name: 'channel',
     hash: '#/channel/billing',
+    click: 'css=button[aria-label="About #billing"]',
     headline: 'A channel: what Junior knows, where it works.',
     sub: 'Hand it a task here. Instructions, files and notes sit beside it.',
     settleMs: 1200,
@@ -132,6 +133,7 @@ export const SCENES: Scene[] = [
     name: 'channel-new',
     hash: '#/channel/docs-site',
     settleMs: 2000,
+    click: 'css=button[aria-label="About #docs-site"]',
     hide: ['.frOverlay', '.frCard'],
   },
   {
