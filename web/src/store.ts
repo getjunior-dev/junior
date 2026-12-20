@@ -497,6 +497,16 @@ export class Store {
         this.#sessions = msg.sessions
         this.#notify()
         break
+      case 'session_doing': {
+        // A task's live line moved: patch its summary only.
+        const i = this.#sessions.findIndex((s) => s.id === msg.sessionId)
+        if (i < 0) break
+        const { doing: _old, ...rest } = this.#sessions[i]
+        const next = msg.doing ? { ...rest, doing: msg.doing } : rest
+        this.#sessions = this.#sessions.map((s, j) => (j === i ? next : s))
+        this.#notify()
+        break
+      }
       case 'session_created':
         // The list broadcast follows; this only needs to make the new session
         // selectable immediately.

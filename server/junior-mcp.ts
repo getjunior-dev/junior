@@ -526,6 +526,18 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           }
         },
       ),
+      // A task's live line (core/junior/doing.ts): the sidebar shows the text under it while its turn runs.
+      // The call itself is the signal: the session's event fold picks the text up from the tool_use.
+      tool(
+        'set_status',
+        'Say in a few words what this task is doing now, for its line in the user\'s sidebar: "Waiting on CI", "Fixing the flaky auth test", "Reading the review on #512". It replaces the line Junior makes from your latest tool call until this turn ends. Use it when the tool calls alone would not say it well: a long wait, a step that spans many calls.',
+        { text: z.string().min(1).max(60).describe('what you are doing now, a short phrase, e.g. "Waiting on CI"') },
+        async () => {
+          const row = sessionId ? rt.rows.get(sessionId) : undefined
+          if (!row || row.kind === 'dm') return errResult('only a task has a sidebar line: say it in your reply instead')
+          return okResult('Shown under this task in the sidebar until this turn ends.')
+        },
+      ),
       // Learnings with receipts (core/junior/learnings.ts): Junior proposes, only the user keeps.
       tool(
         'propose_learning',

@@ -139,6 +139,8 @@ export class WorkspaceRuntime {
   readonly sessionContext = new Map<string, SessionContextFiles>()
   /** DM session id → its latest line, plain text (core/junior/last-line.ts): the sidebar's conversation rows */
   readonly lastLine = new Map<string, string>()
+  /** task session id → what it is doing now (core/junior/doing.ts): the sidebar's live line under a Working task */
+  readonly doing = new Map<string, import('../../core/junior/doing.js').Doing>()
 
   /** the workspace's own skills and agents: a local plugin every chat session loads (server/library.ts) */
   readonly libraryDir: string

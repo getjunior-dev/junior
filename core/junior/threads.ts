@@ -48,6 +48,8 @@ export type ThreadSession = {
   itemId?: string
   /** the channel (slug) it belongs to */
   channel?: string
+  /** what it is doing now, while its turn runs (core/junior/doing.ts) */
+  doing?: { text: string; since: number }
 }
 
 export type Thread = {
@@ -69,6 +71,8 @@ export type Thread = {
   itemId?: string
   /** the channel (slug) it belongs to */
   channel?: string
+  /** working: what it is doing now, and since when */
+  doing?: { text: string; since: number }
 }
 
 /** How long a ready or blocked task stays in the sidebar without being marked done. */
@@ -116,6 +120,7 @@ function toThread(s: ThreadSession, state: ThreadState, dms: ReadonlySet<string>
     ...(s.doneAt ? { doneAt: s.doneAt } : {}),
     ...(s.itemId ? { itemId: s.itemId } : {}),
     ...(s.channel ? { channel: s.channel } : {}),
+    ...(state === 'working' && s.doing ? { doing: s.doing } : {}),
   }
 }
 

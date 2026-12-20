@@ -4,7 +4,7 @@ import type { SlashCommandInfo } from './catalog.js'
 import type { Mention, ResolvedMention } from './mentions.js'
 import type { Checkout, CreateStep } from './projects.js'
 import type { SdkMessage } from './sdk.js'
-import type { EffortLevel, PermissionBehavior, PermissionMode, RewindResult, SessionMode, SessionSummary, ToolEffect } from './session.js'
+import type { EffortLevel, PermissionBehavior, PermissionMode, RewindResult, SessionDoing, SessionMode, SessionSummary, ToolEffect } from './session.js'
 import type { Build } from './system.js'
 import type { ProviderId, Workspace } from './workspace.js'
 
@@ -273,6 +273,8 @@ export type ServerMessage =
   | { type: 'sessions'; sessions: SessionSummary[] }
   | { type: 'session_created'; session: SessionSummary }
   | { type: 'session_deleted'; sessionId: string }
+  /** A task's current step moved (core/junior/doing.ts); null = its turn ended. Lighter than a whole session list per tool call. */
+  | { type: 'session_doing'; sessionId: string; doing: SessionDoing | null }
   /**
    * `times[i]` is when `events[i]` was stored (ms epoch), so the transcript can
    * say how long a run of tool calls took. Absent for an in-memory dry run.

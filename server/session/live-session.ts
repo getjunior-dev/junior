@@ -35,6 +35,7 @@ import { resolveMentions } from './mentions.js'
 import { classifyEffect, SESSION_TOOLS, sessionScoped, JUNIOR_READ_TOOLS } from './effects.js'
 import { noteActionEvent } from './actions-record.js'
 import { lineOf } from '../../core/junior/last-line.js'
+import { doingOf } from '../../core/junior/doing.js'
 import { blockedText, reportsUp } from '../../core/junior/thread-wake.js'
 import { frameJobMessage, type JobRunMark } from '../../core/job/thread.js'
 import { endedTask, owedProgress, type ProgressPending, snapshotAgentIds, throttleProgress, WorkflowTurns } from './workflow-tasks.js'
@@ -922,6 +923,15 @@ export class LiveSession {
     if (this.row.kind === 'dm') {
       const line = lineOf(event)
       if (line) this.rt.lastLine.set(this.row.id, line)
-    }
+    } else this.noteDoing(event)
+  }
+
+  /** A task's live line (core/junior/doing.ts): kept for the summary, and sent on its own as it moves. */
+  private noteDoing(event: SessionEvent) {
+    const next = doingOf(this.rt.doing.get(this.row.id), event, Date.now())
+    if (next === undefined) return
+    if (next) this.rt.doing.set(this.row.id, next)
+    else this.rt.doing.delete(this.row.id)
+    broadcast(this.rt, { type: 'session_doing', sessionId: this.row.id, doing: next ? { text: next.text, since: next.since } : null })
   }
 }

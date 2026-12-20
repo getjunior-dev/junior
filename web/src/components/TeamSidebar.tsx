@@ -240,10 +240,10 @@ export function TeamSidebar(p: Props) {
         )}
 
         {/* The rest, by state. An empty group does not show. */}
-        <TaskGroup state="working" label="Working" rows={groups.working} active={activeThread} menu={menu} onOpen={p.onThread} />
-        <TaskGroup state="blocked" label="Blocked" rows={groups.blocked} active={activeThread} menu={menu} onOpen={p.onThread} />
-        <TaskGroup state="ready" label="Ready to review" rows={groups.ready} active={activeThread} menu={menu} onOpen={p.onThread} seen={wasSeen} />
-        <TaskGroup state="done" label="Done today" rows={groups.doneToday} active={activeThread} menu={menu} onOpen={p.onThread} folded />
+        <TaskGroup state="working" label="Working" rows={groups.working} active={activeThread} menu={menu} onOpen={p.onThread} now={now} />
+        <TaskGroup state="blocked" label="Blocked" rows={groups.blocked} active={activeThread} menu={menu} onOpen={p.onThread} now={now} />
+        <TaskGroup state="ready" label="Ready to review" rows={groups.ready} active={activeThread} menu={menu} onOpen={p.onThread} now={now} seen={wasSeen} />
+        <TaskGroup state="done" label="Done today" rows={groups.doneToday} active={activeThread} menu={menu} onOpen={p.onThread} now={now} folded />
 
         {!anyTask && <p className="tsEmpty tsNoTasks">No tasks yet. Hand {persona.name} one in its chat.</p>}
 
@@ -302,6 +302,12 @@ export function TeamSidebar(p: Props) {
 const WASH = wash(4)
 const DOT_INKS = ['--dot-wash-top', '--dot-wash-bottom']
 
+/** "Running npm test · 3 min": the minutes show once a step has run a full one. */
+const doingLine = (d: { text: string; since: number }, now: number) => {
+  const m = Math.floor((now - d.since) / 60_000)
+  return m >= 1 ? `${d.text} · ${m} min` : d.text
+}
+
 const ago = (ms: number) => (Date.now() - ms < 45_000 ? 'now' : relTime(ms))
 
 /** A task's channel, small, after its title. */
@@ -353,6 +359,7 @@ function More({ rows, more, children }: { rows: readonly Thread[]; more: string;
 /**
  * One state's tasks, one line each: a state mark in the left slot (where a channel has its #),
  * the routine clock when a routine's run opened it, the title, and what a blocked one waits on.
+ * A working task says what it is doing now under its title, in grey (core/junior/doing.ts).
  * A ready task you haven't opened yet is bright, with a filled mark. `folded` starts shut (Done today).
  */
 function TaskGroup({
@@ -364,6 +371,7 @@ function TaskGroup({
   onOpen,
   folded = false,
   seen,
+  now,
 }: {
   state: Exclude<ThreadState, 'you'>
   label: string
@@ -374,6 +382,8 @@ function TaskGroup({
   folded?: boolean
   /** ready tasks: whether you've opened this one since it last moved */
   seen?: (id: string, updatedAt: number) => boolean
+  /** the sidebar's clock, for a working task's "· 3 min" */
+  now: number
 }) {
   const [open, setOpen] = useState(!folded)
   if (!rows.length) return null
@@ -404,9 +414,9 @@ function TaskGroup({
               false,
               <button
                 type="button"
-                className={`tsThread tsTaskRow ${state}${t.blockedOn ? ' why' : ''}${fresh ? ' fresh' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
+                className={`tsThread tsTaskRow ${state}${t.blockedOn || t.doing ? ' why' : ''}${fresh ? ' fresh' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
                 aria-current={active === t.id ? 'page' : undefined}
-                title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}${fresh ? ', new' : ''}`}
+                title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}${t.doing ? `: ${t.doing.text}` : ''}${fresh ? ', new' : ''}`}
                 onClick={() => onOpen(t.id)}
               >
                 <span className="tsState" aria-hidden="true" />
@@ -414,6 +424,7 @@ function TaskGroup({
                 <span className="tsTT">
                   <span className="tsTitle">{t.title}</span>
                   {t.blockedOn && <span className="tsWhy">{t.blockedOn}</span>}
+                  {t.doing && <span className="tsNowLine">{doingLine(t.doing, now)}</span>}
                 </span>
                 {t.channel && <ChanTag slug={t.channel} />}
               </button>,

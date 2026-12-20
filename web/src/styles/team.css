@@ -138,6 +138,10 @@
 /* tasks by state (.docs/v0.20.md): Working, Blocked, Ready to review, Done today. Only Needs you is orange.
    A task row lines up with a channel row: a 14px mark slot where the channel has its #, then the title. */
 .tsTaskRow { height: 30px; font-size: 0.9286rem; }
+/* a working task's live line: what it is doing now, grey, under the title */
+.tsNowLine { font-size: 0.8571rem; line-height: 1.3; color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* two lines: the mark sits beside the title, not between the lines */
+.tsThread.tsTaskRow.why .tsState { align-self: flex-start; margin-top: 7px; }
 .tsState { flex: none; position: relative; width: 14px; height: 14px; }
 .tsState::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1px solid var(--stone); }
 .tsTaskRow.working .tsState::before { border: 0; background: var(--blue); animation: tsBlink 1.6s ease-in-out infinite; }

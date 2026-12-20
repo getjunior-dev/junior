@@ -29,10 +29,10 @@ const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'NotebookRead', 'WebFe
  * Starting and messaging other chats: local work, since each chat's own sends stay held. Never a prompt.
  * Pinning a note (and taking one off) only writes the workspace's pins.json: never a prompt either.
  * Nor does remember / forget: they write only Junior's own memory.md, which Junior keeps without asking.
- * Nor mark_blocked: it marks only this task's own state (server/session/task-ops.ts).
+ * Nor mark_blocked: it marks only this task's own state (server/session/task-ops.ts). Nor set_status: it only words the task's sidebar line.
  * Nor the channel tools: they write only the workspace's channels/ folder (server/channels.ts).
  */
-export const SESSION_TOOLS = new Set(['mcp__junior__start_session', 'mcp__junior__message_session', 'mcp__junior__pin_note', 'mcp__junior__unpin', 'mcp__junior__remember', 'mcp__junior__forget', 'mcp__junior__mark_blocked', 'mcp__junior__create_channel', 'mcp__junior__update_channel', 'mcp__junior__channel_note'])
+export const SESSION_TOOLS = new Set(['mcp__junior__start_session', 'mcp__junior__message_session', 'mcp__junior__pin_note', 'mcp__junior__unpin', 'mcp__junior__remember', 'mcp__junior__forget', 'mcp__junior__mark_blocked', 'mcp__junior__set_status', 'mcp__junior__create_channel', 'mcp__junior__update_channel', 'mcp__junior__channel_note'])
 export const JUNIOR_READ_TOOLS = new Set([
   'mcp__junior__list_work_items',
   'mcp__junior__get_work_item',

@@ -84,6 +84,9 @@ export type FastModeDisabledReason =
   | 'sdk_opt_in_required'
   | 'pending'
 
+/** What a working task is doing now, for its sidebar row (core/junior/doing.ts): "Running npm test", since when. */
+export type SessionDoing = { text: string; since: number }
+
 export type SessionSummary = {
   id: string
   title: string
@@ -143,6 +146,8 @@ export type SessionSummary = {
   updatedAt: number
   /** A DM's latest line, plain text: what the agent last said, or "You: …". Absent = not a DM, or nothing said yet. */
   lastLine?: string
+  /** A task's current step while its turn runs: its latest tool call as a phrase, or what it said with set_status. Absent = none. */
+  doing?: SessionDoing
   /** The user's context files loaded into its system prompt at its last spawn. Absent = none, or not spawned since boot. */
   contextFiles?: SessionContextFiles
 }

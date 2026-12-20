@@ -44,6 +44,7 @@ export function summarize(rt: WorkspaceRuntime, row: StoredSession): SessionSumm
     ...(rt.sessionItem.has(row.id) ? { itemId: rt.sessionItem.get(row.id) } : {}),
     ...(rt.sessionContext.has(row.id) ? { contextFiles: rt.sessionContext.get(row.id) } : {}),
     ...(rt.lastLine.has(row.id) ? { lastLine: rt.lastLine.get(row.id) } : {}),
+    ...(rt.doing.has(row.id) ? { doing: { text: rt.doing.get(row.id)!.text, since: rt.doing.get(row.id)!.since } } : {}),
     ...(l?.waiting ? { waiting: true, waitingOn: l.waitingOn } : {}),
     live: !!l,
   }
