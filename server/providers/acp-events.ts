@@ -108,9 +108,14 @@ export function toolCallsOfAcp(call: AcpToolCall): ToolCall[] {
       return [{ id, name: 'Grep', input: { pattern: str(input.pattern) || str(input.query) || call.title || '' } }]
     case 'fetch':
       return str(input.url) ? [{ id, name: 'WebFetch', input: { url: str(input.url) } }] : [{ id, name: 'WebSearch', input: { query: str(input.query) || call.title || '' } }]
-    default:
-      // think, switch_mode, other, an MCP tool: named as the agent titled it.
-      return [{ id, name: call.title?.trim() || call.kind || 'Tool', input }]
+    default: {
+      // think, switch_mode, other, an MCP tool: named by the tool's own id
+      // where the call id carries it (Gemini: `update_topic__call_…`), else
+      // its kind; the title the agent gave this one call is its description.
+      const tool = /^([A-Za-z][\w-]*?)__/.exec(id)?.[1]
+      const name = tool ?? (call.kind && call.kind !== 'other' ? call.kind : 'Tool')
+      return [{ id, name, input: { ...input, ...(call.title ? { description: call.title } : {}) } }]
+    }
   }
 }
 
