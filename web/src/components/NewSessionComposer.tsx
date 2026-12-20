@@ -56,7 +56,7 @@ function Greeting({ s }: { s: ComposerTop }) {
   const you = useYouName()
   // Junior's line in the bubble: a greeting by time of day, then the question; "On it." once you send.
   const { greet, ask } = useMemo(() => sessionAsk(Date.now(), persona.voice, you), [persona.voice, you])
-  const question = s.job ? 'Tell me about the job.' : s.dispatched ? 'Anything I should know before I start?' : ask
+  const question = s.job ? 'Tell me about the routine.' : s.dispatched ? 'Anything I should know before I start?' : ask
   const said = useTyped(s.handoff ? 'On it.' : `${greet} ${question}`)
   // The whole line is always there, the untyped tail hidden, so the heading never grows or re-wraps while it types.
   const [[g, gRest], [q, qRest]] = splitTyped(s.handoff ? ['On it.', ''] : [greet, ` ${question}`], said.length)
@@ -92,7 +92,7 @@ function Greeting({ s }: { s: ComposerTop }) {
         </div>
       ) : (
         // A connected agent (Codex) gets the plain heading.
-        <h2>{s.job ? 'Tell me about the job.' : s.dispatched ? 'Dispatching.' : 'What are we working on?'}</h2>
+        <h2>{s.job ? 'Tell me about the routine.' : s.dispatched ? 'Dispatching.' : 'What are we working on?'}</h2>
       )}
     </>
   )

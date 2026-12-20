@@ -56,7 +56,7 @@
 .tsConv.quiet .tsL2 { color: var(--stone); }
 /* Junior: pinned first, a little bigger */
 .tsJunior { margin-top: 10px; padding: 9px 8px; }
-.tsJunior .tsL1 b { font-size: 1.0714rem; }
+.tsJunior .tsL1 b { flex: 0 1 auto; font-size: 1.0714rem; }
 .tsBadge { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange); color: var(--deep); font: 600 0.7143rem/18px var(--mono); text-align: center; }
 /* the face's state: a sky ring while it works, an orange dot when it waits on you */
 .tsRing { position: relative; flex: none; display: block; border-radius: 11px; }
@@ -81,7 +81,7 @@
 
 .tsScroll { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 0 8px; }
 .tsLabel {
-  display: flex; align-items: center; gap: 6px; height: 22px; margin: 16px 14px 4px;
+  display: flex; align-items: center; gap: 6px; height: 22px; margin: 16px 16px 4px;
   font: 400 0.7857rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ash);
 }
 .tsN { margin-left: 6px; color: var(--stone); }
@@ -135,7 +135,18 @@
 .tsTag.done { color: var(--green); }
 .tsEmpty { margin: 2px 16px; font-size: 0.9286rem; color: var(--ash); }
 
-/* tasks by state (.docs/v0.20.md): Working, Blocked, Ready to review, Done today. Only Needs you is orange. */
+/* tasks by state (.docs/v0.20.md): Working, Blocked, Ready to review, Done today. Only Needs you is orange.
+   A task row lines up with a channel row: a 14px mark slot where the channel has its #, then the title. */
+.tsTask { height: 30px; font-size: 0.9286rem; }
+.tsMark { flex: none; position: relative; width: 14px; height: 14px; }
+.tsMark::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1px solid var(--stone); }
+.tsTask.working .tsMark::before { border: 0; background: var(--blue); animation: tsBlink 1.6s ease-in-out infinite; }
+.tsTask.blocked .tsMark::before { border-color: var(--yellow); }
+.tsTask.ready .tsMark::before { border-color: var(--blue); }
+.tsTask.ready.fresh .tsMark::before { background: var(--blue); }
+.tsTask.ready.fresh .tsTitle { color: var(--ink); font-weight: 500; }
+.tsTask.done .tsMark::before { border-color: var(--hair-strong); }
+@media (prefers-reduced-motion: reduce) { .tsTask.working .tsMark::before { animation: none; } }
 .tsGroup .tsThread .tsJob { flex: none; color: var(--stone); }
 .tsTT { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tsTT .tsTitle { flex: none; }
@@ -182,7 +193,8 @@
 /* phone, status and help: beside Usage and Settings, or stacked at the foot of the collapsed rail */
 .tsSys { flex: none; display: flex; align-items: center; gap: 0; }
 .tsSys.col { flex-direction: column; gap: 2px; margin-bottom: 2px; }
-.tsFoot:has(.tsSys) .tsSettings { padding: 0 8px; gap: 6px; }
+.tsFoot:has(.tsSys) .tsSettings { flex: none; padding: 0 10px; gap: 6px; }
+.tsFoot .tsSys { margin-left: auto; }
 .teamBar .tbSide .buildBadge { margin-left: 2px; }
 .tsSettings {
   flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 10px;
@@ -364,7 +376,7 @@ button.threadCard:hover { background: var(--card); }
 /* Channels (.docs/v0.20.md decision 6): `# title` rows under the task groups; open tasks as a count,
    an orange dot only when one needs you. A task in a channel carries a quiet `#slug` tag. */
 .tsChannels { margin-top: 6px; }
-.tsChannels .tsLabel { margin-right: 10px; }
+.tsChannels .tsLabel { margin-right: 12px; }
 .tsChan .tsHash { flex: none; width: 14px; text-align: center; font: 400 0.9286rem/1 var(--mono); color: var(--ash); }
 .tsChan.on .tsHash { color: var(--ink); }
 .tsChanN { flex: none; font: 400 0.7857rem/1 var(--mono); color: var(--ash); }

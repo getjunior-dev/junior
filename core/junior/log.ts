@@ -111,7 +111,7 @@ export function allowedOf(a: Pick<LogAction, 'allowedBy' | 'allowedDetail' | 'se
       return { by: 'you', text: d ? `you · ${d}` : 'you' }
     case 'rule':
       if (approvalIdIn(d)) return { by: 'rule', text: `rule · ${d!.replace(/\s*\(#[0-9a-f]{6}\)$/, '')}` }
-      return a.sessionKind === 'job-run' ? { by: 'job', text: d ?? 'the job’s grants' } : { by: 'other', text: d ?? 'an allow rule' }
+      return a.sessionKind === 'job-run' ? { by: 'job', text: d ?? 'the routine’s grants' } : { by: 'other', text: d ?? 'an allow rule' }
     case 'policy':
       return { by: 'free', text: d ?? SENT_WITHOUT_ASKING }
     case 'mode':

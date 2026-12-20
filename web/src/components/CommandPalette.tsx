@@ -54,7 +54,7 @@ import {
 
 export type Command = {
   id: string
-  section: 'This item' | 'Actions' | 'Pages' | 'Settings' | 'Projects' | 'Chats' | 'Terminals' | 'Jobs' | 'Work items' | 'Artifacts'
+  section: 'This item' | 'Actions' | 'Pages' | 'Settings' | 'Projects' | 'Chats' | 'Terminals' | 'Routines' | 'Work items' | 'Artifacts'
   label: string
   hint?: string
   /** a search hit's body match, with markers (snippetParts); shown in place of the hint */
@@ -91,9 +91,9 @@ type Props = {
   onNoteFriction: () => void
 }
 
-const SECTION_ORDER: Command['section'][] = ['This item', 'Actions', 'Pages', 'Settings', 'Projects', 'Chats', 'Terminals', 'Jobs', 'Work items']
+const SECTION_ORDER: Command['section'][] = ['This item', 'Actions', 'Pages', 'Settings', 'Projects', 'Chats', 'Terminals', 'Routines', 'Work items']
 /** With a query, what you were looking for comes right after the verbs. */
-const QUERY_ORDER: Command['section'][] = ['This item', 'Actions', 'Pages', 'Settings', 'Work items', 'Chats', 'Artifacts', 'Projects', 'Terminals', 'Jobs']
+const QUERY_ORDER: Command['section'][] = ['This item', 'Actions', 'Pages', 'Settings', 'Work items', 'Chats', 'Artifacts', 'Projects', 'Terminals', 'Routines']
 
 type Search = { state: 'idle' | 'searching' | 'ok' | 'failed'; query: string; hits: SearchResultHit[] }
 const NO_SEARCH: Search = { state: 'idle', query: '', hits: [] }
@@ -103,7 +103,7 @@ const KEEP_OPEN_KEY = 'junior.palette.keepOpen'
 type Load = 'loading' | 'ok' | 'failed'
 type Status = { text: string; error?: boolean } | null
 
-const LOAD_ERROR = { items: 'Couldn’t load work items.', projects: 'Couldn’t load projects.', jobs: 'Couldn’t load jobs.' } as const
+const LOAD_ERROR = { items: 'Couldn’t load work items.', projects: 'Couldn’t load projects.', jobs: 'Couldn’t load routines.' } as const
 
 function readKeepOpen(): boolean {
   try {
@@ -326,7 +326,7 @@ export function CommandPalette({
       { id: 'new', section: 'Actions', label: 'New chat', hint: 'n', run: onNewSession },
       { id: 'newterm', section: 'Actions', label: 'New terminal', run: onNewTerminal },
       { id: 'sync', section: 'Actions', label: 'Sync the Inbox now', run: onSyncInbox },
-      { id: 'addjob', section: 'Actions', label: 'Add job', run: onAddJob },
+      { id: 'addjob', section: 'Actions', label: 'Add routine', run: onAddJob },
       { id: 'help', section: 'Actions', label: 'Keyboard shortcuts', hint: '?', run: onHelp },
       { id: 'friction', section: 'Actions', label: 'Note what annoyed you', hint: frictionKeyLabel(MOD_LABEL), run: onNoteFriction },
       { id: 'settings', section: 'Actions', label: 'Settings', hint: `${MOD_LABEL},`, run: () => onOpenSettings() },
@@ -349,12 +349,12 @@ export function CommandPalette({
       { id: 'inbox', section: 'Pages', label: 'Inbox', hint: 'g i', run: () => onNavigate('/inbox') },
       { id: 'sessions', section: 'Pages', label: 'Chats', hint: 'g s', run: () => onNavigate('') },
       { id: 'terminals', section: 'Pages', label: 'Terminals', hint: 'g t', run: () => onNavigate('/terminals') },
-      { id: 'jobs', section: 'Pages', label: 'Jobs', hint: 'g j', run: () => onNavigate('/jobs') },
+      { id: 'jobs', section: 'Pages', label: 'Routines', hint: 'g j', run: () => onNavigate('/jobs') },
       { id: 'actions', section: 'Pages', label: 'Junior’s log', hint: 'g a', run: () => onNavigate('/junior/log') },
       ...jobs.map((w): Command => ({
         id: `wa:${w.id}`,
-        section: 'Jobs',
-        label: `${w.enabled ? 'Pause' : 'Resume'} job: ${w.title}`,
+        section: 'Routines',
+        label: `${w.enabled ? 'Pause' : 'Resume'} routine: ${w.title}`,
         hint: w.tools.map(grantLabel).join(', '),
         run: () => {
           void fetch(`/api/jobs?id=${encodeURIComponent(w.id)}`, {

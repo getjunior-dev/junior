@@ -98,7 +98,7 @@ export function AlertRow({ alert, onOpen }: { alert: InboxAlert; onOpen: () => v
         {alert.detail && <span className="why">{alert.detail}</span>}
       </button>
       <span className="meta">
-        <span className="c state flow-broken">{alert.kind === 'job' ? 'Open job' : 'Open run'}</span>
+        <span className="c state flow-broken">{alert.kind === 'job' ? 'Open routine' : 'Open run'}</span>
         <span className="c when">{alert.at ? shortAge(alert.at) : ''}</span>
       </span>
     </div>
@@ -396,7 +396,7 @@ export function WorkRow({
                 )}
                 {jobId && (
                   <MenuItem onSelect={() => onRefineJob(item)}>
-                    <ThumbsDown size={13} aria-hidden="true" /> Bad match — refine this job
+                    <ThumbsDown size={13} aria-hidden="true" /> Bad match — refine this routine
                   </MenuItem>
                 )}
                 <MenuItem className="danger" onSelect={() => (isManual ? onDelete(item) : onArchive(item))}>

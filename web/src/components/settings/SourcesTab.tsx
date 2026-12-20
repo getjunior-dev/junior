@@ -37,7 +37,7 @@ export function SourcesTab() {
 
       <Section
         title="Slack and connectors"
-        hint="Slack jobs run through the claude.ai Slack connector on this workspace’s Claude login. Connectors are managed at claude.ai and in ~/.claude; this is the read-out."
+        hint="Slack routines run through the claude.ai Slack connector on this workspace’s Claude login. Connectors are managed at claude.ai and in ~/.claude; this is the read-out."
       >
         <Row
           label="Connectors a session can reach"

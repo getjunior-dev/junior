@@ -107,8 +107,8 @@ test('draft_job’s result ends with the read-back, built from the file', () => 
 
 test('draft_job says so when the workspace’s scheduler is off', () => {
   const off = draftJobText({ id: 'j1', title: 'x', file: ctx.file, warnings: [], schedulerOff: true }, true)
-  assert.match(off, /Scheduled jobs are OFF in this workspace \(Settings → Automations\)/)
-  assert.doesNotMatch(draftJobText({ id: 'j1', title: 'x', file: ctx.file, warnings: [] }, true), /Scheduled jobs are OFF/)
+  assert.match(off, /Scheduled routines are OFF in this workspace \(Settings → Automations\)/)
+  assert.doesNotMatch(draftJobText({ id: 'j1', title: 'x', file: ctx.file, warnings: [] }, true), /Scheduled routines are OFF/)
 })
 
 test('the job chat asks for numbered steps and one question before the trial run', () => {
@@ -130,7 +130,7 @@ test('the job chat asks for numbered steps and one question before the trial run
    list: 3 to 6 steps, in order, one short sentence each, starting with a verb; the last step says
    what it reports back (or files, for a scan). Open it with "Each run will:".
    Don't restate what it may touch or when it runs: draft_job shows the user those lines from the file,
-   under the call. End with one question and your suggested answer: for a thread job "Run a trial now? It opens one thread now; anything
+   under the call. End with one question and your suggested answer: for a thread routine "Run a trial now? It opens one thread now; anything
    it sends goes out and shows in the log. Suggested: yes.", for a scan "Run a trial now? It files and sends
    nothing. Suggested: yes."
 5. Call try_job only after they say yes, so they see one real run before they turn it on.`,

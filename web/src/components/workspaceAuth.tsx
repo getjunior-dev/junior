@@ -52,7 +52,7 @@ export const AUTH_CARDS: AuthCard[] = [
     backend: 'api-key',
     icon: KeyRound,
     title: 'Claude API key',
-    body: 'Billed to this key. No claude.ai connectors in this workspace — Slack jobs won’t run here; GitHub via gh still works.',
+    body: 'Billed to this key. No claude.ai connectors in this workspace — Slack routines won’t run here; GitHub via gh still works.',
   },
   {
     backend: 'config-dir',

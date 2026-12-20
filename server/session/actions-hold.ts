@@ -138,7 +138,7 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
     const why = v.verdict === 'destroys' ? `This command ${v.why}` : 'Only the shell knows what this command runs'
     if (watched) return { allow: false, ask: true, reason: `${why}, so it needs your OK.` }
     // A job's shell is fenced to reads, and a held command needs the folder it ran in: refuse it.
-    if (row.kind === 'job-run') return { allow: false, reason: `${why}. A job run can't wait for the user's OK: report it instead.` }
+    if (row.kind === 'job-run') return { allow: false, reason: `${why}. A routine run can't wait for the user's OK: report it instead.` }
     waits = { why, sorted: unsortedAction(toolName, args) }
   } else {
     if (!toolName.startsWith('mcp__')) return { allow: true }

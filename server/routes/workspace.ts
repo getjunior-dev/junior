@@ -44,7 +44,7 @@ export async function workspaceRoutes({ req, res, url, json, rt }: ScopedCtx): P
       // The key first: a key the agent refuses fails the save before anything changes.
       if (apiKey) await saveProviderKey(meta, provider, apiKey)
       if (provider === meta.provider) {
-        if (raw?.connected === false) throw new Error(`${providerFor(provider).label} runs this workspace's jobs and briefs — it can't be disconnected`)
+        if (raw?.connected === false) throw new Error(`${providerFor(provider).label} runs this workspace's routines and briefs — it can't be disconnected`)
         const changed = (authBackend && authBackend !== meta.authBackend) || apiKey !== undefined
         if (authBackend) meta.authBackend = authBackend
         saveRegistry(registry)

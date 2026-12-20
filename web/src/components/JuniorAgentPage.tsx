@@ -127,9 +127,9 @@ export function JuniorAgentPage({ onNavigate }: { onNavigate: (hash: string) => 
           )}
         </section>
 
-        <h2 className="agH">Jobs</h2>
+        <h2 className="agH">Routines</h2>
         {myJobs.length === 0 ? (
-          <p className="agEmpty">{persona.name} has no jobs yet. Message {persona.name} with one: "Every morning, check my PRs and tell me which ones need me."</p>
+          <p className="agEmpty">{persona.name} has no routines yet. Message {persona.name} with one: "Every morning, check my PRs and tell me which ones need me."</p>
         ) : (
           <ul className="agJobs">
             {myJobs.map((j) => (

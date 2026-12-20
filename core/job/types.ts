@@ -183,6 +183,8 @@ export interface Job {
   filing?: import('./filing.js').JobFiling
   /** the browser profile and sites its runs use; omitted = no browser */
   browser?: JobBrowser
+  /** the channel it lives in (its slug): runs are threads from that channel's chat; omitted = Junior's DM */
+  channel?: string
   createdAt: number
   updatedAt: number
 }
@@ -209,6 +211,8 @@ export type NewJob = Pick<Job, 'title' | 'instruction' | 'schedule' | 'createsIt
   filing?: import('./filing.js').JobFiling | null
   /** null = no browser */
   browser?: JobBrowser | null
+  /** null = no channel */
+  channel?: string | null
   /** legacy; defaults to a coarse bucket when omitted */
   cadence?: JobCadence
   windowStart?: string

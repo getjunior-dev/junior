@@ -112,9 +112,9 @@ function SwitchesSection() {
     },
     {
       field: 'jobsEnabled',
-      label: 'Scheduled jobs',
-      on: 'Due jobs run on their schedule.',
-      off: 'The scheduler skips every job. “Run now” on a job still works.',
+      label: 'Routines',
+      on: 'Due routines run on their schedule.',
+      off: 'The scheduler skips every routine. “Run now” on a routine still works.',
     },
   ] as const
   return (
@@ -156,12 +156,12 @@ function JobLimitsSection() {
     if (b === null || (Number.isFinite(b) && b > 0 && b <= 100)) void save({ jobBudgetUsd: b })
   }
   return (
-    <Section title="Jobs" hint="Scheduled scans that file work items on their own. These are the defaults; a job can set its own.">
-      <Row label="Default timeout" hint="Minutes a job run may take before it is stopped and recorded as timed out.">
-        <input className="setNum" inputMode="numeric" value={timeoutMin} disabled={!settings} onChange={(e) => setTimeoutMin(e.target.value)} onBlur={saveTimeout} aria-label="Default job timeout in minutes" />
+    <Section title="Routines" hint="Scheduled scans that file work items on their own. These are the defaults; a routine can set its own.">
+      <Row label="Default timeout" hint="Minutes a routine run may take before it is stopped and recorded as timed out.">
+        <input className="setNum" inputMode="numeric" value={timeoutMin} disabled={!settings} onChange={(e) => setTimeoutMin(e.target.value)} onBlur={saveTimeout} aria-label="Default routine timeout in minutes" />
       </Row>
-      <Row label="Default budget per run" hint="Dollars a job run may spend before it stops. Blank = no cap.">
-        <input className="setNum" inputMode="decimal" value={budget} placeholder="none" disabled={!settings} onChange={(e) => setBudget(e.target.value)} onBlur={saveBudget} aria-label="Default job budget in dollars" />
+      <Row label="Default budget per run" hint="Dollars a routine run may spend before it stops. Blank = no cap.">
+        <input className="setNum" inputMode="decimal" value={budget} placeholder="none" disabled={!settings} onChange={(e) => setBudget(e.target.value)} onBlur={saveBudget} aria-label="Default routine budget in dollars" />
       </Row>
       {error && <div className="msg error">{error}</div>}
     </Section>

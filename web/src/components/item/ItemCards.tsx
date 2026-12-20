@@ -43,7 +43,7 @@ export function ItemDetails({ item, jobTitles }: { item: ScoredItem; jobTitles: 
               <div className="line" key={`${p.at}-${i}`}>
                 <span className="dash">—</span>
                 <span>
-                  <span className="k">{p.jobId ? jobTitles.get(p.jobId) ?? 'a job' : 'source scan'}</span> · {ago(p.at)}
+                  <span className="k">{p.jobId ? jobTitles.get(p.jobId) ?? 'a routine' : 'source scan'}</span> · {ago(p.at)}
                   {p.why ? ` · ${p.why}` : ''}
                 </span>
               </div>

@@ -33,6 +33,9 @@ export const ID = {
     deps: '6a0b1f2e-0000-4c1d-8e7f-000000000004',
     escalations: '6a0b1f2e-0000-4c1d-8e7f-000000000005',
     digest: '6a0b1f2e-0000-4c1d-8e7f-000000000006',
+    // #billing's routines
+    webhooks: '6a0b1f2e-0000-4c1d-8e7f-000000000007',
+    refunds: '6a0b1f2e-0000-4c1d-8e7f-000000000008',
   },
   item: {
     ciRedis: 'github:acme/api#482',

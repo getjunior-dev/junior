@@ -139,9 +139,9 @@ export function syncInbox(rt: WorkspaceRuntime): Promise<InboxSnapshot> {
         const overdue = await overdueJobs(rt, enabled, now)
         for (const w of enabled) {
           if (w.lastRunStatus === 'failed') {
-            notices.push(`job “${w.title}” last run failed${w.lastRunError ? `: ${w.lastRunError}` : ''}`)
+            notices.push(`routine “${w.title}” last run failed${w.lastRunError ? `: ${w.lastRunError}` : ''}`)
           } else if (overdue.has(w.id)) {
-            notices.push(`job “${w.title}” hasn’t completed a run recently — items from it may be missing`)
+            notices.push(`routine “${w.title}” hasn’t completed a run recently — items from it may be missing`)
           }
         }
       }

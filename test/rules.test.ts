@@ -69,6 +69,6 @@ test('the offer: the rule\'s playbook until any step of it is on the item', () =
 })
 
 test('a rule reads as one line', () => {
-  assert.equal(ruleLine(ruleFor({ reason: 'found', label: 'bug' }, all)!), 'found by a job + bug → debug-fix, offered to you')
+  assert.equal(ruleLine(ruleFor({ reason: 'found', label: 'bug' }, all)!), 'found by a routine + bug → debug-fix, offered to you')
   assert.equal(ruleLine(ruleFor({ reason: 'mentioned' }, all)!), 'mentioned → none (FYI)')
 })

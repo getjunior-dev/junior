@@ -330,7 +330,7 @@ function pastSlots(schedule: string, now: number, n: number): number[] {
     out.push(t)
     t = nextScheduled(schedule, t)
   }
-  return out.slice(-n)
+  return n ? out.slice(-n) : []
 }
 
 const RUN_SUMMARY: Record<string, (n: number) => string> = {
@@ -340,6 +340,8 @@ const RUN_SUMMARY: Record<string, (n: number) => string> = {
   [W.ID.job.deps]: (n) => `Reviewed 9 Dependabot PRs: 7 patch bumps with green CI skipped. Filed ${n}.`,
   [W.ID.job.escalations]: (n) => (n ? `${n} thread${n > 1 ? 's' : ''} in #support mention API errors with no engineer reply. Filed.` : 'No unanswered API escalations.'),
   [W.ID.job.digest]: () => 'Wrote this week\'s digest: 14 PRs merged across 4 areas.',
+  [W.ID.job.webhooks]: (n) => (n ? `${n} webhook endpoint${n > 1 ? 's' : ''} failing on acme-api. Filed.` : 'No failed webhook deliveries.'),
+  [W.ID.job.refunds]: (n) => `Found ${n} refund${n === 1 ? '' : 's'} over $500.`,
 }
 
 async function seedJobs(store: Store, ws: string, cwd: string, now: number): Promise<Map<string, string>> {
@@ -357,6 +359,8 @@ async function seedJobs(store: Store, ws: string, cwd: string, now: number): Pro
         catch_up: 'never',
         notify: 'on_failure',
         enabled: String(j.enabled),
+        ...(j.draft ? { draft: 'true' } : {}),
+        ...(j.channel ? { channel: j.channel } : {}),
       },
       `\n${j.instruction}\n`,
     )
@@ -380,6 +384,8 @@ async function seedJobs(store: Store, ws: string, cwd: string, now: number): Pro
       enabled: j.enabled,
       createsItems: j.output === 'items',
       consecutiveFailures: 0,
+      ...(j.draft ? { draft: true } : {}),
+      ...(j.channel ? { channel: j.channel } : {}),
       createdAt: now - 21 * DAY,
       updatedAt: now - 21 * DAY,
     })
@@ -394,12 +400,12 @@ async function seedJobs(store: Store, ws: string, cwd: string, now: number): Pro
       const cost = failed ? 0.02 : 0.04 + ((i * 7) % 9) / 100
       const sid = `${j.id.slice(0, 19)}${j.id.slice(-4)}-${String(i).padStart(12, '0')}`
       at(start)
-      await store.sessions.create({ id: sid, title: `Job · ${j.title}`, cwd, projectId: W.ID.project, kind: 'job-run', jobId: j.id, runTrigger: 'scheduled', model: 'sonnet' })
+      await store.sessions.create({ id: sid, title: `Routine · ${j.title}`, cwd, projectId: W.ID.project, kind: 'job-run', jobId: j.id, runTrigger: 'scheduled', model: 'sonnet' })
       await store.jobs.markRunStarted(j.id, { startedAt: slot, trigger: 'scheduled', sessionId: sid })
       const steps: W.Step[] = failed
         ? [{ say: 'Sentry API returned 502 three times in a row; stopping without filing anything.' }]
         : [{ say: RUN_SUMMARY[j.id](matches ?? 0) }, { done: { turns: 4, cost } }]
-      await writeTranscript(store, sid, 'sonnet', [{ user: `Run job: ${j.title}` }, ...steps], start, cwd)
+      await writeTranscript(store, sid, 'sonnet', [{ user: `Run routine: ${j.title}` }, ...steps], start, cwd)
       const end = start + secs * 1_000
       at(end)
       if (failed) await store.events.append(sid, 99, { kind: 'error', message: 'Sentry API: 502 Bad Gateway' } as SessionEvent)

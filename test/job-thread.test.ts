@@ -76,7 +76,7 @@ test('mode is checked', () => {
 test('a run’s message is framed as the job’s, never as the user’s', () => {
   const at = Date.UTC(2026, 10, 16, 14, 0)
   const text = frameJobMessage({ id: 'j-1', title: 'Log check', runAt: at, trigger: 'scheduled', every: 'every hour' }, 'Check the logs.')
-  assert.match(text, /^\[Job run: "Log check", every hour\. Run on its schedule at 2026-11-16T14:00:00\.000Z\./)
+  assert.match(text, /^\[Routine run: "Log check", every hour\. Run on its schedule at 2026-11-16T14:00:00\.000Z\./)
   assert.match(text, /not a message the user typed/)
   assert.match(text, /reply with exactly "Nothing new\."/)
   assert.match(text, /call job_seen/)

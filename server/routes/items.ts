@@ -171,7 +171,7 @@ export async function itemRoutes({ req, url, json, rt }: ScopedCtx): Promise<boo
         .map((r) => ({
           sessionId: r.id,
           ...(r.jobId ? { jobId: r.jobId } : {}),
-          jobTitle: (r.jobId && titles.get(r.jobId)) || r.title.replace(/^Job · /, ''),
+          jobTitle: (r.jobId && titles.get(r.jobId)) || r.title.replace(/^(?:Job|Routine) · /, ''),
           status: r.runStatus,
           ...(r.runTrigger ? { trigger: r.runTrigger } : {}),
           matches: r.runMatches,
@@ -216,7 +216,7 @@ export async function itemRoutes({ req, url, json, rt }: ScopedCtx): Promise<boo
         const w = id ? await rt.store.jobs.get(id) : null
         if (id && !w) {
           status = 404
-          throw new Error('unknown job id')
+          throw new Error('unknown routine id')
         }
         let text = starterJobFile(projects)
         if (w?.file) text = await readFile(rt.jobFiles.pathOf(w.file), 'utf8').catch(() => serializeJobFile(jobSpecFrom(w)))
@@ -246,7 +246,7 @@ export async function itemRoutes({ req, url, json, rt }: ScopedCtx): Promise<boo
       const id = url.searchParams.get('id') ?? ''
       if (!(await rt.store.jobs.get(id))) {
         status = 404
-        throw new Error('unknown job id')
+        throw new Error('unknown routine id')
       }
       const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 100))
       body = { ok: true, runs: await rt.store.jobRuns.list(id, limit) }
@@ -278,7 +278,7 @@ export async function itemRoutes({ req, url, json, rt }: ScopedCtx): Promise<boo
     try {
       const id = url.searchParams.get('id') ?? ''
       const w = await rt.store.jobs.get(id)
-      if (!w) throw new Error('unknown job id')
+      if (!w) throw new Error('unknown routine id')
       if (w.configError) throw new Error(w.configError)
       enqueueJob(rt, id)
       log('info', 'job', `run requested: ${w.title}`, { jobId: id, workspace: rt.meta.id })

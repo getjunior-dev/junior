@@ -89,7 +89,7 @@ test('firstRunOffers: each detected connector gets one offer; one with no starte
   assert.equal(generic.template.id, 'generic')
   assert.equal(generic.default, false, 'a source Junior has no starter for is offered, not pre-ticked')
   assert.match(generic.line, /^Watch Acme Deploy Bot for anything that needs you\.$/)
-  assert.match(generic.say, /^New job: .*Acme Deploy Bot \(claude\.ai Acme Deploy Bot\)/)
+  assert.match(generic.say, /^New routine: .*Acme Deploy Bot \(claude\.ai Acme Deploy Bot\)/)
   assert.match(generic.say, /Save it off/)
   const sentry = byName.get('Sentry')!
   assert.ok(sentry.kind === 'job')
@@ -99,7 +99,7 @@ test('firstRunOffers: each detected connector gets one offer; one with no starte
   const slack = byName.get('Slack')!
   assert.ok(slack.kind === 'job')
   assert.equal(slack.template.library, 'slack')
-  assert.match(slack.say, /^Turn on the Slack job/)
+  assert.match(slack.say, /^Turn on the Slack routine/)
 })
 
 test('firstRunOffers: the same source twice (claude.ai and local) is one offer', () => {

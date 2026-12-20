@@ -25,7 +25,7 @@ export function makeBrowserMcp(ctx: BrowserToolContext) {
       tool(
         'browser_open',
         job
-          ? `Open a URL in this run's browser tab, in the profile the job names (its logins). ${ctx.sites?.length ? `Only these sites open: ${ctx.sites.join(', ')}.` : ''} Then read the page with browser_snapshot (find: to search it) and browser_wait. You can't press Send, Post, Save or the like: record what you found with your write tool.`
+          ? `Open a URL in this run's browser tab, in the profile the routine names (its logins). ${ctx.sites?.length ? `Only these sites open: ${ctx.sites.join(', ')}.` : ''} Then read the page with browser_snapshot (find: to search it) and browser_wait. You can't press Send, Post, Save or the like: record what you found with your write tool.`
           : `Open a URL in this session's browser tab (Junior.app's browser pane — the user watches the same page). Local URLs (localhost, 127.0.0.1, *.localhost, file: in the project) open without asking; another site asks the user once per session. A bare path like "/settings" is resolved against the current page. Each profile has its own logins: if the user names one ("use my Pendo profile"), pass profile (browser_profiles lists them). Never sign in for the user: if a page asks for a login, stop and ask them to sign in in the pane. ${VERIFY_LOOP}`,
         {
           url: z.string().describe('http(s)://localhost:5173/settings, localhost:3000, /settings, or a file: URL'),
@@ -41,7 +41,7 @@ export function makeBrowserMcp(ctx: BrowserToolContext) {
             const cur = (await cur0.state().catch(() => null))?.url
             const url = resolveUrl(args.url, cur)
             if (!url) return fail(`"${args.url}" is not a URL this browser can open.`)
-            if (job && !isLocalUrl(url) && !hostAllowed(ctx.sites, url)) return fail(`This job may only open ${ctx.sites!.join(', ')}.`)
+            if (job && !isLocalUrl(url) && !hostAllowed(ctx.sites, url)) return fail(`This routine may only open ${ctx.sites!.join(', ')}.`)
             const notes: string[] = []
             const asked = (args as { profile?: string }).profile
             const want = typeof asked === 'string' && asked.trim() ? asked : null

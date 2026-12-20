@@ -155,7 +155,7 @@ export async function applyOffers(
       const seeded = r.library ? files?.find((j) => j.file === r.library) : undefined
       if (seeded) return api.enableJob(seeded.id)
       const tools = api.toolsFor(r.server)
-      if (!tools.length) throw new Error(`I can't find read-only tools on ${r.name}. Set it up from Jobs.`)
+      if (!tools.length) throw new Error(`I can't find read-only tools on ${r.name}. Set it up from Routines.`)
       await api.draftJob({ title: r.title, instruction: r.instruction, schedule: r.schedule, project, tools })
       return 'drafted' as const
     })
@@ -185,9 +185,9 @@ export function replyLine(rows: readonly OnboardRow[], result: ApplyResult): str
   if (rows.some((r) => r.kind === 'watch' && r.watch === 'babysit' && done(r))) parts.push('Babysitting is on.')
   if (rows.some((r) => r.kind === 'watch' && r.watch === 'review' && done(r))) parts.push('Reviews are on.')
   const jobs = rows.filter((r): r is Extract<OnboardRow, { kind: 'job' }> => r.kind === 'job' && done(r))
-  for (const r of jobs) if (!result.rows[r.key]?.drafted) parts.push(`The ${r.title} job is on.`)
+  for (const r of jobs) if (!result.rows[r.key]?.drafted) parts.push(`The ${r.title} routine is on.`)
   const drafted = jobs.filter((r) => result.rows[r.key]?.drafted).length
-  if (drafted) parts.push(`Drafted ${plural(drafted, 'job', 'jobs')}. ${drafted === 1 ? 'It stays' : 'They stay'} off until you try a run.`)
+  if (drafted) parts.push(`Drafted ${plural(drafted, 'routine', 'routines')}. ${drafted === 1 ? 'It stays' : 'They stay'} off until you try a run.`)
   if (failed) return [`${failed} didn’t work. The rest is set up.`, ...parts].join(' ')
   return ['Done.', ...parts].join(' ')
 }

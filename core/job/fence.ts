@@ -104,13 +104,13 @@ export function fenceDecision(f: Fence, toolName: string, input: unknown): Fence
   if (toolName === 'Bash') {
     const cmd = (str('command') ?? '').trim()
     if (!cmd) return { allow: false, reason: 'empty command' }
-    if (SHELL_META.test(cmd)) return { allow: false, reason: 'job runs may not chain, redirect, or substitute shell commands' }
+    if (SHELL_META.test(cmd)) return { allow: false, reason: 'routine runs may not chain, redirect, or substitute shell commands' }
     const ok = f.bash.some((p) => cmd === p || cmd.startsWith(p + ' '))
-    if (!ok) return { allow: false, reason: `this job may only run: ${f.bash.join(', ') || 'no shell commands'}` }
+    if (!ok) return { allow: false, reason: `this routine may only run: ${f.bash.join(', ') || 'no shell commands'}` }
     // `git diff --output=/tmp/x` has no metacharacter but still writes a file: keep it in the project.
     for (const words of splitCommand(cmd)) {
       if (gitOutputTargets(words).some((t) => !outputInside(f.root, t))) {
-        return { allow: false, reason: `job runs may write git output only inside this job's folder (${f.root})` }
+        return { allow: false, reason: `routine runs may write git output only inside this routine's folder (${f.root})` }
       }
     }
     return { allow: true }
@@ -118,22 +118,22 @@ export function fenceDecision(f: Fence, toolName: string, input: unknown): Fence
 
   if (toolName === 'Read' || toolName === 'Grep' || toolName === 'Glob' || toolName === 'Write' || toolName === 'Edit') {
     if ((toolName === 'Write' || toolName === 'Edit') && !f.write) {
-      return { allow: false, reason: 'this job may not write files' }
+      return { allow: false, reason: 'this routine may not write files' }
     }
     if (!f.exact.has(toolName) && !(f.write && (toolName === 'Write' || toolName === 'Edit'))) {
-      return { allow: false, reason: `${toolName} is not granted to this job` }
+      return { allow: false, reason: `${toolName} is not granted to this routine` }
     }
     // writes stay in the project; reads may also look in the run's read-only folders
     const roots = toolName === 'Write' || toolName === 'Edit' ? [f.root] : [f.root, ...f.readRoots]
     const within = (p: string) => roots.some((r) => (path.isAbsolute(p) || r === f.root) && inside(r, p))
     const target = toolName === 'Read' || toolName === 'Write' || toolName === 'Edit' ? str('file_path') : str('path')
     if (target !== undefined && !within(target)) {
-      return { allow: false, reason: `outside this job's folder (${f.root})` }
+      return { allow: false, reason: `outside this routine's folder (${f.root})` }
     }
     if (toolName === 'Glob') {
       const pat = str('pattern') ?? ''
       if (path.isAbsolute(pat) && !within(pat.replace(/[*?[{].*$/, ''))) {
-        return { allow: false, reason: `outside this job's folder (${f.root})` }
+        return { allow: false, reason: `outside this routine's folder (${f.root})` }
       }
     }
     return { allow: true }
@@ -143,14 +143,14 @@ export function fenceDecision(f: Fence, toolName: string, input: unknown): Fence
   if (toolName === 'Skill') {
     const name = (str('skill') ?? str('command') ?? '').trim().replace(/^\//, '')
     if (f.skills.has(name)) return { allow: true }
-    return { allow: false, reason: f.skills.size ? `this job may only use the skills: ${[...f.skills].join(', ')}` : 'this job names no skills' }
+    return { allow: false, reason: f.skills.size ? `this routine may only use the skills: ${[...f.skills].join(', ')}` : 'this routine names no skills' }
   }
   if (toolName === 'Agent' || toolName === 'Task') {
     const type = (str('subagent_type') ?? '').trim()
     if (f.agents.has(type)) return { allow: true }
-    return { allow: false, reason: f.agents.size ? `this job may only hand work to: ${[...f.agents].join(', ')}` : 'this job names no agents' }
+    return { allow: false, reason: f.agents.size ? `this routine may only hand work to: ${[...f.agents].join(', ')}` : 'this routine names no agents' }
   }
 
   if (f.exact.has(toolName)) return { allow: true }
-  return { allow: false, reason: `${toolName} is not granted to this job` }
+  return { allow: false, reason: `${toolName} is not granted to this routine` }
 }

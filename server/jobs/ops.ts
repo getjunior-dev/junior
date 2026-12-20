@@ -23,6 +23,7 @@ import { invalidateInbox } from '../ws/send.js'
 import { listProfiles } from '../browser/profiles.js'
 import { curatedTemplateFiles } from './templates.js'
 import { jobsEnabled } from '../settings-ops.js'
+import { listChannels } from '../channels.js'
 
 /**
  * The Slack job (M4): seeded on, the way Slack work reaches the inbox. One
@@ -58,7 +59,7 @@ export const SLACK_TEMPLATE: Omit<JobFileSpec, 'id' | 'project'> = {
 /** Templates from before M4, retired once the Slack job covers them: removed only if you never touched them. */
 const RETIRED_TEMPLATES = ['mentions', 'unread-dms']
 
-const NEEDS_PROJECT = 'pick the project this job runs in'
+const NEEDS_PROJECT = 'pick the project this routine runs in'
 
 /**
  * Every job runs in a project folder and there is no
@@ -105,7 +106,7 @@ export async function seedJobTemplates(rt: WorkspaceRuntime): Promise<void> {
 }
 
 /** A row saved before job files: shown, never run, until it is saved as a file. */
-const LEGACY_JOB = 'saved before job files — open it and Save to move it into jobs/, or recreate it'
+const LEGACY_JOB = 'saved before routine files — open it and Save to move it into jobs/, or recreate it'
 
 /** A job file's spec → the row's config columns. */
 function jobConfigFrom(spec: JobFileSpec, file: string) {
@@ -130,6 +131,7 @@ function jobConfigFrom(spec: JobFileSpec, file: string) {
     mode: spec.mode ?? 'scan',
     filing: spec.filing ?? null,
     browser: spec.browser ?? null,
+    channel: spec.channel ?? null,
     file,
   }
 }
@@ -158,13 +160,15 @@ export function jobSpecFrom(w: Job): JobFileSpec {
     ...(w.agents?.length ? { agents: w.agents } : {}),
     ...(w.filing ? { filing: w.filing } : {}),
     ...(w.browser ? { browser: w.browser } : {}),
+    ...(w.channel ? { channel: w.channel } : {}),
     instruction: w.instruction,
   }
 }
 
 type JobConfig = ReturnType<typeof jobConfigFrom>
-const configKey = (w: Pick<Job, Exclude<keyof JobConfig, 'catchUpWindow' | 'timeoutMs' | 'maxBudgetUsd' | 'dailyBudgetUsd' | 'brief' | 'draft' | 'skills' | 'agents' | 'mode' | 'filing' | 'browser'>> & {
+const configKey = (w: Pick<Job, Exclude<keyof JobConfig, 'catchUpWindow' | 'timeoutMs' | 'maxBudgetUsd' | 'dailyBudgetUsd' | 'brief' | 'draft' | 'skills' | 'agents' | 'mode' | 'filing' | 'browser' | 'channel'>> & {
   mode?: JobMode
+  channel?: string | null
   catchUpWindow?: string | null
   timeoutMs?: number | null
   maxBudgetUsd?: number | null
@@ -183,7 +187,7 @@ const configKey = (w: Pick<Job, Exclude<keyof JobConfig, 'catchUpWindow' | 'time
     w.skills?.length ? w.skills : null, w.agents?.length ? w.agents : null, w.filing ?? null,
     w.browser ? [w.browser.profile, w.browser.sites ?? null] : null,
     // was the job's owner (`agent:`); kept as null so the key stays the same
-    null, w.mode ?? 'scan',
+    null, w.mode ?? 'scan', w.channel || null,
   ])
 
 /**
@@ -258,6 +262,7 @@ async function syncJobFilesNow(rt: WorkspaceRuntime, { force = false, deferFirst
         agents: cfg.agents ?? undefined,
         filing: cfg.filing ?? undefined,
         browser: cfg.browser ?? undefined,
+        channel: cfg.channel ?? undefined,
         ...(configError ? { configError } : {}),
         // never run → due at once ("run once now"), unless the creator said wait
         ...(deferFirstRun === spec.id ? { lastRunStartedAt: now } : {}),
@@ -296,7 +301,7 @@ function checkJobSpec(rt: WorkspaceRuntime, spec: JobFileSpec, projects: Project
   const errors: string[] = []
   const project = projects.find((p) => p.id === spec.project) ?? null
   if (!spec.project) errors.push(NEEDS_PROJECT)
-  else if (!project) errors.push(`unknown project "${spec.project}" — pick another project for this job`)
+  else if (!project) errors.push(`unknown project "${spec.project}" — pick another project for this routine`)
   const refusal = vetoRefusal(rt.provider, 'job')
   if (refusal) errors.push(refusal)
   const probes = [rt.connectorCache, project ? rt.folderProbes.get(project.path) : undefined].filter((p): p is ConnectorProbe => p != null)
@@ -332,20 +337,20 @@ export function jobFileReference(rt: WorkspaceRuntime, projects: Project[], lib:
  */
 export async function saveJobText(rt: WorkspaceRuntime, id: string | null, raw: string): Promise<{ id: string } | { errors: string[] }> {
   const existing = id ? await rt.store.jobs.get(id) : null
-  if (id && !existing) return { errors: ['unknown job id'] }
+  if (id && !existing) return { errors: ['unknown routine id'] }
   if (raw.length > 64_000) return { errors: ['the file is too large (64 KB at most)'] }
   const parsed = parseJobFile(existing?.file ?? 'job', raw)
   const errors = [...parsed.errors]
   let text = raw
   let jobId = parsed.spec.id
   if (existing) {
-    if (parsed.hadId && parsed.spec.id !== existing.id) errors.push(`id must stay ${existing.id} — it ties the job to its runs and items`)
+    if (parsed.hadId && parsed.spec.id !== existing.id) errors.push(`id must stay ${existing.id} — it ties the routine to its runs and items`)
     jobId = existing.id
     if (!parsed.hadId) text = withKey(text, 'id', jobId, 'first')
   } else if (!parsed.hadId) {
     text = withKey(text, 'id', jobId, 'first')
   } else if (await rt.store.jobs.get(jobId)) {
-    errors.push(`id ${jobId} belongs to another job — delete the id line and one is made for you`)
+    errors.push(`id ${jobId} belongs to another routine — delete the id line and one is made for you`)
   }
   errors.push(...checkJobSpec(rt, parsed.spec, await rt.store.projects.list(), await jobLibrary(rt)).errors)
   if (errors.length) return { errors }
@@ -395,6 +400,8 @@ export async function draftJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<Dr
   if (!JOB_OUTPUTS.includes(output as JobOutput)) errors.push(`output must be one of: ${JOB_OUTPUTS.join(', ')}`)
   const skills = names('skills')
   const agents = names('agents')
+  const channel = text('channel').replace(/^#/, '')
+  if (channel && !(await listChannels(rt)).some((c) => c.slug === channel)) errors.push(`no channel "${channel}" — pass a channel's slug, or leave it out`)
   const brief = r.brief === true ? { ...(text('brief_model') ? { model: text('brief_model') } : {}), ...(text('brief_template') ? { template: text('brief_template') } : {}) } : undefined
   const spec: JobFileSpec = {
     id: randomUUID(),
@@ -412,6 +419,7 @@ export async function draftJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<Dr
     ...(skills.length ? { skills } : {}),
     ...(agents.length ? { agents } : {}),
     ...(browser ? { browser } : {}),
+    ...(channel ? { channel } : {}),
     instruction,
   }
   // The file's own schema is the check: what it would refuse, this refuses.
@@ -428,13 +436,13 @@ export async function draftJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<Dr
   log('info', 'job', `drafted: ${title} (jobs/${name}.md) — off until reviewed`, { jobId: spec.id, workspace: rt.meta.id })
   const file = `jobs/${name}.md`
   // built from the file as written, so the chat's strip says what it grants
-  return { id: spec.id, title, file, warnings, mode, owner: rt.persona.name, readback: readbackOf(spec, { file, projectName: project.name }), schedulerOff: !(await jobsEnabled(rt)) }
+  return { id: spec.id, title, file, warnings, mode, owner: rt.persona.name, ...(channel ? { channel } : {}), readback: readbackOf(spec, { file, projectName: project.name }), schedulerOff: !(await jobsEnabled(rt)) }
 }
 
-export type DraftedJob = { id: string; title: string; file: string; warnings: string[]; mode?: JobMode; owner?: string; readback?: Readback; schedulerOff?: boolean }
+export type DraftedJob = { id: string; title: string; file: string; warnings: string[]; mode?: JobMode; owner?: string; channel?: string; readback?: Readback; schedulerOff?: boolean }
 
 /** The workspace's switch (Settings → Automations) is off: a job that is on still never runs on its schedule. */
-const SCHEDULER_OFF = 'Scheduled jobs are OFF in this workspace (Settings → Automations), so no job runs on its schedule, this one included, until the user turns them on there. Tell the user.'
+const SCHEDULER_OFF = 'Scheduled routines are OFF in this workspace (Settings → Automations), so no routine runs on its schedule, this one included, until the user turns them on there. Tell the user.'
 
 /**
  * What draft_job hands back: where the draft is, how to turn it on, and the
@@ -443,13 +451,13 @@ const SCHEDULER_OFF = 'Scheduled jobs are OFF in this workspace (Settings → Au
  */
 export function draftJobText(d: DraftedJob, canTry = false): string {
   return [
-    `ok: drafted the job “${d.title}” (${d.file}, id ${d.id}). It is saved OFF and will not run until the user reviews and enables it.`,
+    `ok: drafted the routine “${d.title}” (${d.file}, id ${d.id}). It is saved OFF and will not run until the user reviews and enables it.`,
     `Review and enable: #/jobs/${d.id}`,
     ...d.warnings.map((w) => `note: ${w}`),
     ...(d.schedulerOff ? [`note: ${SCHEDULER_OFF}`] : []),
-    ...(d.mode === 'thread' ? [`Each run opens a thread from ${d.owner}'s DM and reports back there, like any thread.`] : []),
+    ...(d.mode === 'thread' ? [d.channel ? `It lives in #${d.channel}: each run opens a thread from that channel's chat and reports back there, like any thread.` : `Each run opens a thread from ${d.owner}'s DM and reports back there, like any thread.`] : []),
     canTry && d.mode === 'thread'
-      ? `Now send ONE message: what each run does, as a numbered list, then one question with your suggested answer: "Run a trial now? It opens one thread under ${d.owner} now; anything it sends goes out and shows in the log. Suggested: yes." Call try_job only after they say yes. Do not claim it is running.`
+      ? `Now send ONE message: what each run does, as a numbered list, then one question with your suggested answer: "Run a trial now? It opens one thread ${d.channel ? `in #${d.channel}` : `under ${d.owner}`} now; anything it sends goes out and shows in the log. Suggested: yes." Call try_job only after they say yes. Do not claim it is running.`
       : canTry
       ? 'Now send ONE message: what each run does, as a numbered list, then one question with your suggested answer: "Run a trial now? It files and sends nothing. Suggested: yes." Call try_job only after they say yes. Do not claim it is running.'
       : 'Tell the user it is drafted and waiting for their review — do not claim it is running.',
@@ -467,19 +475,19 @@ export async function tryJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<stri
   const r = (raw ?? {}) as Record<string, unknown>
   const id = typeof r.id === 'string' ? r.id.trim() : ''
   const job = id ? await rt.store.jobs.get(id) : null
-  if (!job) throw new Error(`no job "${id}" — pass the id draft_job returned`)
-  if (job.configError) throw new Error(`the job is held: ${job.configError} — fix its file first`)
-  if (!job.projectId) throw new Error('the job has no project — pick one first')
+  if (!job) throw new Error(`no routine "${id}" — pass the id draft_job returned`)
+  if (job.configError) throw new Error(`the routine is held: ${job.configError} — fix its file first`)
+  if (!job.projectId) throw new Error('the routine has no project — pick one first')
   const schedulerOff = !(await jobsEnabled(rt)) ? [SCHEDULER_OFF] : []
   // A thread job's trial is one real run now: a thread from Junior's DM. Its sends are held like any chat's.
   if (job.mode === 'thread') {
-    const owner = rt.persona.name
+    const home = job.channel ? `#${job.channel}'s chat` : `${rt.persona.name}'s DM`
     const state = enqueueJob(rt, job.id)
     return [
       state === 'running'
-        ? `“${job.title}” is running already; its thread is under ${owner}'s DM.`
-        : `ok: started a trial run of “${job.title}”. It opens a thread from ${owner}'s DM and reports back there when its first turn ends. Anything it sends goes out and shows in the log.`,
-      `The job is ${job.enabled ? 'on' : 'still OFF'}: this was one run, not the schedule. If the thread's work looks right, the user turns it on at #/jobs/${job.id}.`,
+        ? `“${job.title}” is running already; its thread is under ${home}.`
+        : `ok: started a trial run of “${job.title}”. It opens a thread from ${home} and reports back there when its first turn ends. Anything it sends goes out and shows in the log.`,
+      `The routine is ${job.enabled ? 'on' : 'still OFF'}: this was one run, not the schedule. If the thread's work looks right, the user turns it on at #/jobs/${job.id}.`,
       ...schedulerOff,
     ].join('\n')
   }
@@ -512,7 +520,7 @@ export async function tryJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<stri
     `ok: trial run of “${job.title}” finished (${cost}). Nothing was filed or sent.`,
     ...found,
     ...(res.wouldQueue?.length ? ['A real run would hold these for the user’s approval first:', ...res.wouldQueue.map((q) => `- ${q.tool}: ${q.summary}`)] : []),
-    `The job is ${job.enabled ? 'on' : 'still OFF'}. Show the user what it found; if it looks right they turn it on at #/jobs/${job.id}, else change the job with them and draft it again.`,
+    `The routine is ${job.enabled ? 'on' : 'still OFF'}. Show the user what it found; if it looks right they turn it on at #/jobs/${job.id}, else change the routine with them and draft it again.`,
     ...schedulerOff,
   ].join('\n')
 }
@@ -562,7 +570,7 @@ export async function deleteJob(rt: WorkspaceRuntime, id: string, why: string): 
   for (const it of await rt.store.items.listAll()) {
     const fromJob = it.jobId === id || (it.foundBy ?? []).some((p) => p.jobId === id)
     if (fromJob && (it.status === 'open' || it.status === 'snoozed')) {
-      await rt.store.items.transition(it.id, { status: 'archived', actor: 'system', detail: { reason: 'job deleted' } })
+      await rt.store.items.transition(it.id, { status: 'archived', actor: 'system', detail: { reason: 'routine deleted' } })
       archived += 1
     }
   }

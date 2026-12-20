@@ -41,7 +41,7 @@ export function UpdatePrompt() {
             <h3 className="upTitle">Junior v{update.version} is ready</h3>
           </Dialog.Title>
           <p id="upd-sub" className="upSub">
-            Junior restarts to update. Sessions and jobs keep running on your Mac.
+            Junior restarts to update. Sessions and routines keep running on your Mac.
           </p>
           {update.notes.length > 0 && (
             <div className="upNotes">

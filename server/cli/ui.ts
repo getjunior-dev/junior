@@ -42,7 +42,7 @@ export const HELP = `
     ${cyan('junior status')}      show whether the server is running and where
     ${cyan('junior logs')}        print the tail of the server log
 
-  ${bold('Keep it running')} ${dim('(macOS — jobs only run while Junior runs)')}
+  ${bold('Keep it running')} ${dim('(macOS — routines only run while Junior runs)')}
     ${cyan('junior install')}     install a LaunchAgent: starts at login, restarts after a crash
     ${dim('--defer')}            ${dim('write it without restarting a running server (takes effect at next login)')}
     ${cyan('junior uninstall')}   remove the LaunchAgent

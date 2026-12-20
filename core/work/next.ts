@@ -168,7 +168,7 @@ function objectOf(x: Facts): string {
   if (k === 'promise') return 'your promise'
   if (k === 'digest') return 'the digest'
   if (k === 'fyi') return 'the update'
-  if (k === 'job-hit') return "the job's find"
+  if (k === 'job-hit') return "the routine's find"
   if (k === 'mention' || k === 'slack-mention') return nameOr(x, (n) => `${n}'s mention`, 'the mention')
   return nameOr(x, (n) => `${n}'s ${noun(x.item)}`, `the ${noun(x.item)}`)
 }
@@ -197,7 +197,7 @@ function askVerb(x: Facts): string {
     case 'read':
       if (k === 'digest') return 'Read the digest'
       if (k === 'fyi') return 'Skim the update'
-      if (k === 'job-hit') return "Read the job's find"
+      if (k === 'job-hit') return "Read the routine's find"
       return nameOr(x, (n) => `Read ${n}'s mention`, 'Read the mention')
   }
 }

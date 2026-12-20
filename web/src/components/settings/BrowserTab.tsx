@@ -219,7 +219,7 @@ function ProfileRow({
             </b>
           )}
           {!idIsName(p) && (
-            <small className="mono" title="The id job files can use">
+            <small className="mono" title="The id routine files can use">
               {p.id}
             </small>
           )}
@@ -441,9 +441,9 @@ function ProfileConfirm({ confirm, onClose, onDone }: { confirm: Confirm | null;
       title={del ? `Delete the ${name} profile?` : `Sign out of every site in ${name}?`}
       body={
         <>
-          <p>{del ? 'This signs you out of every site in it. Jobs that use it will pause.' : 'Junior and you will need to sign in again.'}</p>
+          <p>{del ? 'This signs you out of every site in it. Routines that use it will pause.' : 'Junior and you will need to sign in again.'}</p>
           {del && jobs.length > 0 && (
-            <ul className="bpConfirmJobs" aria-label="Jobs that will pause">
+            <ul className="bpConfirmJobs" aria-label="Routines that will pause">
               {jobs.map((t) => (
                 <li key={t}>{t}</li>
               ))}

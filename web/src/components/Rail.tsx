@@ -37,7 +37,7 @@ const ITEMS: Array<{ id: RailSection; label: string; icon: ComponentType<LucideP
   { id: 'artifacts', label: 'Artifacts', icon: FileText },
   { id: 'changes', label: 'Changes', icon: FileDiff, phoneOnly: true },
   { id: 'terminals', label: 'Terminals', icon: Terminal },
-  { id: 'jobs', label: 'Jobs', icon: CalendarClock },
+  { id: 'jobs', label: 'Routines', icon: CalendarClock },
 ]
 
 /** The labelled 64px rail: Junior first, then one button per destination, counts as small badges. */

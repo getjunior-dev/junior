@@ -182,7 +182,7 @@ export function TeamSidebar(p: Props) {
         <Place on={isActive('inbox')} icon={<Inbox size={17} aria-hidden="true" />} label="Inbox" count={p.inboxCount} onClick={() => p.onPlace('inbox')} />
         <Place on={isActive('prs')} icon={<GitPullRequest size={17} aria-hidden="true" />} label="PRs" title="Pull requests" count={p.prCount} onClick={() => p.onPlace('prs')} />
         <Place on={isActive('artifacts')} icon={<FileText size={17} aria-hidden="true" />} label="Artifacts" onClick={() => p.onPlace('artifacts')} />
-        <Place on={isActive('jobs')} icon={<CalendarClock size={17} aria-hidden="true" />} label="Jobs" onClick={() => p.onPlace('jobs')} />
+        <Place on={isActive('jobs')} icon={<CalendarClock size={17} aria-hidden="true" />} label="Routines" onClick={() => p.onPlace('jobs')} />
       </div>
 
       {/* Junior: a conversation row like the ones below, pinned first and a little bigger, so it opens like they do. */}
@@ -242,7 +242,7 @@ export function TeamSidebar(p: Props) {
         {/* The rest, by state. An empty group does not show. */}
         <TaskGroup state="working" label="Working" rows={groups.working} active={activeThread} menu={menu} onOpen={p.onThread} />
         <TaskGroup state="blocked" label="Blocked" rows={groups.blocked} active={activeThread} menu={menu} onOpen={p.onThread} />
-        <TaskGroup state="ready" label="Ready to review" rows={groups.ready} active={activeThread} menu={menu} onOpen={p.onThread} />
+        <TaskGroup state="ready" label="Ready to review" rows={groups.ready} active={activeThread} menu={menu} onOpen={p.onThread} seen={wasSeen} />
         <TaskGroup state="done" label="Done today" rows={groups.doneToday} active={activeThread} menu={menu} onOpen={p.onThread} folded />
 
         {!anyTask && <p className="tsEmpty tsNoTasks">No tasks yet. Hand {persona.name} one in its chat.</p>}
@@ -351,9 +351,9 @@ function More({ rows, more, children }: { rows: readonly Thread[]; more: string;
 }
 
 /**
- * One state's tasks, one line each: the job clock when a job's run opened it,
- * the title, typing dots while working, and what a blocked one waits on.
- * `folded` starts shut (Done today); the label opens it.
+ * One state's tasks, one line each: a state mark in the left slot (where a channel has its #),
+ * the routine clock when a routine's run opened it, the title, and what a blocked one waits on.
+ * A ready task you haven't opened yet is bright, with a filled mark. `folded` starts shut (Done today).
  */
 function TaskGroup({
   state,
@@ -363,6 +363,7 @@ function TaskGroup({
   menu,
   onOpen,
   folded = false,
+  seen,
 }: {
   state: Exclude<ThreadState, 'you'>
   label: string
@@ -371,6 +372,8 @@ function TaskGroup({
   menu: (t: Thread, pinned: boolean, row: ReactElement) => ReactElement
   onOpen: (id: string) => void
   folded?: boolean
+  /** ready tasks: whether you've opened this one since it last moved */
+  seen?: (id: string, updatedAt: number) => boolean
 }) {
   const [open, setOpen] = useState(!folded)
   if (!rows.length) return null
@@ -394,27 +397,28 @@ function TaskGroup({
       )}
       {open && (
         <More rows={rows} more="tsWaitMore">
-          {(t) =>
-            menu(
+          {(t) => {
+            const fresh = state === 'ready' && !!seen && !seen(t.id, t.updatedAt)
+            return menu(
               t,
               false,
               <button
                 type="button"
-                className={`tsThread tsNested${t.blockedOn ? ' why' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
+                className={`tsThread tsTask ${state}${t.blockedOn ? ' why' : ''}${fresh ? ' fresh' : ''}${state === 'done' ? ' dim' : ''}${active === t.id ? ' on' : ''}`}
                 aria-current={active === t.id ? 'page' : undefined}
-                title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}`}
+                title={`${t.title} · ${STATE_WORDS[t.state]}${t.blockedOn ? `: ${t.blockedOn}` : ''}${fresh ? ', new' : ''}`}
                 onClick={() => onOpen(t.id)}
               >
-                {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
+                <span className="tsMark" aria-hidden="true" />
+                {t.job && <Clock size={11} className="tsJob" aria-label="a routine's run" />}
                 <span className="tsTT">
                   <span className="tsTitle">{t.title}</span>
                   {t.blockedOn && <span className="tsWhy">{t.blockedOn}</span>}
                 </span>
                 {t.channel && <ChanTag slug={t.channel} />}
-                {state === 'working' && <Typing />}
               </button>,
             )
-          }
+          }}
         </More>
       )}
     </section>
@@ -432,7 +436,7 @@ function ThreadRow({ t, who, active, onOpen, ...rest }: RowProps) {
       type="button"
       className={`tsWaitRow${active ? ' on' : ''}`}
       aria-current={active ? 'page' : undefined}
-      title={`${t.title} · ${who}${t.job ? ', from a job' : ''}${t.question ? ' asks you a question' : ' waits on you'}`}
+      title={`${t.title} · ${who}${t.job ? ', from a routine' : ''}${t.question ? ' asks you a question' : ' waits on you'}`}
       onClick={onOpen}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
@@ -440,7 +444,7 @@ function ThreadRow({ t, who, active, onOpen, ...rest }: RowProps) {
       <JuniorFace mood={hover ? 'done' : 'needs'} size={24} motion={hover ? 'follow' : 'still'} decorative />
       <span className="tsT">
         <span className="tsL1">
-          {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
+          {t.job && <Clock size={11} className="tsJob" aria-label="a routine's run" />}
           <b>{t.title}</b>
           {t.channel && <ChanTag slug={t.channel} />}
           <small>{ago(t.updatedAt)}</small>
@@ -476,7 +480,7 @@ function PinnedRow({ t, who, active, onOpen, ...rest }: RowProps) {
       </span>
       <span className="tsT">
         <span className="tsL1">
-          {t.job && <Clock size={11} className="tsJob" aria-label="a job's run" />}
+          {t.job && <Clock size={11} className="tsJob" aria-label="a routine's run" />}
           <b>{t.title}</b>
           {t.channel && <ChanTag slug={t.channel} />}
           {t.state === 'working' && <Typing />}
@@ -537,7 +541,7 @@ export function TeamRail(p: {
       {place('inbox', <Inbox size={18} aria-hidden="true" />, 'Inbox', 'Inbox', p.inboxCount)}
       {place('prs', <GitPullRequest size={18} aria-hidden="true" />, 'PRs', 'Pull requests', p.prCount)}
       {place('artifacts', <FileText size={18} aria-hidden="true" />, 'Artifacts', 'Artifacts')}
-      {place('jobs', <CalendarClock size={18} aria-hidden="true" />, 'Jobs', 'Jobs')}
+      {place('jobs', <CalendarClock size={18} aria-hidden="true" />, 'Routines', 'Routines')}
       <span className="tsGrow" />
       {p.system && <span className="tsSys col">{p.system}</span>}
       <button type="button" className="trItem" title={`Show the sidebar (${MOD_LABEL}\\)`} aria-label="Show the sidebar" onClick={() => setSidebarCollapsed(false)}>

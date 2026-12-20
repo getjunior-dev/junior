@@ -6,7 +6,7 @@
  *   1 needs you       two or more things wait on the user (orange)
  *   2 one question    exactly one thing waits, so Junior names it (orange)
  *   3 stuck           something broke: an agent gave up, a job failed
- *   4 ready for you   a thread finished its part and you haven't looked yet
+ *   4 ready for you   a task finished its part and you haven't looked yet
  *   5 handed off      a few seconds after the user hands something over
  *   6 working         nothing waits; the team is on N things
  *   7 greeting        the first open of the day, nothing else going on
@@ -40,7 +40,7 @@ export type SaySignals = {
   stuck: { title?: string } | null
   /** threads and runs in flight that don't wait on the user */
   working: number
-  /** threads that finished their part, that you haven't opened since */
+  /** tasks that finished their part, that you haven't opened since */
   ready?: readonly { title: string }[]
   /** the user just handed something over (the client keeps this for a few seconds) */
   handedOff?: { to: string; title: string } | null
@@ -93,7 +93,7 @@ export function juniorSays(s: SaySignals): Say {
   }
   const ready = s.ready ?? []
   if (ready.length === 1) return { kind: 'ready', mood: 'done', rest: `${ready[0].title} is ready for you to look at.` }
-  if (ready.length > 1) return { kind: 'ready', mood: 'done', rest: `${cap(numberWord(ready.length))} threads are ready for you to look at.` }
+  if (ready.length > 1) return { kind: 'ready', mood: 'done', rest: `${cap(numberWord(ready.length))} tasks are ready for you to look at.` }
   if (s.handedOff) return { kind: 'handedOff', mood: 'think', rest: `Got it. ${s.handedOff.to} has ${s.handedOff.title} now.` }
   if (s.working > 0) return { kind: 'working', mood: 'working', rest: `Nothing needs you. The team is on ${numberWord(s.working)} thing${s.working === 1 ? '' : 's'}.` }
   if (s.firstOpenToday) {

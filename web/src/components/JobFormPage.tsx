@@ -160,7 +160,7 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
       .then((b) => {
         const w = b.ok ? b.jobs.find((x) => x.id === id) : undefined
         if (!w) {
-          setError('unknown job')
+          setError('unknown routine')
           setLoaded(true)
           return
         }
@@ -310,10 +310,10 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
       <div className={`inner wform${step === 'preview' ? ' wide' : ''}`}>
         <div className="crumbs">
           <button type="button" className="crumb link" onClick={() => onNavigate('/jobs')}>
-            Jobs
+            Routines
           </button>
           <span className="crumbSep">›</span>
-          <span className="crumb now">{id ? 'Edit job' : 'New job'}</span>
+          <span className="crumb now">{id ? 'Edit routine' : 'New routine'}</span>
         </div>
 
         <div className="steps" aria-label="Steps">
@@ -368,7 +368,7 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
               {project && <span className="hint mono">{project.path}</span>}
               {projects.length === 0 && (
                 <span className="hint">
-                  A job runs in a project folder. <a href="#/settings/projects">Add a project in Settings → Projects</a> first.
+                  A routine runs in a project folder. <a href="#/settings/projects">Add a project in Settings → Projects</a> first.
                 </span>
               )}
               {configError && <span className="formError">{configError}</span>}
@@ -567,7 +567,7 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
                     {form.catchUp === ''
                       ? form.output === 'digest'
                         ? 'Digests skip a slot missed by more than 6h.'
-                        : 'Item jobs always catch up once on wake.'
+                        : 'Item routines always catch up once on wake.'
                       : form.catchUp === 'never'
                         ? 'Only on-time slots run.'
                         : form.catchUp === 'unlimited'
@@ -619,7 +619,7 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
             {error && <div className="formError">{error}</div>}
 
             <div className="foot">
-              <span className="hint">Next runs the job once as a dry run, so you see what it would file before it exists.</span>
+              <span className="hint">Next runs the routine once as a dry run, so you see what it would file before it exists.</span>
               <button type="button" className="btn outline" onClick={() => onNavigate('/jobs')}>
                 Cancel
               </button>
@@ -635,13 +635,13 @@ export function JobFormPage({ id, onNavigate }: { id: string | null; onNavigate:
           <PreviewStep
             preview={preview}
             stale={stale}
-            title={form.title.trim() || 'Untitled job'}
+            title={form.title.trim() || 'Untitled routine'}
             onBack={() => setStep('details')}
             onAgain={() => void startPreview()}
             onSave={() => void save()}
             saving={saving}
             complete={complete}
-            saveLabel={id ? 'Save changes' : 'Create job'}
+            saveLabel={id ? 'Save changes' : 'Create routine'}
             error={error}
             onNavigate={onNavigate}
           />

@@ -89,7 +89,7 @@ export async function inboxRoutes({ req, url, json, access, rt }: ScopedCtx): Pr
           // Its jobs pause with a visible reason, never run somewhere else.
           for (const w of await rt.store.jobs.list()) {
             if (w.projectId !== id) continue
-            await rt.store.jobs.patchState(w.id, { enabled: false, configError: 'project removed — pick another project for this job' })
+            await rt.store.jobs.patchState(w.id, { enabled: false, configError: 'project removed — pick another project for this routine' })
             log('info', 'job', `paused "${w.title}": its project was removed`, { jobId: w.id, workspace: rt.meta.id })
           }
         }

@@ -1020,7 +1020,7 @@ export function App() {
               )}
               {browserOpen && !sheetThread && <BrowserPane key={current.id} tabKey={current.id} onTerminal={currentCheckout ? () => newTerminalIn(currentCheckout.id) : undefined} />}
               {sideTab === 'agent' && channelChat?.channel ? (
-                <ChannelChatSide slug={channelChat.channel} onEdit={(c) => setChannelForm({ open: true, editing: c })} onNavigate={navigate} onClose={() => chatSide.set(channelChat.id, null)} />
+                <ChannelChatSide slug={channelChat.channel} onEdit={(c) => setChannelForm({ open: true, editing: c })} onNavigate={navigate} onAsk={(text) => sendMessage(text)} onClose={() => chatSide.set(channelChat.id, null)} />
               ) : sideTab === 'agent' && current.kind === 'dm' && !current.channel ? (
                 <JuniorSide onNavigate={navigate} onAsk={(text) => sendMessage(text)} onClose={() => chatSide.set(current.id, null)} />
               ) : sideTab && <ChatSide session={current} tab={sideTab} agents={agents} openAgent={openAgent} showAgent={showAgent} onNavigate={navigate} onPin={pin} newTerminalIn={newTerminalIn} />}

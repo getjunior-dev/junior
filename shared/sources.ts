@@ -51,7 +51,7 @@ export interface SourceDescriptor {
   known: boolean
   /** its proper name, for a chip or a heading: "GitHub", "Sentry" */
   label: string
-  /** how it reads after "from": "GitHub", "the web", "a job", "your to-do" */
+  /** how it reads after "from": "GitHub", "the web", "a routine", "your to-do" */
   from: string
   icon: SourceIcon
   shape: SourceShape
@@ -164,8 +164,8 @@ const web: SourceDescriptor = {
 const job: SourceDescriptor = {
   id: 'job',
   known: true,
-  label: 'Job',
-  from: 'a job',
+  label: 'Routine',
+  from: 'a routine',
   icon: 'radar',
   shape: 'report',
   noun: 'ask',

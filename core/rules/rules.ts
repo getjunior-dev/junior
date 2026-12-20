@@ -178,7 +178,7 @@ const REASON_WORDS: Record<Reason, string> = {
   assigned: 'assigned',
   mentioned: 'mentioned',
   'you-added': 'you added',
-  found: 'found by a job',
+  found: 'found by a routine',
 }
 
 /** "asked + bug" */

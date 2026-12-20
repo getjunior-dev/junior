@@ -14,7 +14,7 @@ import * as Collapsible from '@radix-ui/react-collapsible'
 import { ArrowUpRight, CalendarClock, ChevronRight, FileCode, FileImage, FileText, FolderGit2, ListChecks, NotebookPen, Paperclip, Pencil, Plus, ScrollText, X } from 'lucide-react'
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
-import type { Channel, Project, ProjectsResponse } from '../../../shared/protocol.js'
+import type { Channel, Job, Project, ProjectsResponse } from '../../../shared/protocol.js'
 import { fileSize } from '../attachments.js'
 import { addChannelFiles, removeChannelFile, uploadFile, useChannels } from '../channels.js'
 import { store } from '../store.js'
@@ -22,7 +22,10 @@ import { useSessions } from '../hooks.js'
 import { relTime } from '../itemUi.js'
 import { usePersona } from '../junior.js'
 import { useNeeding } from '../needing.js'
+import { cronText } from '../jobUi.js'
+import { useLiveJobs } from '../liveJobs.js'
 import { Markdown } from './Markdown.js'
+import { nextRunText } from './JobsPage.js'
 import { STATE_WORDS } from './ThreadCards.js'
 
 const GROUPS: readonly [key: 'you' | 'working' | 'blocked' | 'ready' | 'doneToday', label: string, state: ThreadState][] = [
@@ -206,7 +209,7 @@ export function ChannelIntro({ slug, empty = false, onStart, onEdit }: { slug: s
  * there, each a section with its own head (icon, name, count, one action) between hairlines.
  * An empty section is one short line or the one thing to do about it, never a paragraph.
  */
-export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel: Channel; onEdit: () => void; onNavigate: (hash: string) => void; onClose?: () => void }) {
+export function ChannelSide({ channel, onEdit, onNavigate, onAsk, onClose }: { channel: Channel; onEdit: () => void; onNavigate: (hash: string) => void; onAsk?: (text: string) => void; onClose?: () => void }) {
   const who = usePersona().name
   const project = useChannelProject(channel)
   const sessions = useSessions()
@@ -219,6 +222,9 @@ export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel:
   const groups = useMemo(() => taskGroups(sessions.filter((s) => s.channel === channel.slug), needing, now), [sessions, channel.slug, needing, now])
   const total = GROUPS.reduce((n, [k]) => n + groups[k].length, 0)
   const notes = useMemo(() => noteRows(channel.notes), [channel.notes])
+  const jobs = useLiveJobs(true)
+  const routines = useMemo(() => (jobs ?? []).filter((j) => j.channel === channel.slug), [jobs, channel.slug])
+  const askRoutine = onAsk ? () => onAsk(ROUTINE_ASK(channel.slug)) : undefined
   const picker = useRef<HTMLInputElement>(null)
   return (
     <aside className="chanSide" aria-label={`About #${channel.slug}`}>
@@ -289,9 +295,17 @@ export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel:
           )}
         </Section>
 
-        {/* Phase 5 builds routines; until then this spot says where they come from. */}
-        <Section icon={<CalendarClock size={14} />} title="Routines" badge="Soon">
-          <p className="chanNone">Ask {who} in this chat to check something on a schedule.</p>
+        <Section icon={<CalendarClock size={14} />} title="Routines" count={routines.length || undefined} action={routines.length && askRoutine ? { label: 'Ask', onClick: askRoutine } : undefined}>
+          {routines.length ? (
+            <RoutineList rows={routines} onOpen={(id) => onNavigate(`/jobs/${encodeURIComponent(id)}`)} />
+          ) : askRoutine ? (
+            <button type="button" className="chanCta" onClick={askRoutine}>
+              <Plus size={13} aria-hidden="true" /> Ask {who} for a routine
+              <span className="chanCtaHint">something to check here on a schedule, on your Mac</span>
+            </button>
+          ) : (
+            <p className="chanNone">Ask {who} in this chat to check something here on a schedule.</p>
+          )}
         </Section>
       </div>
     </aside>
@@ -365,6 +379,39 @@ function TaskList({ label, state, rows, onOpen }: { label: string; state: Thread
           <span className="chanAgo">{relTime(t.doneAt ?? t.updatedAt)}</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+/** What "Ask for a routine" says in the channel's chat: Junior suggests, then asks what it needs in one message. */
+const ROUTINE_ASK = (slug: string) =>
+  `I'd like a routine in #${slug}: something you check here on a schedule. Suggest two or three that fit this channel, then ask what you need in one message.`
+
+/** A routine's state as a dot: on, off, a draft waiting for review, or held by a problem in its file. */
+function routineState(j: Job): { dot: string; word: string } {
+  if (j.configError) return { dot: 'blocked', word: 'held' }
+  if (j.draft && !j.enabled) return { dot: '', word: 'draft' }
+  if (!j.enabled) return { dot: '', word: 'off' }
+  return { dot: 'working', word: nextRunText(j) }
+}
+
+/** The channel's routines: name and when it runs, then its state on the right. */
+function RoutineList({ rows, onOpen }: { rows: readonly Job[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="chanGroup">
+      {rows.map((j) => {
+        const st = routineState(j)
+        return (
+          <button key={j.id} type="button" className="chanTask" onClick={() => onOpen(j.id)} title={`${j.title} · ${st.word}`}>
+            <span className={`chanDot ${st.dot}`} aria-hidden="true" />
+            <span className="chanTaskT">
+              <span className="chanTaskTitle">{j.title}</span>
+              <span className="chanRoutineWhen">{cronText(j.schedule)}</span>
+            </span>
+            <span className="chanAgo">{st.word}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -477,8 +524,8 @@ function Files({ channel, picker }: { channel: Channel; picker: RefObject<HTMLIn
 }
 
 /** A channel's chat's About tab (App.tsx puts it where ChatSide would be). */
-export function ChannelChatSide({ slug, onEdit, onNavigate, onClose }: { slug: string; onEdit: (c: Channel) => void; onNavigate: (hash: string) => void; onClose: () => void }) {
+export function ChannelChatSide({ slug, onEdit, onNavigate, onAsk, onClose }: { slug: string; onEdit: (c: Channel) => void; onNavigate: (hash: string) => void; onAsk: (text: string) => void; onClose: () => void }) {
   const channel = useChannels().channels?.find((c) => c.slug === slug)
   if (!channel) return null
-  return <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} onClose={onClose} />
+  return <ChannelSide channel={channel} onEdit={() => onEdit(channel)} onNavigate={onNavigate} onAsk={onAsk} onClose={onClose} />
 }

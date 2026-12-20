@@ -132,7 +132,7 @@ test('brief, plain: finished, jobs, sends, arrivals, then who you block — with
   assert.equal(
     briefText(segs),
     'While you were away I finished Fix the red check on #478. It waits for your review. ' +
-      'The Mentions job ran twice and filed three items. Two sends went out. ' +
+      'The Mentions routine ran twice and filed three items. Two sends went out. ' +
       'Five new items came in: 3 from GitHub and 2 from Slack. ' +
       "You're blocking two people: Tomas has waited 2 days for your review on #479 and Priya a day for a reply in #api.",
   )
@@ -153,7 +153,7 @@ test('brief, warm and terse say the same facts in their own words', () => {
   assert.match(warm, /^Good news first: while you were away I finished Fix the red check on #478\./)
   assert.match(warm, /Two people are waiting on you, though: Tomas has waited 2 days/)
   const terse = briefText(composeBrief(FACTS, 'terse', NOW))
-  assert.equal(terse, 'Done: Fix the red check on #478. Jobs: Mentions ×2 (3 filed). Sent: 2. In: 3 GitHub, 2 Slack. Blocking: Tomas (#479, 2d), Priya (#api, 1d).')
+  assert.equal(terse, 'Done: Fix the red check on #478. Routines: Mentions ×2 (3 filed). Sent: 2. In: 3 GitHub, 2 Slack. Blocking: Tomas (#479, 2d), Priya (#api, 1d).')
 })
 
 test('brief: "so far today" without an absence; quiet when nothing happened', () => {
@@ -224,7 +224,7 @@ test('brief facts: finished from the flow, jobs from their runs, arrivals by sou
   assert.deepEqual(f.arrived, [
     { label: 'GitHub', count: 1 },
     { label: 'Slack', count: 1 },
-    { label: 'the Mentions job', count: 1 },
+    { label: 'the Mentions routine', count: 1 },
   ])
   // Junior has #9 (its turn), the manual to-do is yours, not a person's
   assert.deepEqual(

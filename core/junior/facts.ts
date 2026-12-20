@@ -64,7 +64,7 @@ export function briefFacts(input: {
   for (const i of items) {
     const src = sourceOf(i.source)
     if (src.yours || (i.ingestedAt ?? Date.parse(i.createdAt)) < since) continue
-    const label = i.source === 'job' && i.jobId && input.jobTitles.has(i.jobId) ? `the ${input.jobTitles.get(i.jobId)} job` : src.from
+    const label = i.source === 'job' && i.jobId && input.jobTitles.has(i.jobId) ? `the ${input.jobTitles.get(i.jobId)} routine` : src.from
     bySource.set(label, (bySource.get(label) ?? 0) + 1)
   }
   const arrived = [...bySource].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))

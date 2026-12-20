@@ -93,7 +93,7 @@ export function allowedText(a: ActionView): string {
 
 /** Who did it: the session, or the job (or retired team run) it ran for. */
 export function whoText(a: ActionView): string {
-  if (a.sessionKind === 'job-run') return `Job · ${a.jobTitle ?? 'run'}`
+  if (a.sessionKind === 'job-run') return `Routine · ${a.jobTitle ?? 'run'}`
   if (a.teamRunId) return 'Team run'
   if (a.sessionKind === 'brief') return 'Brief run'
   return a.sessionTitle ?? 'a session'
@@ -130,7 +130,7 @@ export function spanText(ms: number): string {
 
 /** Where it came from, short: "job x-content", the session's title. */
 export function originText(a: ActionView): string {
-  if (a.sessionKind === 'job-run') return `job ${a.jobTitle ?? ''}`.trim()
+  if (a.sessionKind === 'job-run') return `routine ${a.jobTitle ?? ''}`.trim()
   if (a.teamRunId) return 'team run'
   if (a.sessionKind === 'brief') return 'brief run'
   return a.sessionTitle ?? 'a session'

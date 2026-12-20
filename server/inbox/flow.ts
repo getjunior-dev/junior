@@ -106,7 +106,7 @@ export async function inboxAlerts(rt: WorkspaceRuntime): Promise<InboxAlert[]> {
       alerts.push({
         id: `job:${w.id}`,
         kind: 'job',
-        title: `Job “${w.title}” ${w.lastRunStatus === 'timeout' ? 'timed out' : 'failed'}`,
+        title: `Routine “${w.title}” ${w.lastRunStatus === 'timeout' ? 'timed out' : 'failed'}`,
         ...(w.lastRunError ? { detail: w.lastRunError } : {}),
         jobId: w.id,
         at: w.lastRunAt ?? 0,

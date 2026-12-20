@@ -149,7 +149,7 @@ export function JuniorAbout({ routines, onNavigate, onView }: Props) {
       <h2 className="jrLh">What I may do without asking</h2>
       <p className="jrEmpty">Sends go out on their own and show in the log. Only what can’t be undone waits for your OK.</p>
 
-      <h2 className="jrLh">Routines you taught me</h2>
+      <h2 className="jrLh">Skills</h2>
       {routines === null ? (
         <p className="jrEmpty">Looking…</p>
       ) : routines.length === 0 ? (

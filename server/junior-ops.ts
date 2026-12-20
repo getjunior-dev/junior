@@ -61,7 +61,7 @@ export function userFirstName(): Promise<string | null> {
 
 /** "the Mentions job", or the session's title, where a send came from. */
 function sendOrigin(v: ActionView): string {
-  if (v.sessionKind === 'job-run') return v.jobTitle ? `the ${v.jobTitle} job` : 'a job'
+  if (v.sessionKind === 'job-run') return v.jobTitle ? `the ${v.jobTitle} routine` : 'a routine'
   return v.sessionTitle ?? 'a session'
 }
 

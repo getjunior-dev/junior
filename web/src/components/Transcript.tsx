@@ -500,7 +500,7 @@ function DraftJobLinks({ tools, onRef }: { tools: readonly TranscriptItem[]; onR
     if (t.kind !== 'tool' || !t.name.endsWith('__draft_job') || !t.result || t.result.isError) return []
     const m = /#(\/jobs\/([\w-]+))/.exec(t.result.text)
     return m
-      ? [{ key: t.key, hash: m[1]!, id: m[2]!, title: typeof t.input.title === 'string' ? t.input.title : 'the job', readback: parseReadback(t.result.text) }]
+      ? [{ key: t.key, hash: m[1]!, id: m[2]!, title: typeof t.input.title === 'string' ? t.input.title : 'the routine', readback: parseReadback(t.result.text) }]
       : []
   })
   const jobs = useLiveJobs(ids.length > 0)
@@ -537,7 +537,7 @@ function DraftJobLinks({ tools, onRef }: { tools: readonly TranscriptItem[]; onR
                 </button>
               ) : state !== 'deleted' ? (
                 <button type="button" className="btn sm" aria-label={`Open “${d.title}”`} onClick={() => onRef(d.hash)}>
-                  Open job
+                  Open routine
                 </button>
               ) : null}
             </div>
@@ -609,10 +609,10 @@ const RUN_WHY: Record<JobRunMark['trigger'], string> = { scheduled: 'scheduled',
 function JobRunMessage({ job, text, refs, onRef }: { job: JobRunMark; text: string; refs: RefIndex; onRef: (hash: string) => void }) {
   const at = new Date(job.runAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   return (
-    <div className="msg teammate jobRun" aria-label={`A run of the job ${job.title}, not a message from you`}>
+    <div className="msg teammate jobRun" aria-label={`A run of the routine ${job.title}, not a message from you`}>
       <div className="msgFrom">
-        <Clock size={12} aria-hidden="true" className="msgJobGlyph" /> job ·{' '}
-        <button type="button" className="msgFromLink" title="Open the job" onClick={() => onRef(`/jobs/${encodeURIComponent(job.id)}`)}>
+        <Clock size={12} aria-hidden="true" className="msgJobGlyph" /> routine ·{' '}
+        <button type="button" className="msgFromLink" title="Open the routine" onClick={() => onRef(`/jobs/${encodeURIComponent(job.id)}`)}>
           {job.title}
         </button>{' '}
         · {at} · {RUN_WHY[job.trigger]}

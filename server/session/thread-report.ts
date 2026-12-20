@@ -26,7 +26,7 @@ import { queueThreadReport } from './thread-wake.js'
 /** Who a thread's report names: Junior, and the job when a job's run opened it. */
 async function whoOf(rt: WorkspaceRuntime, row: StoredSession, label: string): Promise<string> {
   const job = row.jobId ? await rt.store.jobs.get(row.jobId).catch(() => null) : null
-  return job ? `${label}, from the job "${job.title}",` : label
+  return job ? `${label}, from the routine "${job.title}",` : label
 }
 
 export async function reportThreadTurn(rt: WorkspaceRuntime, row: StoredSession, said: string): Promise<void> {

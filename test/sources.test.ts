@@ -135,7 +135,7 @@ test('offers: every source keeps the same reply line', () => {
 test('sourceWord: the same words as before for known sources', () => {
   assert.deepEqual(
     ['github', 'slack', 'linear', 'manual', 'job', 'web', 'rollbar'].map(sourceWord),
-    ['GitHub', 'Slack', 'Linear', 'Your to-do', 'A job', 'The web', 'Rollbar'],
+    ['GitHub', 'Slack', 'Linear', 'Your to-do', 'A routine', 'The web', 'Rollbar'],
   )
 })
 
@@ -197,5 +197,5 @@ test('brief, terse: arrivals drop a leading "a" or "the" (a job, a source, the w
     ],
     blocking: [],
   }
-  assert.equal(briefText(composeBrief(facts, 'terse', 0)), 'In: 3 job, 2 source, 1 web, 1 Sentry.')
+  assert.equal(briefText(composeBrief(facts, 'terse', 0)), 'In: 3 routine, 2 source, 1 web, 1 Sentry.')
 })

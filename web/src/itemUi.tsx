@@ -40,7 +40,7 @@ export const KIND_LABEL: Record<string, string> = {
   'slack-reply-pending': 'reply pending',
   'slack-mention': 'mentioned',
   'ticket-assigned': 'ticket',
-  'job-hit': 'job match',
+  'job-hit': 'routine match',
   digest: 'digest',
   manual: 'to-do',
   promise: 'promise',

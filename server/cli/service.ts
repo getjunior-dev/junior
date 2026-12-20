@@ -34,13 +34,13 @@ export async function doctor(port: number) {
   const claude = await version('claude').catch(() => null)
   check(claude !== null, 'claude', claude ?? 'not found on PATH', 'install Claude Code, or fix PATH')
   const gh = await version('gh').catch(() => null)
-  check(gh === null ? null : true, 'gh', gh ?? 'not found — GitHub jobs and the GitHub source need it')
+  check(gh === null ? null : true, 'gh', gh ?? 'not found — GitHub routines and the GitHub source need it')
   const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
   check(existsSync(claudeDir) ? true : null, 'claude dir', tilde(claudeDir))
   if (process.platform === 'darwin') {
     const installed = launchAgentInstalled()
     const loaded = installed ? await launchAgentLoaded() : false
-    check(installed ? loaded : null, 'agent', installed ? (loaded ? 'installed and loaded' : 'installed but not loaded') : `not installed — jobs stop after a reboot`, `junior start (loads it)`)
+    check(installed ? loaded : null, 'agent', installed ? (loaded ? 'installed and loaded' : 'installed but not loaded') : `not installed — routines stop after a reboot`, `junior start (loads it)`)
     if (!installed) console.log(dim(`             install it with ${cyan('junior install')}`))
   }
   const health = await checkHealth(port)

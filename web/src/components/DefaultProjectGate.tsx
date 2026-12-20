@@ -77,7 +77,7 @@ export function DefaultProjectGate({ workspaceId, suspended, onboardingSkipped }
           </Dialog.Title>
           <Dialog.Description asChild>
             <p className="wsIntro">
-              Sessions, terminals and jobs in this workspace start in its default project. Pick the folder you
+              Sessions, terminals and routines in this workspace start in its default project. Pick the folder you
               work in most. You can add more projects, or change the default, in Settings → Projects.
             </p>
           </Dialog.Description>

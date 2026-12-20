@@ -18,12 +18,13 @@ import type { UpsertOutcome } from '../../core/store/types.js'
 import type { WorkItem, Provenance } from '../../core/work/types.js'
 import { ASK_ORDER, type Ask } from '../../core/work/asks.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
-import { findDm } from '../../core/junior/dms.js'
+import { findChannelChat, findDm } from '../../core/junior/dms.js'
 import { describeCron } from '../../core/job/cron.js'
 import { scheduleOf } from '../../core/job/schedule.js'
 import { settleRunStatus } from '../../core/job/run-guard.js'
 import { isNothingNew, jobReplyReports, jobRunLine, jobThreadTitle, type JobRunMark } from '../../core/job/thread.js'
 import { safeWhen } from '../../core/sources/slack.js'
+import { readChannel } from '../channels.js'
 import { VERSION } from '../config.js'
 import { errText } from '../errors.js'
 import { errResult, okResult } from '../junior-mcp.js'
@@ -64,12 +65,17 @@ type Limits = { timeoutMs: number; maxBudgetUsd?: number }
  */
 async function noteRunInDm(rt: WorkspaceRuntime, job: Job, dmId: string | undefined, at: number, outcome: string, threadId: string | undefined): Promise<void> {
   try {
-    const dm = dmId ?? findDm(rt.rows.values())?.id
+    const dm = dmId ?? homeChat(rt, job)?.id
     if (!dm) return
     await sessionNotice(rt, dm, jobRunLine(jobThreadTitle(job.title, at), outcome), threadId)
   } catch (err) {
     log('warn', 'job', `${job.title}: could not note the run in its DM: ${errText(err)}`, { jobId: job.id, workspace: rt.meta.id })
   }
+}
+
+/** Where a routine's runs start and report: its channel's chat, else Junior's DM. */
+function homeChat(rt: WorkspaceRuntime, job: Job) {
+  return job.channel ? findChannelChat(rt.rows.values(), job.channel) : findDm(rt.rows.values())
 }
 
 /** Is the thread a previous run opened still busy, or waiting on the user? */
@@ -91,6 +97,8 @@ export async function runJobThread(
   onStop: (stop: () => void) => void,
   notify: (status: JobRunStatus, detail?: string) => void,
 ): Promise<void> {
+  // a channel removed by hand: its routines report to Junior's DM again
+  if (job.channel && !(await readChannel(rt, job.channel))) job = { ...job, channel: undefined }
   if (stillOpen(rt, job)) {
     const now = Date.now()
     const reason = 'the last run’s thread is still open'
@@ -114,13 +122,14 @@ export async function runJobThread(
   let reported = false
   let timer: NodeJS.Timeout | undefined
   try {
-    // Junior's DM: the one it has, else a new one, as opening it from the sidebar would make.
+    // Its channel's chat, else Junior's DM: the one there is, else a new one, as opening it from the sidebar would make.
     const dm =
-      findDm(rt.rows.values()) ??
-      (await createSession(rt, rt.persona.name, project.path, null, null, false, chatPermissionMode('claude'), {
+      homeChat(rt, job) ??
+      (await createSession(rt, job.channel ? `#${job.channel}` : rt.persona.name, project.path, null, null, false, chatPermissionMode('claude'), {
         kind: 'dm',
         spawn: false,
         projectId: project.id,
+        ...(job.channel ? { channel: job.channel } : {}),
       }))
     dmId = dm.id
     at = Date.now()
@@ -129,6 +138,7 @@ export async function runJobThread(
       projectId: project.id,
       startedBy: dm.id,
       jobId: job.id,
+      ...(job.channel ? { channel: job.channel } : {}),
       runTrigger: run.trigger,
     })
     threadId = thread.id
@@ -174,7 +184,7 @@ export async function runJobThread(
       ...(lateness ? { lateness } : {}),
     }
     // From the DM, so the reply reports up; marked a job run, so it never reads as the user's.
-    live.sendUserMessage(job.instruction, undefined, undefined, { fromSession: dm.id, job: mark }).catch((err: unknown) => settle({ kind: 'ended', error: `could not send the job's message: ${errText(err)}` }))
+    live.sendUserMessage(job.instruction, undefined, undefined, { fromSession: dm.id, job: mark }).catch((err: unknown) => settle({ kind: 'ended', error: `could not send the routine's message: ${errText(err)}` }))
 
     const end = await ended
     if (end.kind === 'done') {
@@ -245,7 +255,7 @@ export function makeJobThreadMcp(rt: WorkspaceRuntime, job: Job, threadId: strin
     tools: [
       tool(
         'job_seen',
-        `Has an earlier run of the job "${job.title}" already handled this link? Call before working one thing (a PR, an error, a thread).`,
+        `Has an earlier run of the routine "${job.title}" already handled this link? Call before working one thing (a PR, an error, a thread).`,
         { url: z.string().describe('the link: a GitHub PR/issue URL, a Slack permalink, a Linear issue URL or key, or a web page URL') },
         async (args) => {
           const ident = identityFromUrl(args.url)

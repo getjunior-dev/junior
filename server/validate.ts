@@ -57,7 +57,7 @@ export function jobPatchFrom(raw: unknown): { patch: JobPatch } | { error: strin
   }
   if (r.projectId !== undefined) {
     // required: every job runs in a project folder
-    if (typeof r.projectId !== 'string' || !r.projectId) return { error: 'projectId is required — pick the project this job runs in' }
+    if (typeof r.projectId !== 'string' || !r.projectId) return { error: 'projectId is required — pick the project this routine runs in' }
     patch.projectId = r.projectId
   }
   if (r.catchUpWindow !== undefined) {

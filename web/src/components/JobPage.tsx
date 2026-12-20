@@ -216,10 +216,10 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
         <div className="inner">
           <div className="crumbs">
             <button type="button" className="crumb link" onClick={() => onNavigate('/jobs')}>
-              Jobs
+              Routines
             </button>
           </div>
-          <div className="msg error">{error || 'This job no longer exists.'}</div>
+          <div className="msg error">{error || 'This routine no longer exists.'}</div>
         </div>
       </div>
     )
@@ -239,7 +239,7 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
       <div className="inner">
         <div className="crumbs" style={{ marginBottom: 14 }}>
           <button type="button" className="crumb link" onClick={() => onNavigate('/jobs')}>
-            Jobs
+            Routines
           </button>
           <span className="crumbSep">›</span>
           <span className="crumb now">{job.title}</span>
@@ -317,7 +317,7 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
           <div className="acts">
             <span className="onLbl">
               On
-              <Switch.Root className="uiSwitch" checked={job.enabled} onCheckedChange={(on) => void toggle(on)} aria-label={job.enabled ? 'Pause job' : 'Resume job'}>
+              <Switch.Root className="uiSwitch" checked={job.enabled} onCheckedChange={(on) => void toggle(on)} aria-label={job.enabled ? 'Pause routine' : 'Resume routine'}>
                 <Switch.Thumb className="uiSwitchThumb" />
               </Switch.Root>
             </span>
@@ -352,7 +352,7 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
               <>
                 {' '}
                 <button type="button" className="tlink" onClick={edit}>
-                  Edit the job
+                  Edit the routine
                 </button>
               </>
             )}
@@ -361,9 +361,9 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
         <RecipeFallbackDialog text={recipe.fallback} onClose={recipe.closeFallback} />
         <ConfirmDialog
           open={confirmDelete}
-          title={`Delete job “${job.title}”?`}
+          title={`Delete routine “${job.title}”?`}
           body="Its open items move to Archived (nothing is deleted)."
-          confirm="Delete job"
+          confirm="Delete routine"
           danger
           onConfirm={remove}
           onClose={() => setConfirmDelete(false)}
@@ -371,11 +371,11 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
         {error && <div className="msg error">{error}</div>}
         {job.enabled && schedulerOn === false && (
           <div className="notice jobsOff">
-            This job is on, but scheduled runs are <b>off</b> for this workspace, so it won’t run on its own. “Run now” still works.{' '}
-            <a href="#/settings/babysit">Turn jobs on in Settings → Automations</a>.
+            This routine is on, but scheduled runs are <b>off</b> for this workspace, so it won’t run on its own. “Run now” still works.{' '}
+            <a href="#/settings/babysit">Turn routines on in Settings → Automations</a>.
           </div>
         )}
-        {job.browser && skipsForApp && <div className="msg">This job needs the browser. Keep Junior.app open, or it skips.</div>}
+        {job.browser && skipsForApp && <div className="msg">This routine needs the browser. Keep Junior.app open, or it skips.</div>}
         {job.draft && !job.enabled && (
           <div className="draftBanner" role="status">
             <span className="tag">Draft</span>
@@ -398,9 +398,9 @@ export function JobPage({ id, onNavigate }: { id: string; onNavigate: (hash: str
         )}
         {job.configError && (
           <div className="msg error">
-            This job can’t run: {job.configError}.{' '}
+            This routine can’t run: {job.configError}.{' '}
             <button type="button" className="tlink" onClick={edit}>
-              Edit the job
+              Edit the routine
             </button>
           </div>
         )}

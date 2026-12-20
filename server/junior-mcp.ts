@@ -225,7 +225,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       ),
       tool(
         'draft_job',
-        'Draft a job: a standing assignment Junior does on a schedule. By default (mode thread) each run is a thread from Junior\'s DM, sent the instruction as a job run, and it reports back to that DM like any thread. Mode scan is a headless run that only files matches as work items (or writes a digest). It is saved OFF as a draft: only the user can enable it, from the job page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
+        'Draft a routine (a job, in code): a standing assignment Junior does on a schedule. Call it a routine when you talk to the user. By default (mode thread) each run is a thread from Junior\'s DM, sent the instruction as a routine run, and it reports back to that DM like any thread. Drafted in a channel\'s chat, it lives in that channel: its runs start from that chat and report back there. Mode scan is a headless run that only files matches as work items (or writes a digest). It is saved OFF as a draft: only the user can enable it, from the routine page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
         {
           title: z.string().describe('a short name, e.g. "Anirudha’s PRs"'),
           schedule: z.string().describe('a 5-field cron line in local time: "0 * * * *" hourly, "0 9 * * 1-5" weekdays at 9'),
@@ -245,10 +245,12 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           agents: z.array(z.string()).optional().describe(AGENTS_ARG),
           browser: z.string().optional().describe(BROWSER_ARG),
           browser_sites: z.array(z.string()).optional().describe(BROWSER_SITES_ARG),
+          channel: z.string().optional().describe('the channel it lives in, by slug; default = the channel this chat is in, else none (Junior\'s DM)'),
         },
         async (args) => {
           try {
-            return okResult(draftJobText(await draftJobOp(rt, args), true))
+            const here = sessionId ? rt.rows.get(sessionId)?.channel : undefined
+            return okResult(draftJobText(await draftJobOp(rt, { ...args, channel: args.channel ?? here ?? undefined }), true))
           } catch (err) {
             return errResult(`not drafted: ${errText(err)}`)
           }
@@ -256,8 +258,8 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       ),
       tool(
         'try_job',
-        'Trial-run a job once. A thread job (the default): starts one real run now, a thread from its owner\'s DM that reports back there; anything it sends goes out and shows in the log. A scan job: a dry run with the same prompt, tools and fences as a real run, nothing filed or sent; it waits (a few minutes at most) and returns what it would have filed. Use after draft_job, when the user agrees to a trial run.',
-        { id: z.string().describe('the job id draft_job returned') },
+        'Trial-run a routine (a job, in code) once. A thread routine (the default): starts one real run now, a thread from its owner\'s DM, or its channel\'s chat, that reports back there; anything it sends goes out and shows in the log. A scan routine: a dry run with the same prompt, tools and fences as a real run, nothing filed or sent; it waits (a few minutes at most) and returns what it would have filed. Use after draft_job, when the user agrees to a trial run.',
+        { id: z.string().describe('the routine id draft_job returned') },
         async (args) => {
           try {
             return okResult(await tryJobOp(rt, args))
@@ -327,7 +329,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           createdAt: z.string().optional(),
           jobId: z.string().optional(),
           why: z.string().optional(),
-          ask: z.enum(ASK_ORDER as [Ask, ...Ask[]]).optional().describe('what it asks of the user (job hits)'),
+          ask: z.enum(ASK_ORDER as [Ask, ...Ask[]]).optional().describe('what it asks of the user (routine hits)'),
           due: z.string().optional().describe('a deadline the source states, ISO 8601 day'),
           refs: z.array(z.string()).optional(),
         },

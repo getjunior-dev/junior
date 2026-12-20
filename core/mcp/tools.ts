@@ -32,9 +32,9 @@ export const SKILLS_ARG =
 export const AGENTS_ARG = 'subagents the runs may hand work to, named the same way. Only these start; omit for none'
 /** draft_job's browser arguments: when to set them, and the question to ask first. */
 export const BROWSER_ARG =
-  'a browser profile id or name (Settings → Browser) when the job reads web pages, e.g. a dashboard the user signs in to. Runs get the browser, signed in as it, and may read but never press Send or Save. Ask which profile first, suggesting the workspace default'
+  'a browser profile id or name (Settings → Browser) when the routine reads web pages, e.g. a dashboard the user signs in to. Runs get the browser, signed in as it, and may read but never press Send or Save. Ask which profile first, suggesting the workspace default'
 export const BROWSER_SITES_ARG =
-  'with browser: the only hosts runs may open, e.g. ["app.pendo.io"] or ["*.pendo.io"]; take them from the pages the job reads. Default = any site'
+  'with browser: the only hosts runs may open, e.g. ["app.pendo.io"] or ["*.pendo.io"]; take them from the pages the routine reads. Default = any site'
 
 /**
  * hand_off_work_item: one table entry for all three doors. The in-process
@@ -164,12 +164,12 @@ export const TOOLS = [
         peopleWaiting: { type: 'number' },
         createdAt: { type: 'string', description: 'ISO 8601' },
         updatedAt: { type: 'string', description: 'ISO 8601 — the upsert applies only if newer than what is stored' },
-        jobId: { type: 'string', description: 'the job that produced it, if any' },
+        jobId: { type: 'string', description: 'the routine (job) that produced it, if any' },
         why: { type: 'string', description: 'one-line match reason, rendered on the item' },
         ask: {
           type: 'string',
           enum: ['review', 'reply', 'decide', 'do', 'follow-up', 'read'],
-          description: 'what it asks of the user (job hits); decides its label',
+          description: 'what it asks of the user (routine hits); decides its label',
         },
         due: { type: 'string', description: 'a deadline the source states, ISO 8601 day (e.g. 2026-10-12)' },
         refs: { type: 'array', items: { type: 'string' }, description: 'PR/issue URLs or Linear keys seen in the content' },
@@ -198,7 +198,7 @@ export const TOOLS = [
   {
     name: 'draft_job',
     description:
-      'Draft a job — a scheduled headless run that files matches as work items (or writes a digest). It is saved OFF as a draft: only the user can enable it, from the job page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
+      'Draft a routine (a job, in code) — a scheduled headless run that files matches as work items (or writes a digest). Call it a routine when you talk to the user. It is saved OFF as a draft: only the user can enable it, from the routine page this returns a link to. Use when the user asks to run something on a schedule, monitor it or keep an eye on it.',
     inputSchema: {
       type: 'object',
       properties: {

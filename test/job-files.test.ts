@@ -148,7 +148,7 @@ test('the starter file parses clean, comments and all, and names the first proje
   const p = parseJobFile('new', starterJobFile([{ id: 'p-1', name: 'Novus' }, { id: 'p-2', name: 'Other' }]))
   assert.deepEqual(p.errors, [])
   assert.equal(p.hadId, false)
-  assert.deepEqual([p.spec.title, p.spec.project, p.spec.schedule, p.spec.enabled], ['New job', 'p-1', '0 9 * * 1-5', true])
+  assert.deepEqual([p.spec.title, p.spec.project, p.spec.schedule, p.spec.enabled], ['New routine', 'p-1', '0 9 * * 1-5', true])
   assert.equal(p.spec.timeoutMs, undefined)
 })
 
@@ -207,4 +207,18 @@ test('enabling a drafted job drops its draft line, and nothing else', async () =
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a routine names its channel by slug; a bad one is an error', () => {
+  const inChannel: JobFileSpec = { ...spec, tools: [], mode: 'thread', channel: 'billing' }
+  const text = serializeJobFile(inChannel)
+  assert.match(text, /^channel: billing$/m)
+  const back = parseJobFile('mentions', text)
+  assert.deepEqual(back.errors, [])
+  assert.equal(back.spec.channel, 'billing')
+  assert.equal(parseJobFile('m', text.replace('channel: billing', 'channel: "#billing"')).spec.channel, 'billing')
+  const bad = parseJobFile('m', text.replace('channel: billing', 'channel: Not A Slug'))
+  assert.ok(bad.errors.some((e) => e.includes('channel')))
+  assert.equal(bad.spec.channel, undefined)
+  assert.doesNotMatch(serializeJobFile(spec), /^channel:/m)
 })

@@ -121,7 +121,7 @@ const PRIORITY_WORD: Record<number, string> = { 1: 'urgent', 2: 'high', 3: 'norm
 
 /** The base part's name: the kind in words, or a job hit's ask. */
 function baseLabel(item: WorkItem): string {
-  if (item.kind === 'job-hit') return `${ASKS[askOf(item)].name.toLowerCase()}, from a job`
+  if (item.kind === 'job-hit') return `${ASKS[askOf(item)].name.toLowerCase()}, from a routine`
   return item.kind.replace(/-/g, ' ')
 }
 
@@ -156,7 +156,7 @@ function reasonFor(item: WorkItem, waitDays: number): string {
       return `${pri}assigned to you, in the current cycle (${age(waitDays)})`
     }
     case 'job-hit':
-      return `matched a job in ${item.repo} (${age(waitDays)})`
+      return `matched a routine in ${item.repo} (${age(waitDays)})`
     case 'digest':
       return `digest from ${item.repo} (${age(waitDays)})`
     case 'manual': {

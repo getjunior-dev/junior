@@ -84,7 +84,7 @@ export function PreviewStep({
       {error && <div className="formError">{error}</div>}
 
       <div className="foot">
-        <span className="hint">{result ? 'Happy with it? Create the job and its first real run starts from now.' : 'You can create the job while the dry run is still going.'}</span>
+        <span className="hint">{result ? 'Happy with it? Create the routine and its first real run starts from now.' : 'You can create the routine while the dry run is still going.'}</span>
         <button type="button" className="btn outline" onClick={onBack}>
           Back to details
         </button>
@@ -157,7 +157,7 @@ function PreviewCard({ result }: { result: JobPreviewResult }) {
           ))}
         </div>
       )}
-      <div className="foot">These were not created{result.wouldQueue?.length ? ', and nothing was sent' : ''}. The real run files them once the job exists.</div>
+      <div className="foot">These were not created{result.wouldQueue?.length ? ', and nothing was sent' : ''}. The real run files them once the routine exists.</div>
     </div>
   )
 }

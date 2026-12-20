@@ -83,10 +83,10 @@ export function JobFileEditor({ id, onNavigate }: { id?: string; onNavigate: (ha
       <div className="inner wfile">
         <div className="crumbs">
           <button type="button" className="crumb link" onClick={() => onNavigate('/jobs')}>
-            Jobs
+            Routines
           </button>
           <span className="crumbSep">›</span>
-          <span className="crumb now">{id ? 'Edit job' : 'New job'}</span>
+          <span className="crumb now">{id ? 'Edit routine' : 'New routine'}</span>
           {file && <span className="wfileName mono">{file}</span>}
         </div>
 
@@ -103,7 +103,7 @@ export function JobFileEditor({ id, onNavigate }: { id?: string; onNavigate: (ha
             <div className="wfileMain">
               <textarea
                 className="wfileText"
-                aria-label="Job file"
+                aria-label="Routine file"
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"

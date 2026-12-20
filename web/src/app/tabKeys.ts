@@ -30,7 +30,7 @@ export const PLACE_LABEL: Record<Place, string> = {
   inbox: 'Inbox',
   prs: 'Pull requests',
   artifacts: 'Artifacts',
-  jobs: 'Jobs',
+  jobs: 'Routines',
   usage: 'Usage',
   settings: 'Settings',
   terminals: 'Terminals',

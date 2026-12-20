@@ -427,7 +427,7 @@ export function InboxPage({ view, tabs, views, onDispatch, onRefineJob, onOpenIt
             <RefreshCw size={12} aria-hidden="true" />
             {snap.syncedAt ? `synced ${ago(snap.syncedAt)}` : 'not synced yet'}
             {repoCount != null && ` · ${repoCount === 0 ? 'no repos' : `${repoCount} repo${repoCount === 1 ? '' : 's'}`}`}
-            {jobTitles.size > 0 && ` · ${jobTitles.size} job${jobTitles.size === 1 ? '' : 's'}`}
+            {jobTitles.size > 0 && ` · ${jobTitles.size} routine${jobTitles.size === 1 ? '' : 's'}`}
             {snap.loaded && (
               <span className="landed" title="Items marked done since midnight">
                 {' · '}

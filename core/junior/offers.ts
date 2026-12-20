@@ -32,7 +32,7 @@ export type Offer = {
   because: string
   /** the starter's first message */
   say: string
-  /** a "New job:" chat rather than a plain one */
+  /** a "New routine:" chat rather than a plain one */
   intent?: 'job'
 }
 
@@ -221,7 +221,7 @@ export function canDoCards(f: CanDoFill): CanDoCard[] {
       id: 'watch',
       head: 'Keep an eye on something',
       parts: ['Every ', { options: ['weekday at 9', 'hour', 'Monday morning'] }, ', check ', { options: [...new Set(repoAsks)] }, ' for ', { options: ['unanswered review comments', 'red CI', 'anything waiting on me'] }, '.'],
-      note: 'A job, off until you turn it on',
+      note: 'A routine, off until you turn it on',
       intent: 'job',
     },
     {
@@ -249,8 +249,8 @@ export function canDoCards(f: CanDoFill): CanDoCard[] {
       note: 'Screenshots in the browser pane',
     },
     {
-      id: 'routine',
-      head: 'Teach me a routine',
+      id: 'skill',
+      head: 'Teach me a skill',
       parts: ['Make a ', { options: ['skill', 'subagent'] }, ' that ', { options: ['drafts release notes from commits', 'reviews my diffs for missing tests', 'writes the PR description'] }, '.'],
       note: 'Usable in every session at once',
     },
@@ -357,7 +357,7 @@ export type FirstRunOffer =
       /** the source's name, as a chip: "Sentry" */
       name: string
       template: JobStarter
-      /** the first message of the "New job:" chat that drafts it (saved off) */
+      /** the first message of the "New routine:" chat that drafts it (saved off) */
       say: string
     })
 
@@ -544,8 +544,8 @@ export function firstRunOffers(state: FirstRunState): FirstRunOffer[] {
         default: known,
         template,
         say: template.library
-          ? `Turn on the ${template.title} job: ${when}, ${lowerFirst(template.instruction)}`
-          : `New job: ${when}, check ${c.name} (${c.server}). ${template.instruction} Save it off so I can try a run first.`,
+          ? `Turn on the ${template.title} routine: ${when}, ${lowerFirst(template.instruction)}`
+          : `New routine: ${when}, check ${c.name} (${c.server}). ${template.instruction} Save it off so I can try a run first.`,
       },
     })
   }

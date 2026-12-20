@@ -556,7 +556,7 @@ function FocusFoot({ focus, held }: { focus: JuniorFocus; held: number }) {
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const jobsOn = (n: number) => (n > 0 ? `${n} ${n === 1 ? 'job' : 'jobs'} on` : null)
+const jobsOn = (n: number) => (n > 0 ? `${n} ${n === 1 ? 'routine' : 'routines'} on` : null)
 
 /**
  * Right now, in one line. Working: what it is doing, turning over every few

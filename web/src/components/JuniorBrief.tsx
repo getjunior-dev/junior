@@ -168,7 +168,7 @@ function Away({ day, onNavigate }: Props) {
           )}
           {a.jobs.length > 0 && (
             <p className="ln">
-              <b>Jobs ran:</b>{' '}
+              <b>Routines ran:</b>{' '}
               {a.jobs.map((j, i) => (
                 <span key={j.jobId}>
                   {i > 0 && ' · '}

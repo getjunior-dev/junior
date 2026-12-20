@@ -48,7 +48,7 @@ export async function runJob(
 ): Promise<void> {
   const job = await rt.store.jobs.get(run.id)
   if (!job) {
-    await ledger(rt, rt.store.jobRuns.finish(run.id, run.slot, { status: 'skipped', reason: 'the job was removed', endedAt: Date.now() }))
+    await ledger(rt, rt.store.jobRuns.finish(run.id, run.slot, { status: 'skipped', reason: 'the routine was removed', endedAt: Date.now() }))
     return
   }
   // A catch-up run stands in for every slot it slept through: each gets a
@@ -77,9 +77,9 @@ export async function runJob(
   const projectRow = (await rt.store.projects.list()).find((p) => p.id === job.projectId) ?? null
   if (!projectRow) {
     // The project went away: pause with a config error, never fall back to another folder.
-    await rt.store.jobs.patchState(job.id, { enabled: false, configError: 'project removed — pick another project for this job' })
-    await rt.store.jobs.recordRun(job.id, { lastRunAt: Date.now(), lastRunTokens: 0, lastRunMatches: 0, status: 'skipped', trigger: run.trigger, error: 'skipped: the job has no project' })
-    await ledger(rt, rt.store.jobRuns.finish(job.id, run.slot, { status: 'skipped', reason: 'the job has no project', endedAt: Date.now() }))
+    await rt.store.jobs.patchState(job.id, { enabled: false, configError: 'project removed — pick another project for this routine' })
+    await rt.store.jobs.recordRun(job.id, { lastRunAt: Date.now(), lastRunTokens: 0, lastRunMatches: 0, status: 'skipped', trigger: run.trigger, error: 'skipped: the routine has no project' })
+    await ledger(rt, rt.store.jobRuns.finish(job.id, run.slot, { status: 'skipped', reason: 'the routine has no project', endedAt: Date.now() }))
     log('warn', 'job', `paused ${job.title}: its project was removed`, { jobId: job.id, workspace: rt.meta.id })
     return
   }
@@ -98,7 +98,7 @@ export async function runJob(
   }
   const session = await rt.store.sessions.create({
     id: randomUUID(),
-    title: `Job · ${job.title}`,
+    title: `Routine · ${job.title}`,
     cwd: projectRow.path,
     projectId: projectRow.id,
     kind: 'job-run',

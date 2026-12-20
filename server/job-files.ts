@@ -42,6 +42,7 @@ import { type BrowserProfile, findProfile } from '../core/browser/profiles.js'
 import type { LibrarySource } from '../shared/protocol.js'
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterValue } from './artifacts.js'
 import { WORKSPACE_PLUGIN } from './library.js'
+import { isChannelSlug } from '../core/junior/channels.js'
 import { defaultPlaybook } from './briefs.js'
 
 /** Everything a job file says. */
@@ -74,6 +75,8 @@ export type JobFileSpec = {
   filing?: JobFiling
   /** the browser profile its runs use, and the sites they may open (`browser`, `browser_sites`) */
   browser?: JobBrowser
+  /** the channel it lives in (its slug): a thread routine's runs start from that channel's chat */
+  channel?: string
   instruction: string
 }
 
@@ -88,7 +91,7 @@ export const slugify = (s: string): string =>
 export const JOB_FILE_KEYS = [
   'id', 'title', 'schedule', 'agent', 'mode', 'project', 'tools', 'skills', 'agents', 'model', 'output', 'catch_up',
   'timeout', 'budget_usd', 'daily_budget_usd', 'notify', 'enabled',
-  'brief', 'brief_model', 'brief_template', 'draft', 'browser', 'browser_sites',
+  'brief', 'brief_model', 'brief_template', 'draft', 'browser', 'browser_sites', 'channel',
   ...FILING_KEYS,
 ] as const
 
@@ -147,7 +150,7 @@ export function grantsFromLines(lines: string[], errors: string[]): JobToolGrant
     }
     const server = line.slice(0, slash).trim()
     if (server === RESERVED_SERVER) {
-      errors.push(`tools: "${RESERVED_SERVER}" is the run's own server; its write tool comes with every job`)
+      errors.push(`tools: "${RESERVED_SERVER}" is the run's own server; its write tool comes with every routine`)
       continue
     }
     if (!mcp.has(server)) mcp.set(server, new Set())
@@ -188,8 +191,8 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
   // the browser is an integration of its own: a job may need nothing else.
   // A thread job's run is a chat, with the chat's tools and policy: it grants none of its own.
   if (mode === 'thread') {
-    if (tools.length) errors.push('tools are for mode: scan — a thread job runs as a chat, with Junior’s own tools')
-    if (browser) errors.push('browser is for mode: scan — a thread job’s chat has the browser pane already')
+    if (tools.length) errors.push('tools are for mode: scan — a thread routine runs as a chat, with Junior’s own tools')
+    if (browser) errors.push('browser is for mode: scan — a thread routine’s chat has the browser pane already')
   } else if (!tools.length && !browser) errors.push('tools must list at least one integration')
 
   const names = (key: 'skills' | 'agents'): string[] => {
@@ -245,11 +248,14 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
   const filing = filingFrom({ reason: d.reason, labels: d.labels, start_alone: d.start_alone, only_show: d.only_show, ignore: d.ignore, source: d.source }, errors)
   if (filing && output === 'digest') errors.push('reason, labels, tiers and source work with output: items — a digest files no items')
   if (mode === 'thread') {
-    if (str(d.output)) errors.push('output is for mode: scan — a thread job reports to its DM')
+    if (str(d.output)) errors.push('output is for mode: scan — a thread routine reports back to its chat')
     if (briefRaw === 'true') errors.push('brief is for mode: scan')
     if (filing) errors.push('reason, labels, tiers and source are for mode: scan')
-    if (skills.length || agents.length) errors.push('skills and agents are for mode: scan — a thread job’s chat uses Junior’s own')
+    if (skills.length || agents.length) errors.push('skills and agents are for mode: scan — a thread routine’s chat uses Junior’s own')
   }
+
+  const channel = str(d.channel).replace(/^#/, '')
+  if (channel && !isChannelSlug(channel)) errors.push(`channel "${channel}" is not a channel's slug (lowercase words joined by dashes)`)
 
   const draftRaw = str(d.draft) || 'false'
   if (draftRaw !== 'true' && draftRaw !== 'false') errors.push('draft must be true or false')
@@ -275,6 +281,7 @@ export function parseJobFile(name: string, text: string): ParsedJobFile {
     ...(draftRaw === 'true' ? { draft: true } : {}),
     ...(filing ? { filing } : {}),
     ...(browser ? { browser } : {}),
+    ...(channel && isChannelSlug(channel) ? { channel } : {}),
     instruction,
   }
   return { spec, errors, hadId: Boolean(id) }
@@ -332,6 +339,7 @@ export function serializeJobFile(s: JobFileSpec): string {
     schedule: s.schedule,
   }
   if (s.mode === 'thread') data.mode = 'thread'
+  if (s.channel) data.channel = s.channel
   data.project = s.project
   if (s.mode !== 'thread' || s.tools.length) data.tools = linesFromGrants(s.tools)
   if (s.skills?.length) data.skills = s.skills
@@ -412,7 +420,7 @@ export function checkLibrary(spec: Pick<JobFileSpec, 'skills' | 'agents'>, lib: 
         const hint = have.has(`${WORKSPACE_PLUGIN}:${name}`) ? ` — the workspace library's is called ${WORKSPACE_PLUGIN}:${name}` : ''
         errors.push(`${key}: no ${kind} named "${name}"${hint}`)
       } else if (source === 'project') {
-        errors.push(`${key}: "${name}" lives in a project's .claude folder, which job runs don't load — move it to the workspace library or your personal one`)
+        errors.push(`${key}: "${name}" lives in a project's .claude folder, which routine runs don't load — move it to the workspace library or your personal one`)
       }
     }
   }
@@ -456,7 +464,7 @@ export function starterJobFile(projects: { id: string; name: string }[]): string
   const first = projects[0]
   return [
     '---',
-    'title: New job',
+    'title: New routine',
     '# cron, local time: minute hour day-of-month month weekday',
     'schedule: 0 9 * * 1-5',
     '# the project folder the run works in — its id, from the list on the right',

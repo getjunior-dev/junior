@@ -95,7 +95,7 @@ export function RecipeFallbackDialog({ text, onClose }: { text: string | null; o
           <Dialog.Description asChild>
             <p className="wsIntro">Junior couldn't reach the clipboard. Select the text and copy it.</p>
           </Dialog.Description>
-          <textarea ref={box} readOnly value={text ?? ''} aria-label="Job recipe" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
+          <textarea ref={box} readOnly value={text ?? ''} aria-label="Routine recipe" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
           <div className="row">
             <Dialog.Close asChild>
               <button type="button" className="go">

@@ -139,6 +139,8 @@ export function ensureDurableSchema(db: DatabaseSync) {
     ['brief', 'brief TEXT'], ['draft', 'draft INTEGER NOT NULL DEFAULT 0'],
     ['skills', 'skills TEXT'], ['agents', 'agents TEXT'], ['filing', 'filing TEXT'], ['browser', 'browser TEXT'],
     ['agent', 'agent TEXT'], ['mode', 'mode TEXT'],
+    // a routine's channel (.docs/v0.20.md decision 9); null = none, it reports to Junior's DM
+    ['channel', 'channel TEXT'],
   ]) ensure('jobs', col, decl, w)
   ensure('sessions', 'run_trigger', 'run_trigger TEXT', s)
   ensure('sessions', 'run_new', 'run_new INTEGER', s)

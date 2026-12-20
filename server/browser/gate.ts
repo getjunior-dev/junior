@@ -63,8 +63,8 @@ export async function browserGate(ctx: BrowserGateContext, toolName: string, inp
     // the tool says what is wrong with a URL it can't open
     if (!url || isLocalUrl(url)) return null
     if (ctx.mode === 'job') {
-      if (typeof i.profile === 'string' && i.profile.trim()) return { allow: false, reason: 'A job uses the profile its file names; leave out profile.' }
-      return hostAllowed(ctx.sites, url) ? null : { allow: false, reason: `This job may only open ${ctx.sites!.join(', ')}. ${hostOf(url)} is not one of them.` }
+      if (typeof i.profile === 'string' && i.profile.trim()) return { allow: false, reason: 'A routine uses the profile its file names; leave out profile.' }
+      return hostAllowed(ctx.sites, url) ? null : { allow: false, reason: `This routine may only open ${ctx.sites!.join(', ')}. ${hostOf(url)} is not one of them.` }
     }
     if (mem.sites.has(siteOf(new URL(url).hostname))) return null
     return ask(`Open ${hostOf(url)} as ${await profileName(i.profile)}? Junior asks once per site in a chat.`)
@@ -76,7 +76,7 @@ export async function browserGate(ctx: BrowserGateContext, toolName: string, inp
     if (v === 'free') return null
     const where = pg.url ? hostOf(pg.url) : 'this page'
     if (ctx.mode === 'job') {
-      return { allow: false, reason: `A job can't run script on ${where}: it may send or change something. Record what you found with your write tool instead.` }
+      return { allow: false, reason: `A routine can't run script on ${where}: it may send or change something. Record what you found with your write tool instead.` }
     }
     return ask(
       v === 'commit'
@@ -139,8 +139,8 @@ export async function browserGate(ctx: BrowserGateContext, toolName: string, inp
       allow: false,
       reason:
         risky.v === 'commit'
-          ? `A job can't do that on ${host}: "${risky.what}" may send or change something. Record what you found with your write tool instead.`
-          : `A job can't do that on ${host}: there is no telling what "${risky.what}" does. Record what you found with your write tool instead.`,
+          ? `A routine can't do that on ${host}: "${risky.what}" may send or change something. Record what you found with your write tool instead.`
+          : `A routine can't do that on ${host}: there is no telling what "${risky.what}" does. Record what you found with your write tool instead.`,
     }
   }
   return ask(

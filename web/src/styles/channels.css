@@ -94,6 +94,7 @@
 .chanDot.done { background: var(--green); }
 .chanTaskT { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .chanTaskTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chanRoutineWhen { font-size: 0.7857rem; line-height: 1.3; color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chanWhy { font: 400 0.7857rem/1.3 var(--mono); color: var(--yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chanAgo { flex: none; font: 400 0.7857rem/1 var(--mono); color: var(--ash); }
 

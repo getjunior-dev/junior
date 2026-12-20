@@ -29,7 +29,7 @@ export function shortcutsFor(mod: string): ReadonlyArray<[keys: string, what: st
     ['g i', 'Go to the Inbox'],
     ['g s', 'Go to Chats'],
     ['g t', 'Go to Terminals (n opens a new one there)'],
-    ['g j', 'Go to Jobs'],
+    ['g j', 'Go to Routines'],
     ['g p', 'Projects (in Settings)'],
     ['g c', 'Connectors (in Settings)'],
     ['j / k', 'Inbox: move selection'],

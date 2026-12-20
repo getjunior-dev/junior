@@ -267,7 +267,7 @@ export function WorkspaceTabs({
                       <kbd className="wsKbd">{MOD_LABEL}W</kbd>
                     </MenuItem>
                   )}
-                  {t.close && <p className="wsMenuNote">Closing hides {w.name}. Its jobs keep running.</p>}
+                  {t.close && <p className="wsMenuNote">Closing hides {w.name}. Its routines keep running.</p>}
                 </MenuContent>
               </Menu>
             )

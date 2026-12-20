@@ -145,9 +145,9 @@ export function composeBrief(f: BriefFacts, voice: Voice, now: number): Segment[
   }
   if (jobs.length) {
     const top = jobs[0]
-    out.push(jobs.length === 1 ? 'The ' : '', jobRef(top), `${jobs.length === 1 ? ' job' : ''} ran ${times(top.runs)}`)
+    out.push(jobs.length === 1 ? 'The ' : '', jobRef(top), `${jobs.length === 1 ? ' routine' : ''} ran ${times(top.runs)}`)
     out.push(top.filed ? ` and filed ${numberWord(top.filed)} ${plural(top.filed, 'item', 'items')}` : '')
-    out.push(jobs.length > 1 ? `; ${numberWord(jobs.length - 1)} other ${plural(jobs.length - 1, 'job', 'jobs')} ran too. ` : '. ')
+    out.push(jobs.length > 1 ? `; ${numberWord(jobs.length - 1)} other ${plural(jobs.length - 1, 'routine', 'routines')} ran too. ` : '. ')
   }
   if (f.sent > 0) {
     out.push({ label: `${cap(numberWord(f.sent))} ${plural(f.sent, 'send', 'sends')}`, target: { kind: 'actions' } }, ' went out. ')
@@ -183,7 +183,7 @@ function terse(f: BriefFacts, now: number): Segment[] {
   const jobs = busiest(f.finished.filter((x): x is JobDone => x.kind === 'job'))
   const more = (n: number) => `+${n}`
   if (items.length) out.push('Done: ', ...joinList(capped(items, itemRef, more), ','), '. ')
-  if (jobs.length) out.push('Jobs: ', ...joinList(capped(jobs, (j) => [jobRef(j), ` ×${j.runs}${j.filed ? ` (${j.filed} filed)` : ''}`], more), ','), '. ')
+  if (jobs.length) out.push('Routines: ', ...joinList(capped(jobs, (j) => [jobRef(j), ` ×${j.runs}${j.filed ? ` (${j.filed} filed)` : ''}`], more), ','), '. ')
   if (f.sent > 0) out.push({ label: `Sent: ${f.sent}`, target: { kind: 'actions' } }, '. ')
   if (f.arrived.length) out.push('In: ', f.arrived.map((a) => `${a.count} ${a.label.replace(/^(the|a) /, '')}`).join(', '), '. ')
   const people = byPerson(f.blocking)

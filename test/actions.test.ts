@@ -338,7 +338,7 @@ test('fold: who allowed it — your prompt, or sent without asking; a denial is 
   // A job fence refusal reads as denied.
   t = tracker({ sessionKind: 'job-run' })
   t.feed(use('t5', tool, send), 1)
-  ;[s] = t.feed(result('t5', `${tool} is not granted to this job`, true), 2)
+  ;[s] = t.feed(result('t5', `${tool} is not granted to this routine`, true), 2)
   assert.equal(s.op === 'settle' && s.patch.status, 'denied')
 })
 

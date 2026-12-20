@@ -99,7 +99,7 @@ test('applyOffers: the defaults run projects, then watches, then jobs; the first
   assert.equal(r.rows['job:claude.ai Sentry']?.drafted, true)
   assert.equal(r.rows['job:claude.ai Slack']?.drafted, undefined)
   assert.ok(seen.indexOf('babysit=running') < seen.indexOf('babysit=done'))
-  assert.equal(replyLine(rows, r), 'Done. Added 3 projects. Babysitting is on. Reviews are on. The Slack job is on. Drafted 1 job. It stays off until you try a run.')
+  assert.equal(replyLine(rows, r), 'Done. Added 3 projects. Babysitting is on. Reviews are on. The Slack routine is on. Drafted 1 routine. It stays off until you try a run.')
 })
 
 test('applyOffers: unticked rows are never applied', async () => {
@@ -127,7 +127,7 @@ test('applyOffers: a failed row keeps going, and Try again reruns only it with t
   const failed = Object.entries(r1.rows).filter(([, v]) => v.state === 'fail').map(([k]) => k)
   assert.deepEqual(failed, ['project:/Users/me/Code/web', 'review', 'job:claude.ai Sentry'])
   assert.equal(r1.rows.review?.error, 'HTTP 500')
-  assert.equal(replyLine(rows, r1), '3 didn’t work. The rest is set up. Added 2 projects. Babysitting is on. The Slack job is on.')
+  assert.equal(replyLine(rows, r1), '3 didn’t work. The rest is set up. Added 2 projects. Babysitting is on. The Slack routine is on.')
 
   const again = fixture()
   const r2 = await applyOffers(rows, new Set(failed), again.api, { project: r1.project })
@@ -153,7 +153,7 @@ test('applyOffers: a source with no read tools fails its row, not the run', asyn
   const r = await applyOffers(rows, new Set(['project:/Users/me/Code/api', 'job:acme-docs']), api)
   assert.equal(calls.length, 1)
   assert.equal(r.rows['job:acme-docs']?.state, 'fail')
-  assert.match(r.rows['job:acme-docs']?.error ?? '', /Set it up from Jobs/)
+  assert.match(r.rows['job:acme-docs']?.error ?? '', /Set it up from Routines/)
 })
 
 test('jobToolLines: preset, then read-only marks, then read-looking names', () => {

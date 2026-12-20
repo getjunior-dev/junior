@@ -71,7 +71,7 @@ export function filingFrom(d: Partial<Record<(typeof FILING_KEYS)[number], Raw>>
   }
   const labels: ItemLabel[] = []
   for (const l of list(d.labels)) {
-    if (l === 'friction') errors.push(`labels: friction is yours to file, not a job's`)
+    if (l === 'friction') errors.push(`labels: friction is yours to file, not a routine's`)
     else if (!isItemLabel(l)) errors.push(`labels: "${l}" is not one of ${JOB_LABELS.join(', ')}`)
     else if (!labels.includes(l)) labels.push(l)
   }

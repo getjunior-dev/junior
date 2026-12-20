@@ -217,7 +217,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
   const [job, setJob] = useState(draft.intent === 'job')
   // How it works: Solo or Ultracode.
   const [mode, setMode] = useState<SessionMode>('normal')
-  const prefix = job ? 'New job: ' : ''
+  const prefix = job ? 'New routine: ' : ''
   const cwd = draft.cwd ?? fallback?.path ?? '~'
   // The project's live checkouts; the picker shows for git projects only (main has a branch, or worktrees exist).
   const project = projects.find((p) => p.path === cwd)
@@ -449,7 +449,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
           const go = () => {
             if (isNew && !existing) setMaking(newBranch)
             onCreate({
-              title: prefix ? `${prefix}${recipe ? recipeTitle || 'Untitled job' : titleFrom(text, mentions)}` : (draft.label ?? titleFrom(text, mentions)),
+              title: prefix ? `${prefix}${recipe ? recipeTitle || 'Untitled routine' : titleFrom(text, mentions)}` : (draft.label ?? titleFrom(text, mentions)),
               cwd: draft.cwd ?? fallback?.path ?? '',
               firstMessage: `${prefix}${text}`,
               model,
@@ -502,8 +502,8 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
       {recipe && job && !making && (
         <div className="nsPull nsRecipe" role="note" aria-label="Recipe detected">
           <span className="nsRecipeLb">Recipe</span>
-          <span className="nsRecipeT" title={recipeTitle || 'Untitled job'}>
-            {recipeTitle || 'Untitled job'}
+          <span className="nsRecipeT" title={recipeTitle || 'Untitled routine'}>
+            {recipeTitle || 'Untitled routine'}
           </span>
           <span className="nsRecipeOff">stays off until you turn it on</span>
           <button
@@ -528,7 +528,7 @@ export function ChatComposer({ draft, onChange, onCreate, error, step, top, plac
             setJob(!job)
             setMode('normal')
           }}>
-            <Repeat size={12} aria-hidden="true" /> Set up a job
+            <Repeat size={12} aria-hidden="true" /> Set up a routine
           </button>
           <button type="button" onClick={() => onChange({ text: 'Pick up the next item on today’s plan' })}>
             <CalendarCheck size={12} aria-hidden="true" /> Pick up today’s next item

@@ -56,7 +56,7 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
         return c ? `#${c.slug}` : null
       }
       if (key.startsWith('job:')) return jobTitles.get(id) ?? null
-      if (key.startsWith('job-form:')) return id === 'new' ? 'New job' : jobTitles.get(id) ?? null
+      if (key.startsWith('job-form:')) return id === 'new' ? 'New routine' : jobTitles.get(id) ?? null
       if (key.startsWith('change:')) {
         // A file is named by its basename; the path lives in the page header.
         const file = decodeURIComponent(id.slice(id.indexOf('/') + 1))

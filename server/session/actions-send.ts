@@ -121,7 +121,7 @@ function continueJobRun(rt: WorkspaceRuntime, row: StoredSession, text: string, 
   const prev = jobContinuations.get(key) ?? Promise.resolve()
   const run = prev.catch(() => {}).then(async () => {
     const job = row.jobId ? await rt.store.jobs.get(row.jobId) : null
-    if (!job) throw new Error('the job that drafted it was deleted')
+    if (!job) throw new Error('the routine that drafted it was deleted')
     const project = await jobProject(rt, job.projectId)
     const limits = await jobLimits(rt, job)
     // A redraft is a job run like any other: it counts against the job's
@@ -132,7 +132,7 @@ function continueJobRun(rt: WorkspaceRuntime, row: StoredSession, text: string, 
     const budget = budgetFor(limits.maxBudgetUsd, job.dailyBudgetUsd, spent)
     if (budget.skip) {
       await ledger(rt, rt.store.jobRuns.insert({ jobId: job.id, slot, trigger: 'redraft', status: 'skipped_budget', reason: budget.reason, sessionId: row.id, startedAt, endedAt: startedAt }))
-      throw new Error(`the job is over its daily budget (${budget.reason}) — the notes stay here`)
+      throw new Error(`the routine is over its daily budget (${budget.reason}) — the notes stay here`)
     }
     await ledger(rt, rt.store.jobRuns.insert({ jobId: job.id, slot, trigger: 'redraft', status: 'running', sessionId: row.id, startedAt }))
     let status: JobRunStatus = 'failed'

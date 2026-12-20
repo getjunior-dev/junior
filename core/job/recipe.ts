@@ -83,7 +83,9 @@ export type RecipeImport<S extends RecipeJobSpec> = {
 }
 
 /** The first frontmatter line of every recipe: a comment, so the strict schema doesn't see it. */
-export const RECIPE_MARK = '# A Junior job recipe. Paste it into a new job chat to set it up.'
+export const RECIPE_MARK = '# A Junior routine recipe. Paste it into a new routine chat to set it up.'
+/** The mark recipes carried before routines were named (Dec 17 2026); still read on paste. */
+export const LEGACY_RECIPE_MARK = '# A Junior job recipe. Paste it into a new job chat to set it up.'
 
 // Invisible Unicode
 
@@ -256,7 +258,8 @@ export function toRecipe<S extends RecipeJobSpec>(jobText: string, schema: JobSc
 export function looksLikeRecipe(text: string): boolean {
   const t = stripInvisible(text).text.trimStart()
   // toRecipe writes the mark right after the opening `---`
-  if (t.startsWith(RECIPE_MARK) || t.replace(/^---\r?\n/, '').startsWith(RECIPE_MARK)) return true
+  const body = t.replace(/^---\r?\n/, '')
+  for (const mark of [RECIPE_MARK, LEGACY_RECIPE_MARK]) if (t.startsWith(mark) || body.startsWith(mark)) return true
   return /^---\r?\n/.test(t) && /^schedule\s*:/m.test(t) && /^tools\s*:/m.test(t)
 }
 

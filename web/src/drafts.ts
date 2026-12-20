@@ -144,7 +144,7 @@ export function useDrafts(): readonly Draft[] {
 export function draftTitle(d: Draft): string {
   if (d.label) return d.label
   const line = d.text.trim().split('\n')[0]
-  return line ? (line.length > 48 ? line.slice(0, 47) + '…' : line) : d.thread ? 'New thread' : d.intent === 'job' ? 'New job' : 'New chat'
+  return line ? (line.length > 48 ? line.slice(0, 47) + '…' : line) : d.thread ? 'New thread' : d.intent === 'job' ? 'New routine' : 'New chat'
 }
 
 /** The Junior page's box: one draft of its own, made the first time the page needs it. */

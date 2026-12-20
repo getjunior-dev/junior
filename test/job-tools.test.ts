@@ -79,7 +79,7 @@ test('fence: git may write its output only inside the project folder', () => {
   ]) {
     const d = fenceDecision(fence, 'Bash', { command })
     assert.equal(d.allow, false, command)
-    assert.match(!d.allow ? d.reason : '', /inside this job's folder/, command)
+    assert.match(!d.allow ? d.reason : '', /inside this routine's folder/, command)
   }
   // inside the folder
   assert.ok(allow('Bash', { command: 'git diff --output=./out.patch' }))

@@ -229,7 +229,7 @@ export async function jobQuery(
 /** The project a job runs in, checked: a removed project or a missing folder is an error, never a fallback. */
 export async function jobProject(rt: WorkspaceRuntime, projectId: string): Promise<Project> {
   const project = (await rt.store.projects.list()).find((p) => p.id === projectId)
-  if (!project) throw new Error('project removed — pick another project for this job')
+  if (!project) throw new Error('project removed — pick another project for this routine')
   const st = await stat(project.path).catch(() => null)
   if (!st?.isDirectory()) throw new Error(`folder not found: ${project.path}`)
   return project

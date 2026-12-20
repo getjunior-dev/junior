@@ -174,7 +174,10 @@ export function JobsPage({
       <div className="glow yellow" aria-hidden="true" />
       <div className="inner">
         <div className="jobHead">
-          <h1 className="display">Jobs</h1>
+          <div>
+            <h1 className="display">Routines</h1>
+            <p className="sub">They run on your Mac, on a schedule, with your tools and logins.</p>
+          </div>
           <div className="seg" role="tablist" aria-label="Show">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`segBtn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
@@ -183,22 +186,22 @@ export function JobsPage({
               </button>
             ))}
           </div>
-          <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter jobs…" aria-label="Filter jobs" />
+          <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter routines…" aria-label="Filter routines" />
           <button type="button" className="btn primary" onClick={onAddJob}>
-            <Plus size={13} aria-hidden="true" /> Add job
+            <Plus size={13} aria-hidden="true" /> Add routine
           </button>
         </div>
 
         {enabled === false && (
           <div className="notice jobsOff">
-            Scheduled runs are <b>off</b> for this workspace. Jobs stay editable and “Run now” still works, but nothing runs on its own.{' '}
-            <a href="#/settings/babysit">Turn jobs on in Settings → Automations</a>.
+            Scheduled runs are <b>off</b> for this workspace. Routines stay editable and “Run now” still works, but nothing runs on its own.{' '}
+            <a href="#/settings/babysit">Turn routines on in Settings → Automations</a>.
           </div>
         )}
 
         {state.phase === 'loading' && (
           <div className="probing">
-            <span className="pip" /> Loading jobs…
+            <span className="pip" /> Loading routines…
           </div>
         )}
         {state.phase === 'error' && <div className="msg error">{state.message}</div>}
@@ -217,10 +220,10 @@ export function JobsPage({
               <div className="wtblEmpty">
                 {all.length === 0 ? (
                   <>
-                    <span>No jobs yet. Tell Junior what to keep doing for you — it asks what it needs and drafts the job.</span>
-                    <span className="wtblEmptySub">Got a recipe from a teammate? Paste it into the new job chat.</span>
+                    <span>No routines yet. Tell Junior what to keep doing for you — it asks what it needs and drafts the routine.</span>
+                    <span className="wtblEmptySub">Got a recipe from a teammate? Paste it into the new routine chat.</span>
                     <button type="button" className="btn" onClick={onAddJob}>
-                      <Plus size={13} aria-hidden="true" /> Add your first job
+                      <Plus size={13} aria-hidden="true" /> Add your first routine
                     </button>
                   </>
                 ) : (
@@ -232,7 +235,7 @@ export function JobsPage({
                 <thead>
                   <tr>
                     <th aria-label="On" />
-                    <th>Job</th>
+                    <th>Routine</th>
                     <th>Uses</th>
                     <th>Schedule</th>
                     <th>Last run</th>
@@ -360,15 +363,15 @@ export function JobsPage({
         {state.phase === 'ready' && all.length > 0 && (
           <div className="wtblFoot">
             <span className="mono">{enabled === false ? 'scheduler off' : 'scheduler on'}</span>
-            <span style={{ marginLeft: 'auto' }}>Open a job to see its runs and what it filed.</span>
+            <span style={{ marginLeft: 'auto' }}>Open a routine to see its runs and what it filed.</span>
           </div>
         )}
       </div>
       <ConfirmDialog
         open={deleting !== null}
-        title={`Delete job “${deleting?.title ?? ''}”?`}
+        title={`Delete routine “${deleting?.title ?? ''}”?`}
         body="Its open items move to Archived (nothing is deleted)."
-        confirm="Delete job"
+        confirm="Delete routine"
         danger
         onConfirm={() => (deleting ? remove(deleting) : undefined)}
         onClose={() => setDeleting(null)}

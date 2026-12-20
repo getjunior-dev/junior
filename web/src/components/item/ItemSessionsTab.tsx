@@ -95,7 +95,7 @@ export function ItemSessionsTab({ tasks, chats, handedOff, spend, checkouts, onC
       ) : (
         <div className="sxRows">
           {chats.map(({ s, role }) => {
-            const kind = role === 'brief' || s.kind === 'brief' ? 'brief run' : s.kind === 'job-run' ? 'job run' : 'chat'
+            const kind = role === 'brief' || s.kind === 'brief' ? 'brief run' : s.kind === 'job-run' ? 'routine run' : 'chat'
             const state = s.status === 'running' ? 'running' : s.status === 'error' ? 'stopped on an error' : null
             const branch = checkoutOf(checkouts, s.checkoutId)?.branch
             const cost = spend?.bySession[s.id]?.cost

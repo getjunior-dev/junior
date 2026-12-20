@@ -78,7 +78,7 @@ $ curl -fsSL https://getjunior.dev/install.sh | sh
 → junior, junior-mcp in ~/.local/bin
 ```
 
-**02 · Connect your tools.** GitHub and Slack out of the box. Anything with an MCP server through a job. Junior uses the logins you already have.
+**02 · Connect your tools.** GitHub and Slack out of the box. Anything with an MCP server through a routine. Junior uses the logins you already have.
 
 **03 · Hand Junior the rest.** One line, not an essay. Junior reads it back, plans, then works. You approve what goes out.
 
@@ -115,14 +115,14 @@ The rest of the job. What happens between the inbox and the push.
 | **Inbox** | GitHub, Slack, Linear and anything with an MCP server, in one ranked list. Each item says why it's there. People waiting go to the top. The ranking is plain rules, not a model's mood. |
 | **Today** | Your morning, already sorted. Junior's morning brief and a shared plan for the day: what's yours, what's Junior's, what's overdue. |
 | **Goals** | Hand over the outcome, not the steps. Give Junior a done-when. It waits on CI and reviewers, fixes and retries, and stops at your budget. |
-| **Jobs** | Chores that do themselves. Standing assignments on a schedule, set up by chatting with Junior. Each one gets a trial run before you turn it on. |
+| **Routines** | Chores that do themselves. Standing assignments on a schedule, set up by chatting with Junior. Each one gets a trial run before you turn it on. |
 | **Review nits** | Your PR, minus the nits. It reads the comments on your PR, makes the changes and shows you the diff before it pushes. |
 | **Replies** | Same answers, fewer keystrokes. Junior drafts them. They wait for your OK. |
 | **Briefs** | Never open a PR cold. Ask for a brief and start with the context. It reads the diff, the thread and the history, and says where to look first. |
 | **Log** | Every send waits on a card for your OK, word for word. The log shows what went out and who allowed it. |
 | **Sessions** | Full Claude Code chats, Codex chats too, and real terminals in the same workspace. Junior checks its UI work in a browser pane you can watch. |
 | **Receipts** | Every automated run is a session you can open. "Found nothing" means it looked and found nothing. |
-| **Workspaces** | Work and personal stay apart: separate inbox, jobs, connectors and Claude login. |
+| **Workspaces** | Work and personal stay apart: separate inbox, routines, connectors and Claude login. |
 
 ## Its face
 
@@ -181,13 +181,13 @@ It asks before it pushes a branch. You're fine.
 No. Junior is Claude Code, or Codex for chats, running with your login. The name, the face and the rules are ours.
 
 **Does it work while my Mac sleeps?**<br>
-No. Junior runs on your Mac and stops when it sleeps, like the rest of us. Junior starts again after a reboot. Scheduled jobs that couldn't run are recorded as missed, not quietly dropped. Quitting the window doesn't stop it either. A LaunchAgent keeps the server up.
+No. Junior runs on your Mac and stops when it sleeps, like the rest of us. Junior starts again after a reboot. Scheduled routines that couldn't run are recorded as missed, not quietly dropped. Quitting the window doesn't stop it either. A LaunchAgent keeps the server up.
 
 **What do I need?**<br>
 A Mac, Apple silicon or Intel. Claude Code, installed and logged in. Codex works too, for chats. The full list is under [Install](#install).
 
 **Which tools can it watch?**<br>
-GitHub and Slack out of the box. Linear, Sentry, Notion or anything with an MCP server comes in through a job. You set up a job by chatting with Junior. Details under [What feeds it](#what-feeds-it).
+GitHub and Slack out of the box. Linear, Sentry, Notion or anything with an MCP server comes in through a routine. You set up a routine by chatting with Junior. Details under [What feeds it](#what-feeds-it).
 
 **Where does my data live?**<br>
 On your Mac, under `~/.junior`. Junior holds no GitHub, Slack or Linear credentials; it uses the logins you already have. What you send to Claude, Codex or a connector still goes to that service. We won't pretend otherwise. More under [Privacy](#privacy).
@@ -217,7 +217,7 @@ Run the same line again to update. Junior.app brings its own Node, so there's no
 | You need | Why |
 | --- | --- |
 | macOS, Apple silicon or Intel | Junior is a Mac app |
-| [Claude Code](https://claude.com/claude-code), logged in | Junior, jobs and briefs run on your login, not an API key |
+| [Claude Code](https://claude.com/claude-code), logged in | Junior, routines and briefs run on your login, not an API key |
 | `gh`, logged in | the GitHub source · optional |
 | claude.ai Slack connector | the Slack source · optional |
 | Codex, logged in | Codex chats · optional |
@@ -244,13 +244,13 @@ junior add "Look at the flaky deploy check"   # file a to-do from any terminal
 | --- | --- | --- |
 | GitHub | built in, through your `gh` login | review requests, your PRs by state, mentions |
 | Slack | built in, through your claude.ai connector, read-only | unread DMs and mentions |
-| Linear, Sentry, PagerDuty, Notion… | a job, through any MCP server Claude Code can see | whatever the job is told to look for |
-| The web | a job, with Claude Code's own search and fetch | pages a job finds |
+| Linear, Sentry, PagerDuty, Notion… | a routine, through any MCP server Claude Code can see | whatever the routine is told to look for |
+| The web | a routine, with Claude Code's own search and fetch | pages a routine finds |
 | You | the composer, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>T</kbd>, `junior add`, or MCP | anything |
 
 Every item has a canonical id. The same PR asked about in Slack and requested on GitHub is one row, not two.
 
-A job is what you would tell a colleague: where to look, what counts, how often. You don't fill in a form. You tell Junior. It reads the job back, asks once, and drafts it switched off. A trial run shows what it would file. Then you turn it on. Each job gets only the tools you grant it.
+A routine is what you would tell a colleague: where to look, what counts, how often. You don't fill in a form. You tell Junior. It reads the routine back, asks once, and drafts it switched off. A trial run shows what it would file. Then you turn it on. Each routine gets only the tools you grant it.
 
 ## Connect your own agent
 
@@ -261,11 +261,11 @@ claude mcp add junior -- junior-mcp                 # stdio
 # or point a client at http://localhost:5178/mcp    # streamable HTTP
 ```
 
-Settings → MCP shows the URL for the workspace you're in, and the one command each client needs. The tools cover the inbox, today's plan, artifacts and job drafts. Upserts are idempotent and never overwrite your own state, so a scanner can't create duplicates or undo a "done".
+Settings → MCP shows the URL for the workspace you're in, and the one command each client needs. The tools cover the inbox, today's plan, artifacts and routine drafts. Upserts are idempotent and never overwrite your own state, so a scanner can't create duplicates or undo a "done".
 
 ## Privacy
 
-Everything runs on your Mac. Data lives in SQLite under `~/.junior`, one database per workspace. The server answers only this machine, unless you pair a phone from the top bar. Sources go through your `gh` login and your claude.ai connectors. Junior, jobs and briefs spend your Claude or Codex plan, and the app shows what each one cost.
+Everything runs on your Mac. Data lives in SQLite under `~/.junior`, one database per workspace. The server answers only this machine, unless you pair a phone from the top bar. Sources go through your `gh` login and your claude.ai connectors. Junior, routines and briefs spend your Claude or Codex plan, and the app shows what each one cost.
 
 ## Development
 

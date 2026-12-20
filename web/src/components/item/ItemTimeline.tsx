@@ -42,7 +42,7 @@ function actorLabel(actor: string): string {
   if (actor === 'user') return 'you'
   if (actor === 'system') return 'system'
   if (actor === 'agent' || actor.startsWith('agent:')) return 'an agent'
-  if (actor.startsWith('job:')) return 'a job run'
+  if (actor.startsWith('job:')) return 'a routine run'
   return actor
 }
 

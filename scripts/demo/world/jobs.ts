@@ -9,6 +9,10 @@ export type DemoJob = {
   output: 'items' | 'digest'
   enabled: boolean
   instruction: string
+  /** the channel it lives in (its slug); omitted = Junior's DM */
+  channel?: string
+  /** drafted in a chat and not reviewed yet */
+  draft?: boolean
   /** per past run, newest last: matches filed (null = failed) */
   runs: (number | null)[]
 }
@@ -83,6 +87,31 @@ export function jobs(): DemoJob[] {
       enabled: false,
       instruction: 'Summarise PRs merged into acme/api and acme/web this week, grouped by area, with one line each.',
       runs: [1, 1, 1],
+    },
+    {
+      id: ID.job.webhooks,
+      file: 'stripe-webhook-failures',
+      title: 'Stripe webhook failures',
+      schedule: '0 9,13,17 * * 1-5',
+      tools: ['web'],
+      output: 'items',
+      enabled: true,
+      channel: 'billing',
+      instruction: 'Check the Stripe dashboard for webhook deliveries to acme-api that failed since the last run. File one item per endpoint with the error and the count.\n\nNever retry or disable an endpoint.',
+      runs: [0, 1, 0, 0, 2, 0, 1],
+    },
+    {
+      id: ID.job.refunds,
+      file: 'weekly-refunds-check',
+      title: 'Refunds over $500 this week',
+      schedule: '0 10 * * 1',
+      tools: ['web'],
+      output: 'items',
+      enabled: false,
+      draft: true,
+      channel: 'billing',
+      instruction: 'List refunds over $500 issued in Stripe this week, with the customer and the reason. File one item each.\n\nNever issue or reverse a refund.',
+      runs: [],
     },
   ]
 }

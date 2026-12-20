@@ -71,8 +71,8 @@ test('the fence lets a run load only the skills and agents it names — exact na
 
 test('a job naming none has no Skill or Agent at all', () => {
   const f = fenceFor([builtinGrant('github')], 'items', '/repo')
-  assert.deepEqual(fenceDecision(f, 'Skill', { skill: 'pdf' }), { allow: false, reason: 'this job names no skills' })
-  assert.deepEqual(fenceDecision(f, 'Agent', { subagent_type: 'x' }), { allow: false, reason: 'this job names no agents' })
+  assert.deepEqual(fenceDecision(f, 'Skill', { skill: 'pdf' }), { allow: false, reason: 'this routine names no skills' })
+  assert.deepEqual(fenceDecision(f, 'Agent', { subagent_type: 'x' }), { allow: false, reason: 'this routine names no agents' })
 })
 
 test('the run prompt says which skills and agents it has', () => {

@@ -97,7 +97,7 @@ export function SystemModal({
                 </Dialog.Title>
                 <Dialog.Description asChild>
                   <span className="sub">
-                    {tab === 'status' ? 'the daemon and its sources' : tab === 'activity' ? 'recent job runs' : 'daemon log'}
+                    {tab === 'status' ? 'the daemon and its sources' : tab === 'activity' ? 'recent routine runs' : 'daemon log'}
                   </span>
                 </Dialog.Description>
                 <span className="right">
@@ -199,11 +199,11 @@ function StatusTab({ conn }: { conn: ConnState }) {
       {status.launchAgent !== null && (
         <Row
           label="Keeps running"
-          value={status.launchAgent ? 'LaunchAgent installed — restarts after reboot or crash' : 'not installed — run `junior install` so jobs survive a reboot'}
+          value={status.launchAgent ? 'LaunchAgent installed — restarts after reboot or crash' : 'not installed — run `junior install` so routines survive a reboot'}
           tone={status.launchAgent ? 'ok' : 'warn'}
         />
       )}
-      <Row label="Job runs in flight" value={String(status.runningJobs)} />
+      <Row label="Routine runs in flight" value={String(status.runningJobs)} />
       <Row label="Inbox last synced" value={rel(status.inboxSyncedAt)} />
       <Row
         label="GitHub last reconcile"
@@ -211,7 +211,7 @@ function StatusTab({ conn }: { conn: ConnState }) {
         tone={status.githubNotice ? 'bad' : 'dim'}
       />
       <Row
-        label="Jobs"
+        label="Routines"
         value={`${status.jobs.enabled}/${status.jobs.total} enabled${status.jobs.failing ? ` · ${status.jobs.failing} failing` : ''}${status.jobs.configErrors ? ` · ${status.jobs.configErrors} need fixing` : ''}${status.jobs.overdue ? ` · ${status.jobs.overdue} overdue` : ''}`}
         tone={status.jobs.failing || status.jobs.configErrors ? 'bad' : status.jobs.overdue ? 'warn' : 'ok'}
       />

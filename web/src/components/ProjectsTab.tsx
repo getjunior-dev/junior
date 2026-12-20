@@ -163,7 +163,7 @@ function RemoveProjectDialog({
                 <h3>Remove “{target.project.name}”?</h3>
               </Dialog.Title>
               <Dialog.Description asChild>
-                <p>{n === 1 ? 'This job' : `These ${n} jobs`} will pause until you pick another project:</p>
+                <p>{n === 1 ? 'This routine' : `These ${n} routines`} will pause until you pick another project:</p>
               </Dialog.Description>
               <ul className="projJobs">
                 {target.jobs.map((title, i) => (

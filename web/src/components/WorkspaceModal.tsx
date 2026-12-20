@@ -232,7 +232,7 @@ export function WorkspaceModal({ mode, onClose }: Props) {
               <label>Color</label>
               <ColorPicker value={color} onChange={setColor} />
               <label>
-                Default project <span className="hint">· the folder sessions, terminals and jobs start in</span>
+                Default project <span className="hint">· the folder sessions, terminals and routines start in</span>
               </label>
               <FolderField value={folder} onChange={setFolder} onError={setFolderError} />
               {folderError && <div className="projError">{folderError}</div>}

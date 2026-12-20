@@ -95,7 +95,7 @@ test("friction is yours: a job file naming it is an error, and runs never see it
   assert.ok(ITEM_LABELS.includes('friction'))
   assert.ok(!JOB_LABELS.includes('friction'))
   const bad = parseJobFile('j', jobFile('labels: [bug, friction]'))
-  assert.ok(bad.errors.some((e) => e.includes("friction is yours to file, not a job's")), bad.errors.join('\n'))
+  assert.ok(bad.errors.some((e) => e.includes("friction is yours to file, not a routine's")), bad.errors.join('\n'))
   // the default list a run picks from leaves it out, and so does the prompt
   assert.deepEqual([...labelsOf(undefined)], [...JOB_LABELS])
   assert.ok(!filingPrompt(undefined).includes('friction'))
@@ -156,7 +156,7 @@ test('footer context: on Page · selected id; unknown page shows the hash', () =
 })
 
 test('page names cover the routes; prototype keys are not pages', () => {
-  for (const [page, name] of [['junior', 'Junior'], ['draft', 'Chat'], ['terminal', 'Terminals'], ['job-form', 'Jobs'], ['artifact', 'Artifacts'], ['run', 'Run'], ['change', 'Changes'], ['goal', 'Goals']] as const)
+  for (const [page, name] of [['junior', 'Junior'], ['draft', 'Chat'], ['terminal', 'Terminals'], ['job-form', 'Routines'], ['artifact', 'Artifacts'], ['run', 'Run'], ['change', 'Changes'], ['goal', 'Goals']] as const)
     assert.equal(pageName(page), name)
   assert.equal(pageName('toString'), null)
   assert.equal(pageName('constructor'), null)
@@ -192,7 +192,7 @@ test('copy rules: every new string is short and free of banned words', () => {
     'Noted for later',
     "Noted for later. It's in your inbox.",
     "Couldn't note it. Junior isn't answering.",
-    "friction is yours to file, not a job's",
+    "friction is yours to file, not a routine's",
   ]
   for (const s of strings) {
     for (const sentence of s.split(/(?<=[.?!])\s+/)) assert.ok(sentence.split(/\s+/).length <= 15, sentence)

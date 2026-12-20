@@ -340,7 +340,7 @@ test('gate: on a signed-in site a Send click asks in a chat and is refused in a 
     assert.equal(hub.page('g1').takeAsk(ACT, { action: 'click', uid: 7 }), null)
     const j = await browserGate({ ...ctx, mode: 'job' }, ACT, { action: 'click', uid: 7 })
     assert.ok(j && !j.allow && !j.ask)
-    assert.match(j.reason, /A job can't do that on mail\.google\.com/)
+    assert.match(j.reason, /A routine can't do that on mail\.google\.com/)
     // moving around is free
     assert.equal(await browserGate(ctx, ACT, { action: 'scroll' }), null)
     // not a browser tool: no opinion
@@ -368,7 +368,7 @@ test('gate: browser_eval on a signed-in site asks in a chat and is refused in a 
     // a job is refused outright
     const j = await browserGate({ ...ctx, mode: 'job' }, EVAL, input)
     assert.ok(j && !j.allow && !j.ask)
-    assert.match(j.reason, /A job can't run script on mail\.google\.com/)
+    assert.match(j.reason, /A routine can't run script on mail\.google\.com/)
     // a file anywhere on this machine: no sign-ins there, no opinion
     hub.page('g-eval').url = 'file:///tmp/askcard/index.html'
     assert.equal(await browserGate(ctx, EVAL, input), null)

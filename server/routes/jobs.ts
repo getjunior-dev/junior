@@ -25,9 +25,9 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
         if ('error' in parsed) throw new Error(parsed.error)
         const p = parsed.patch
         if (!p.title || !p.instruction || !p.tools?.length) {
-          throw new Error('a job needs a title, instructions, and at least one integration')
+          throw new Error('a routine needs a title, instructions, and at least one integration')
         }
-        if (!p.projectId) throw new Error('pick the project this job runs in')
+        if (!p.projectId) throw new Error('pick the project this routine runs in')
         if (!(await rt.store.projects.list()).some((pr) => pr.id === p.projectId)) throw new Error('unknown project')
         // Schedule is the source of truth; accept a legacy cadence as a fallback.
         const schedule = p.schedule ?? (p.cadence ? cronFromCadence(p.cadence, p.windowStart, p.windowDay) : '0 9 * * *')
@@ -57,7 +57,7 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
       } else if (req.method === 'PUT') {
         const id = url.searchParams.get('id')
         const existing = id ? await rt.store.jobs.get(id) : null
-        if (!id || !existing) throw new Error('unknown job id')
+        if (!id || !existing) throw new Error('unknown routine id')
         const parsed = jobPatchFrom(await readJsonBody(req))
         if ('error' in parsed) throw new Error(parsed.error)
         if (parsed.patch.projectId && !(await rt.store.projects.list()).some((pr) => pr.id === parsed.patch.projectId)) {
@@ -106,7 +106,7 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
       if ('error' in parsed) throw new Error(parsed.error)
       const p = parsed.patch
       if (!p.instruction || !p.tools?.length) throw new Error('a preview needs instructions and at least one integration')
-      if (!p.projectId) throw new Error('pick the project this job runs in')
+      if (!p.projectId) throw new Error('pick the project this routine runs in')
       const previewId = startJobPreview(rt, {
         instruction: p.instruction,
         tools: p.tools,
@@ -150,7 +150,7 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
       const r = await jobRecipeOp(rt, url.searchParams.get('id') ?? '')
       if (!r) {
         status = 404
-        throw new Error('unknown job id')
+        throw new Error('unknown routine id')
       }
       body = { ok: true, text: r.text, errors: r.errors, scrubbed: r.scrubbed }
     } catch (err) {
@@ -165,9 +165,9 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
     try {
       const parsed = (await readJsonBody(req)) as { text?: unknown } | null
       const text = typeof parsed?.text === 'string' ? parsed.text.trim() : ''
-      if (!text) throw new Error('describe the job in plain text first')
+      if (!text) throw new Error('describe the routine in plain text first')
       const draft = await draftJob(rt.provider, text, undefined, rt.env)
-      if (!draft) throw new Error('could not parse that into a job — fill the form manually')
+      if (!draft) throw new Error('could not parse that into a routine — fill the form manually')
       body = { ok: true, draft }
     } catch (err) {
       body = { ok: false, error: err instanceof Error ? err.message : String(err) }

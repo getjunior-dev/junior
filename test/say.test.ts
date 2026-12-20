@@ -47,7 +47,7 @@ test('stuck, with and without a title', () => {
 
 test('ready for you: after stuck, before handed off; never orange, never "done"', () => {
   assert.deepEqual(juniorSays({ ...base, ready: [{ title: 'Review #477' }] }), { kind: 'ready', mood: 'done', rest: 'Review #477 is ready for you to look at.' })
-  assert.equal(juniorSays({ ...base, ready: [{ title: 'a' }, { title: 'b' }] }).rest, 'Two threads are ready for you to look at.')
+  assert.equal(juniorSays({ ...base, ready: [{ title: 'a' }, { title: 'b' }] }).rest, 'Two tasks are ready for you to look at.')
   assert.equal(juniorSays({ ...base, ready: [{ title: 'a' }], stuck: {} }).kind, 'stuck')
   assert.equal(juniorSays({ ...base, ready: [{ title: 'a' }], handedOff: { to: 'A', title: 'b' } }).kind, 'ready')
 })
