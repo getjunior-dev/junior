@@ -5,6 +5,7 @@ import { OTHER, SKIPPED, isRecommended, preselected, shownAnswer, shownLabel, ty
 import { usePersona } from '../junior.js'
 import type { TranscriptItem } from '../transcript.js'
 import { JuniorLabel } from './JuniorLabel.js'
+import { AnsweredFor } from './PermissionCard.js'
 
 type Permission = Extract<TranscriptItem, { kind: 'permission' }>
 
@@ -227,10 +228,11 @@ export const AskCard = memo(function AskCard({ item, questions, onRespond, junio
 })
 
 function ResolvedAsk({ item, questions, junior }: { item: Permission; questions: AskQuestion[]; junior: boolean }) {
+  const { name } = usePersona()
   return (
     <div className="perm ask">
       <div className="askHead">
-        <div className="q">{junior ? <JuniorLabel mood="done" say={item.resolved === 'deny' ? 'You left this unanswered' : item.resolved === 'expired' ? 'This expired before you answered' : 'You answered this'}> asked</JuniorLabel> : 'Asked'}</div>
+        <div className="q">{junior ? <JuniorLabel mood="done" say={item.answeredFor !== undefined && item.resolved !== 'expired' ? (item.resolved === 'deny' ? `${name} skipped this for you` : `${name} answered this for you`) : item.resolved === 'deny' ? 'You left this unanswered' : item.resolved === 'expired' ? 'This expired before you answered' : 'You answered this'}> asked</JuniorLabel> : 'Asked'}</div>
         <span className={`verdict ${item.resolved}`}>
           {item.resolved === 'deny'
             ? '✕ left unanswered'
@@ -239,6 +241,7 @@ function ResolvedAsk({ item, questions, junior }: { item: Permission; questions:
               : item.answers
                 ? '✓ answered'
                 : '✓ allowed'}
+          <AnsweredFor item={item} />
         </span>
       </div>
       <div className="askBody">

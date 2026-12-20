@@ -18,7 +18,7 @@ export const PROVIDER_VENDOR: Record<ProviderId, string> = {
   claude: 'Anthropic',
   codex: 'OpenAI · ChatGPT',
   gemini: 'Google',
-  grok: 'xAI',
+  grok: 'xAI · Cursor',
 }
 
 const RAYS = [0, 45, 90, 135, 180, 225, 270, 315]

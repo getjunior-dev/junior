@@ -4,6 +4,7 @@ import { truncate, type TranscriptItem } from '../transcript.js'
 import { Markdown } from './Markdown.js'
 import type { RefIndex } from '../refs.js'
 import { JuniorLabel } from './JuniorLabel.js'
+import { usePersona } from '../junior.js'
 
 type Permission = Extract<TranscriptItem, { kind: 'permission' }>
 
@@ -20,7 +21,15 @@ const EFFECT_BADGE: Record<string, { label: string; hint: string }> = {
   'local-write': { label: 'writes', hint: 'Changes files or state on this machine' },
 }
 
+/** Junior answered for you: its one line, after the verdict. */
+export function AnsweredFor({ item }: { item: Props['item'] }) {
+  const { name } = usePersona()
+  if (item.answeredFor === undefined) return null
+  return <> · by {name}{item.answeredFor ? `: ${item.answeredFor}` : ''}</>
+}
+
 export const PermissionCard = memo(function PermissionCard({ item, onRespond, junior = true }: Props) {
+  const { name } = usePersona()
   const badge = item.effect ? EFFECT_BADGE[item.effect] : undefined
   return (
     <div className="perm" data-reload-guard={item.resolved ? undefined : 'card'}>
@@ -29,7 +38,11 @@ export const PermissionCard = memo(function PermissionCard({ item, onRespond, ju
           <JuniorLabel
             mood={item.resolved ? 'done' : 'needs'}
             say={
-              item.resolved === 'allow'
+              item.answeredFor !== undefined && item.resolved
+                ? item.resolved === 'deny'
+                  ? `${name} said no for you, so I didn’t run it`
+                  : `${name} allowed this for you`
+                : item.resolved === 'allow'
                 ? 'You allowed this'
                 : item.resolved === 'allow_always'
                   ? 'You allowed this for the rest of the session'
@@ -81,6 +94,7 @@ export const PermissionCard = memo(function PermissionCard({ item, onRespond, ju
               : item.resolved === 'deny'
                 ? '✕ denied'
                 : '— expired (session ended before it was answered)'}
+          <AnsweredFor item={item} />
         </span>
       ) : (
         <div className="actions">
@@ -121,6 +135,7 @@ export const PlanCard = memo(function PlanCard({
   onRespond,
   junior = true,
 }: Props & { plan: string; refs?: RefIndex; onRef?: (hash: string) => void }) {
+  const { name } = usePersona()
   return (
     <div className="perm planCard" data-reload-guard={item.resolved ? undefined : 'card'}>
       <div className="q">
@@ -128,7 +143,11 @@ export const PlanCard = memo(function PlanCard({
           <JuniorLabel
             mood={item.resolved ? 'done' : 'needs'}
             say={
-              item.resolved === 'deny'
+              item.answeredFor !== undefined && item.resolved
+                ? item.resolved === 'deny'
+                  ? `${name} asked me to keep planning, for you`
+                  : `${name} approved this plan for you`
+                : item.resolved === 'deny'
                 ? 'You asked me to keep planning'
                 : item.resolved === 'expired'
                   ? 'This expired before you answered'
@@ -150,6 +169,7 @@ export const PlanCard = memo(function PlanCard({
       {item.resolved ? (
         <span className={`verdict ${item.resolved === 'allow_always' ? 'allow' : item.resolved}`}>
           {item.resolved === 'deny' ? '↺ kept planning' : item.resolved === 'expired' ? '— expired (session ended before it was answered)' : '✓ approved — coding'}
+          <AnsweredFor item={item} />
         </span>
       ) : (
         <div className="actions">

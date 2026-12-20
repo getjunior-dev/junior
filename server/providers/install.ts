@@ -22,6 +22,11 @@ export const agentsDir = (): string => path.join(JUNIOR_DIR, 'agents')
 type InstallSpec = {
   /** the program's name */
   bin: string
+  /**
+   * Other names the same program goes by, each checked by its `--version`
+   * before it is used: Cursor's CLI (`agent`, `cursor-agent`) is Grok Build now.
+   */
+  aliases?: { names: string[]; paths: string[]; versionMatch: RegExp }
   /** places its own installer puts it, beside Junior's folder and PATH */
   knownPaths: string[]
   /** how Junior installs it: an npm package into agentsDir, or its own install script */
@@ -45,9 +50,16 @@ const SPECS: Partial<Record<ProviderId, InstallSpec>> = {
     via: { npm: '@google/gemini-cli' },
     docs: 'https://geminicli.com',
   },
+  // Grok Build is Cursor's CLI renamed: Cursor's installer puts the same
+  // program in ~/.local/bin as `agent`, so either install is found.
   grok: {
     bin: 'grok',
     knownPaths: [path.join(home, '.grok', 'bin', 'grok')],
+    aliases: {
+      names: ['cursor-agent', 'agent'],
+      paths: [path.join(home, '.local', 'bin', 'cursor-agent'), path.join(home, '.local', 'bin', 'agent'), path.join(home, '.grok', 'bin', 'agent')],
+      versionMatch: /^grok \d/m,
+    },
     via: { script: 'curl -fsSL https://x.ai/cli/install.sh | bash' },
     docs: 'https://x.ai/cli',
   },
@@ -60,6 +72,18 @@ function onPath(bin: string): string | null {
   return p || null
 }
 
+const verified = new Map<string, boolean>()
+/** Is the program at `p` really the one `match` names? Asked once per path. */
+function isVersion(p: string, match: RegExp): boolean {
+  let ok = verified.get(p)
+  if (ok === undefined) {
+    const r = spawnSync(p, ['--version'], { encoding: 'utf8', timeout: 5000 })
+    ok = r.status === 0 && match.test(r.stdout)
+    verified.set(p, ok)
+  }
+  return ok
+}
+
 /**
  * The program to spawn for `id`: Junior's own copy, else where its installer
  * puts it, else PATH. null = not installed. Claude is always there (bundled).
@@ -69,7 +93,11 @@ export function agentBinary(id: ProviderId): string | null {
   if (!spec) return null
   const own = path.join(agentsDir(), 'node_modules', '.bin', spec.bin)
   for (const p of [own, ...spec.knownPaths]) if (existsSync(p)) return p
-  return onPath(spec.bin)
+  const found = onPath(spec.bin)
+  if (found || !spec.aliases) return found
+  const { names, paths, versionMatch } = spec.aliases
+  for (const p of [...paths.filter((x) => existsSync(x)), ...names.map(onPath).filter((x): x is string => !!x)]) if (isVersion(p, versionMatch)) return p
+  return null
 }
 
 /** The program for `id`, or an error saying how to install it. */

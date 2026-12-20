@@ -1,5 +1,6 @@
 /**
- * Grok Build as an ACP agent (`grok agent stdio`). Signs in with the user's
+ * Grok Build, Cursor's CLI renamed (Cursor's `agent` command is the same
+ * program), as an ACP agent (`grok agent stdio`). Signs in with the user's
  * Grok login (`grok login`, kept in ~/.grok), an xAI API key (XAI_API_KEY,
  * which Grok prefers over a browser login), or a workspace's own GROK_HOME.
  */

@@ -151,6 +151,8 @@ export type TranscriptItem =
       resolved?: PermissionBehavior | 'expired'
       /** AskUserQuestion only: what the user picked, for the replayed card. */
       answers?: QuestionAnswers
+      /** Junior answered it for the user, and why (core/junior/answer-prompt.ts). */
+      answeredFor?: string
       /** A subagent's call: that agent's id. */
       agentId?: string
       /** A workflow agent's call: its run's task id. */
@@ -296,6 +298,7 @@ export function buildTranscript(
         if (item) {
           item.resolved = ev.behavior
           item.answers = ev.answers
+          if (ev.by === 'junior') item.answeredFor = ev.why ?? ''
         }
         break
       }

@@ -112,7 +112,7 @@ const GROK_AUTH_CARDS: AuthCard[] = [
     backend: 'inherit',
     icon: Laptop,
     title: 'Use my existing Grok login',
-    body: 'Whatever `grok login` set up on this machine (~/.grok) — your Grok plan and its MCP servers.',
+    body: 'Whatever `grok login` (Cursor’s `agent login`, the same program) set up on this machine (~/.grok) — your plan and its MCP servers.',
   },
   {
     backend: 'api-key',

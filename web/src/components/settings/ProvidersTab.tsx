@@ -20,7 +20,7 @@ export function ProvidersTab({ workspace }: { workspace: Workspace }) {
       hint={
         <>
           Claude comes with Junior and runs everything — chats, routines and briefs. Install ChatGPT (Codex), Gemini or
-          Grok Build here, sign in, and their models show up in the model picker and when you make a channel. Plan
+          Grok Build (Cursor’s CLI) here, sign in, and their models show up in the model picker and when you make a channel. Plan
           windows and spend come from each agent’s own account.
         </>
       }
