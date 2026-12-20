@@ -11,8 +11,8 @@
  * there.
  */
 import * as Collapsible from '@radix-ui/react-collapsible'
-import { CalendarClock, ChevronRight, FileCode, FileImage, FileText, FolderGit2, ListChecks, NotebookPen, Paperclip, Pencil, Plus, ScrollText, X } from 'lucide-react'
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, CalendarClock, ChevronRight, FileCode, FileImage, FileText, FolderGit2, ListChecks, NotebookPen, Paperclip, Pencil, Plus, ScrollText, X } from 'lucide-react'
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { taskGroups, type Thread, type ThreadState } from '../../../core/junior/threads.js'
 import type { Channel, Project, ProjectsResponse } from '../../../shared/protocol.js'
 import { fileSize } from '../attachments.js'
@@ -123,21 +123,80 @@ export function ChannelPage({ slug }: { slug: string }) {
   )
 }
 
-/** The top of a channel's chat: what the channel is, like the first line of a Slack channel. */
-export function ChannelIntro({ slug }: { slug: string }) {
+/** The first line of a channel's instructions, as plain text: what the channel is for. */
+function purposeOf(instructions: string): string {
+  const line = instructions.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#') && !l.startsWith('---')) ?? ''
+  return line.replace(/^[-*>]\s+/, '').replace(/[`*_]/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+}
+
+/** What a new channel's chat offers to start with: one tap sends it. */
+const STARTERS: readonly [label: string, text: (title: string) => string][] = [
+  ['What do you know about this channel?', (t) => `What do you know about the ${t} channel so far? Read its instructions, files and notes, and tell me in a few lines.`],
+  ['Help me sharpen its instructions', (t) => `Help me sharpen the ${t} channel's instructions. Read what is there, then ask me what is missing, one message, with a suggested answer for each.`],
+  ['What could run here on a schedule?', (t) => `What could you check for me in ${t} on a schedule? Suggest two or three routines, each with when it runs and what it reports.`],
+]
+
+/**
+ * The top of a channel's chat, like the first screen of a Slack channel: its mark in its colour,
+ * its name and what it is for, a few facts, and (while the chat is empty) three ways to start.
+ */
+export function ChannelIntro({ slug, empty = false, onStart, onEdit }: { slug: string; empty?: boolean; onStart?: (text: string) => void; onEdit?: (c: Channel) => void }) {
   const who = usePersona().name
   const channel = useChannels().channels?.find((c) => c.slug === slug)
+  const project = useChannelProject(channel ?? null)
   if (!channel) return null
+  const purpose = purposeOf(channel.instructions)
+  const tint = channel.color ? ({ '--chan': channel.color } as CSSProperties) : undefined
   return (
-    <div className="chanIntro">
-      <h2 className="display sm">
-        <span className="chanHash">#</span>
-        {channel.title}
-      </h2>
-      <p className="chanEmpty">
-        This is your chat with {who} about {channel.title}: <ChannelSub channel={channel} />. {who} knows this channel's instructions and files (ⓘ above), and hands real
-        work to tasks that report back here.
-      </p>
+    <div className={`chanIntro${channel.color ? ' tinted' : ''}`} style={tint}>
+      <div className="chanMark" aria-hidden="true">
+        #
+      </div>
+      <h2 className="chanIntroTitle">{channel.title}</h2>
+      {purpose ? (
+        <p className="chanPurpose">{purpose}</p>
+      ) : (
+        <p className="chanPurpose none">
+          No instructions yet.{' '}
+          {onEdit && (
+            <button type="button" className="chanLink" onClick={() => onEdit(channel)}>
+              Write them
+            </button>
+          )}
+        </p>
+      )}
+      <div className="chanFacts">
+        <span className="chanFact mono">#{channel.slug}</span>
+        <span className="chanFact">
+          <FolderGit2 size={12} aria-hidden="true" />
+          {project ? project.name : 'default project'}
+        </span>
+        {channel.files.length > 0 && (
+          <span className="chanFact">
+            <Paperclip size={12} aria-hidden="true" />
+            {channel.files.length} {channel.files.length === 1 ? 'file' : 'files'}
+          </span>
+        )}
+        {channel.created && (
+          <span className="chanFact">
+            <CalendarClock size={12} aria-hidden="true" />
+            Made {shortDay(channel.created)}
+          </span>
+        )}
+      </div>
+      {empty && onStart && (
+        <div className="chanStarters">
+          <p className="chanStartersH">
+            Ask {who} here. It reads this channel first, and hands real work to tasks that report back.
+          </p>
+          {STARTERS.map(([label, text]) => (
+            <button key={label} type="button" className="chanStarter" onClick={() => onStart(text(channel.title))}>
+              <span>{label}</span>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -165,7 +224,9 @@ export function ChannelSide({ channel, onEdit, onNavigate, onClose }: { channel:
     <aside className="chanSide" aria-label={`About #${channel.slug}`}>
       <div className="csHead chanSideHead">
         <span className="chanSideName">
-          <span className="chanHash">#</span>
+          <span className="chanHash" {...(channel.color ? { style: { color: channel.color } } : {})}>
+            #
+          </span>
           {channel.slug}
         </span>
         {project && (

@@ -14,7 +14,7 @@
  * every face that needs it, writing attributes directly, so a face never
  * re-renders React at 60fps.
  */
-import { memo, useEffect, useLayoutEffect, useRef } from 'react'
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { MOOD_LABEL, type Mood } from '../../../core/junior/mood.js'
 import { shapePaths, type Shape } from '../../../core/junior/shapes.js'
 import { usePersona } from '../junior.js'
@@ -297,12 +297,16 @@ type Props = {
   className?: string
 }
 
-/** Junior's face at any size. Colour, shape and name come from the workspace's persona. */
+/** A colour for every face inside it that names none: a channel's chat wears its channel's. */
+export const FaceColour = createContext<string | undefined>(undefined)
+
+/** Junior's face at any size. Colour, shape and name come from the workspace's persona, or the channel it is in (FaceColour). */
 export const JuniorFace = memo(function JuniorFace({ mood = 'hello', size = 40, motion = 'wander', colour, shape, decorative, className, look = null, reach = 1, features = 1 }: Props) {
   const persona = usePersona()
+  const inherited = useContext(FaceColour)
   const svg = useRef<SVGSVGElement>(null)
   const ctl = useRef<FaceCtl | null>(null)
-  const p = facePalette(colour ?? persona.colour)
+  const p = facePalette(colour ?? inherited ?? persona.colour)
   const body = shapePaths(shape ?? persona.shape)
   const small = size < 20
   // Lines in viewBox units, never thinner than about one screen pixel.

@@ -266,7 +266,7 @@ export function TeamSidebar(p: Props) {
                 title={`#${c.slug} · ${c.title}${n ? ` · ${n.open} open${n.needsYou ? ', needs you' : ''}` : ''}`}
                 onClick={() => p.onChannel(c.slug)}
               >
-                <span className="tsHash" aria-hidden="true">
+                <span className="tsHash" aria-hidden="true" {...(c.color ? { style: { color: c.color } } : {})}>
                   #
                 </span>
                 <span className="tsTitle">{c.title}</span>

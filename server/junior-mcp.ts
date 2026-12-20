@@ -686,6 +686,7 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
           title: z.string().describe('the channel\'s name, short: "Billing", "On-call", "Docs site"'),
           instructions: z.string().describe('markdown: what this channel is for and how tasks in it should be done'),
           project: z.string().optional().describe('the project (id or name) its tasks run in; leave out for the default'),
+          color: z.string().optional().describe('its colour, #rrggbb, when the user names one: the # and your face in its chat take it'),
         },
         async (args) => {
           try {
@@ -698,12 +699,13 @@ export function makeJuniorMcp(rt: WorkspaceRuntime, sessionId?: string) {
       ),
       tool(
         'update_channel',
-        "Change a channel's name, instructions or project. The instructions you pass replace the old ones whole: read them with list_channels first and keep what still holds.",
+        "Change a channel's name, instructions, project or colour. The instructions you pass replace the old ones whole: read them with list_channels first and keep what still holds.",
         {
           slug: z.string().describe('the channel\'s slug'),
           title: z.string().optional(),
           instructions: z.string().optional().describe('the WHOLE new instructions, markdown'),
           project: z.string().optional().describe('a project id or name; "" for none'),
+          color: z.string().optional().describe('its colour, #rrggbb; "" for none'),
         },
         async (args) => {
           try {

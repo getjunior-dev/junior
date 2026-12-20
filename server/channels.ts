@@ -35,7 +35,7 @@ import type { WorkspaceRuntime } from './workspace/runtime.js'
 import { broadcast } from './ws/send.js'
 import { workspaceDir } from './workspaces.js'
 
-export const CHANNEL_FILE_KEYS = ['title', 'project', 'created'] as const
+export const CHANNEL_FILE_KEYS = ['title', 'project', 'created', 'color'] as const
 const KEYS = new Set<string>(CHANNEL_FILE_KEYS)
 
 export const channelsRoot = (workspaceId: string): string => path.join(workspaceDir(workspaceId), 'channels')
@@ -45,7 +45,10 @@ export const channelNotesFile = (workspaceId: string, slug: string): string => p
 export const channelFilesDir = (workspaceId: string, slug: string): string => path.join(channelDir(workspaceId, slug), 'files')
 
 /** What channel.md says. */
-export type ChannelSpec = { title: string; project?: string; created: string; instructions: string }
+export type ChannelSpec = { title: string; project?: string; created: string; color?: string; instructions: string }
+
+/** A channel's colour: `#rrggbb`, lower case. */
+const HEX = /^#[0-9a-f]{6}$/i
 
 const str = (v: FrontmatterValue | undefined): string => (typeof v === 'string' ? v.trim() : '')
 const titleCase = (slug: string) => slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
@@ -63,7 +66,9 @@ export function parseChannelFile(slug: string, text: string): { spec: ChannelSpe
   const project = str(fm.data.project)
   const created = str(fm.data.created)
   if (created && !Number.isFinite(Date.parse(created))) errors.push(`created "${created}" is not a date`)
-  return { spec: { title, ...(project ? { project } : {}), created, instructions: fm.body.trim() }, errors }
+  const color = str(fm.data.color)
+  if (color && !HEX.test(color)) errors.push(`color "${color}" is not a #rrggbb colour`)
+  return { spec: { title, ...(project ? { project } : {}), created, ...(color && HEX.test(color) ? { color: color.toLowerCase() } : {}), instructions: fm.body.trim() }, errors }
 }
 
 /** A spec → channel.md. */
@@ -71,6 +76,7 @@ export function serializeChannelFile(spec: ChannelSpec): string {
   const data: Record<string, FrontmatterValue> = { title: spec.title }
   if (spec.project) data.project = spec.project
   if (spec.created) data.created = spec.created
+  if (spec.color) data.color = spec.color
   return serializeFrontmatter(data, `\n${spec.instructions.trim()}\n`)
 }
 
@@ -129,6 +135,7 @@ export async function readChannel(rt: WorkspaceRuntime, slug: string): Promise<C
     title: spec.title,
     ...(spec.project ? { project: spec.project } : {}),
     created: spec.created,
+    ...(spec.color ? { color: spec.color } : {}),
     instructions: spec.instructions,
     files,
     notes,
@@ -176,18 +183,26 @@ function checkInstructions(v: unknown): string {
   return v.trim()
 }
 
+/** A colour from the form or a tool: `#rrggbb`, or '' / absent for none. */
+function checkColor(v: unknown): string | undefined {
+  if (v === undefined || v === null || v === '') return undefined
+  if (typeof v !== 'string' || !HEX.test(v.trim())) throw new Error('the colour must be #rrggbb')
+  return v.trim().toLowerCase()
+}
+
 /** Make a channel. `files` are upload ids, moved into the channel's files/. */
 export async function createChannelOp(rt: WorkspaceRuntime, raw: unknown, now = Date.now()): Promise<Channel> {
   const r = (raw ?? {}) as Record<string, unknown>
   const title = checkTitle(r.title)
   const instructions = checkInstructions(r.instructions)
   const project = await checkProject(rt, r.project)
+  const color = checkColor(r.color)
   const uploads = r.files === undefined || r.files === null ? [] : fileIdList(r.files, MAX_FILES_PER_MESSAGE)
   const slug = await serial(rt.meta.id, async () => {
     const taken = new Set((await readdir(channelsRoot(rt.meta.id)).catch(() => [] as string[])))
     const slug = uniqueSlug(channelSlug(title), taken)
     await mkdir(channelFilesDir(rt.meta.id, slug), { recursive: true })
-    await writeAtomic(channelFile(rt.meta.id, slug), serializeChannelFile({ title, ...(project ? { project } : {}), created: new Date(now).toISOString().slice(0, 10), instructions }))
+    await writeAtomic(channelFile(rt.meta.id, slug), serializeChannelFile({ title, ...(project ? { project } : {}), created: new Date(now).toISOString().slice(0, 10), ...(color ? { color } : {}), instructions }))
     return slug
   })
   if (uploads.length) await claimUploads(rt, slug, uploads)
@@ -196,11 +211,12 @@ export async function createChannelOp(rt: WorkspaceRuntime, raw: unknown, now = 
   return (await readChannel(rt, slug)) as Channel
 }
 
-/** Change a channel's title, instructions or project. Absent = unchanged; project '' = none. */
+/** Change a channel's title, instructions, project or colour. Absent = unchanged; project '' or color '' = none. */
 export async function updateChannelOp(rt: WorkspaceRuntime, slug: unknown, raw: unknown): Promise<Channel> {
   if (!isChannelSlug(slug)) throw new Error('unknown channel')
   const r = (raw ?? {}) as Record<string, unknown>
   const project = r.project === undefined ? undefined : await checkProject(rt, r.project)
+  const color = r.color === undefined ? undefined : checkColor(r.color)
   await serial(rt.meta.id, async () => {
     const file = channelFile(rt.meta.id, slug)
     const text = await readFile(file, 'utf8').catch(() => null)
@@ -210,6 +226,7 @@ export async function updateChannelOp(rt: WorkspaceRuntime, slug: unknown, raw: 
       title: r.title === undefined ? spec.title : checkTitle(r.title),
       ...(r.project === undefined ? (spec.project ? { project: spec.project } : {}) : project ? { project } : {}),
       created: spec.created,
+      ...(r.color === undefined ? (spec.color ? { color: spec.color } : {}) : color ? { color } : {}),
       instructions: r.instructions === undefined ? spec.instructions : checkInstructions(r.instructions),
     }
     await writeAtomic(file, serializeChannelFile(next))

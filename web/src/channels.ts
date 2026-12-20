@@ -76,9 +76,15 @@ async function post(url: string, body: unknown): Promise<ChannelAnswer> {
 const at = (slug: string) => `/api/channels/${encodeURIComponent(slug)}`
 
 /** Make a channel. `files` are upload ids from POST /api/uploads. */
-export const createChannel = (c: { title: string; instructions: string; project?: string; files?: string[] }) => post('/api/channels', c)
-/** Change a channel's name, instructions or project ('' = none). */
-export const updateChannel = (slug: string, c: { title?: string; instructions?: string; project?: string }) => post(at(slug), c)
+export const createChannel = (c: { title: string; instructions: string; project?: string; color?: string; files?: string[] }) => post('/api/channels', c)
+/** A channel's colour, once the list is in; undefined when it has none. */
+export function useChannelColor(slug: string | undefined | null): string | undefined {
+  const { channels } = useChannels()
+  return slug ? channels?.find((c) => c.slug === slug)?.color : undefined
+}
+
+/** Change a channel's name, instructions, project or colour ('' = none). */
+export const updateChannel = (slug: string, c: { title?: string; instructions?: string; project?: string; color?: string }) => post(at(slug), c)
 /** Add uploaded files to a channel. */
 export const addChannelFiles = (slug: string, files: string[]) => post(`${at(slug)}/files`, { files })
 /** Take one file off a channel. */

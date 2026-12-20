@@ -69,6 +69,8 @@ export type OpenTab = {
   kind: TabKind
   title: string
   color: string
+  /** the icon's colour: a channel's own */
+  tint?: string
   /** live: a working session, or a running shell */
   running: boolean
   /** a chat waiting on you, and for what: "Question", "Permission: Bash" */
@@ -439,7 +441,7 @@ function Tab({
           onDragEnd={drag?.onDragEnd}
         >
           {drag?.dropEdge === 'before' && <span className="dropline before" aria-hidden="true" />}
-          {tab.kind === 'dm' ? <JuniorFace size={14} motion="still" decorative /> : <Icon size={13} aria-hidden="true" />}
+          {tab.kind === 'dm' ? <JuniorFace size={14} motion="still" decorative /> : <Icon size={13} aria-hidden="true" {...(tab.tint ? { style: { color: tab.tint } } : {})} />}
           <span className={`t${tab.kind === 'draft' ? ' draft' : ''}`}>
             {tab.waiting ? (
               <span className="pdot needs" aria-label="waiting on you" />

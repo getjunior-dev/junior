@@ -88,7 +88,8 @@ import { toggleSidebar, useLayout, useSidebarCollapsed } from './layout.js'
 import { needsYouCount } from '../../core/work/needs-you.js'
 import { ChannelDialog } from './components/ChannelDialog.js'
 import { ChannelChatSide, ChannelIntro, ChannelPage } from './components/ChannelPage.js'
-import { channelSetupBrief } from './channels.js'
+import { FaceColour } from './components/JuniorFace.js'
+import { channelSetupBrief, useChannelColor } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
 
 /** A work item that is a pull request: its tab lights PRs in the sidebar, not the Inbox. */
@@ -135,6 +136,7 @@ export function App() {
   const dmShown = juniorDmShown ? findDm(sessions) : undefined
   // A channel's page is its chat once it has one (core/junior/dms.ts).
   const channelChat = route.page === 'channel' ? findChannelChat(sessions, route.id) : undefined
+  const channelColor = useChannelColor(channelChat?.channel)
   const currentId = route.page === 'session' ? route.id : (dmShown?.id ?? channelChat?.id ?? null)
   const currentTerminalId = route.page === 'terminal' ? route.id : null
   const currentDraftId = route.page === 'draft' ? route.id : null
@@ -909,6 +911,8 @@ export function App() {
             ) : route.page === 'home' || route.page === 'goals' ? null : juniorDmShown && !current ? (
               <JuniorDmStart onCreate={create} createError={createError} createStep={createStep} />
             ) : current ? (
+              // A channel's chat: Junior's face in it wears the channel's colour.
+              <FaceColour.Provider value={channelColor}>
               <div className={`sessRow${wf.sideRun ? ' withSide' : ''}${browserOpen ? ' withBrowser' : ''}`}>
               <div className={`sessCol${current.kind === 'dm' ? ' dm' : ''}`}>
               <>
@@ -960,7 +964,7 @@ export function App() {
                   shells={shells}
                   scope={openAgent?.toolUseId ?? null}
                   onOpenAgent={showAgent}
-                  lead={openAgent ? <AgentBrief run={openAgent} from={spawnerOf(agents, openAgent)} /> : channelChat?.channel ? <ChannelIntro slug={channelChat.channel} /> : undefined}
+                  lead={openAgent ? <AgentBrief run={openAgent} from={spawnerOf(agents, openAgent)} /> : channelChat?.channel ? <ChannelIntro slug={channelChat.channel} empty={events.length === 0} onStart={(text) => sendMessage(text)} onEdit={(c) => setChannelForm({ open: true, editing: c })} /> : undefined}
                   tail={openAgent && <AgentOutcome run={openAgent} to={spawnerOf(agents, openAgent)} />}
                   speaker={!openAgent && (current.provider ?? 'claude') === 'claude' ? { status: current.status } : undefined}
                   workflows={workflows}
@@ -1030,6 +1034,7 @@ export function App() {
                 />
               )}
               </div>
+              </FaceColour.Provider>
             ) : (
               <div id="empty">Session not found — it may have been deleted.</div>
             )}

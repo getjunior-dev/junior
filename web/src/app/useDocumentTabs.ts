@@ -73,13 +73,17 @@ export function useDocumentTabs({ conn, route, team, docKeys, inbox, artifacts, 
       const kind = kindOfKey(key)
       if (!kind || kind === 'place') return null
       const tab: OpenTab = { key, kind, title: (liveTitle(key) ?? titles[key]) || GENERIC[kind], color: 'var(--stone)', running: false }
+      if (kind === 'channel') {
+        const tint = channels?.find((c) => c.slug === key.slice(key.indexOf(':') + 1))?.color
+        return tint ? { ...tab, tint } : tab
+      }
       if (kind !== 'dm') return tab
       const session = findDm(sessions)
       const waiting = session ? needsYouText(session) : null
       const running = !!session && isWorking(session)
       return { ...tab, color: running ? 'var(--blue)' : 'var(--stone)', running, ...(waiting ? { waiting } : {}) }
     },
-    [liveTitle, titles, sessions],
+    [liveTitle, titles, sessions, channels],
   )
 
   /** Open a thing's tab, or keep the place in the preview tab so the next place opens beside it. */

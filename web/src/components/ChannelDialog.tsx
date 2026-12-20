@@ -7,9 +7,11 @@
  * channel page.
  */
 import * as Dialog from '@radix-ui/react-dialog'
+import * as RadioGroup from '@radix-ui/react-radio-group'
 import { Paperclip, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Channel, Project, ProjectsResponse } from '../../../shared/protocol.js'
+import { SWATCHES } from '../../../core/junior/persona.js'
 import { fileSize } from '../attachments.js'
 import { createChannel, updateChannel, uploadFile } from '../channels.js'
 import { usePersona } from '../junior.js'
@@ -38,6 +40,7 @@ export function ChannelDialog({
   const [title, setTitle] = useState('')
   const [instructions, setInstructions] = useState('')
   const [project, setProject] = useState('')
+  const [color, setColor] = useState('')
   const [projects, setProjects] = useState<Project[]>([])
   const [files, setFiles] = useState<Picked[]>([])
   const [busy, setBusy] = useState(false)
@@ -52,6 +55,7 @@ export function ChannelDialog({
     setTitle(editing?.title ?? '')
     setInstructions(editing?.instructions ?? '')
     setProject(editing?.project ?? '')
+    setColor(editing?.color ?? '')
     setFiles([])
     setError(null)
     setBusy(false)
@@ -80,8 +84,8 @@ export function ChannelDialog({
     setBusy(true)
     setError(null)
     const r = editing
-      ? await updateChannel(editing.slug, { title, instructions, project })
-      : await createChannel({ title, instructions, ...(project ? { project } : {}), files: files.flatMap((f) => (f.uploadId ? [f.uploadId] : [])) })
+      ? await updateChannel(editing.slug, { title, instructions, project, color })
+      : await createChannel({ title, instructions, ...(project ? { project } : {}), ...(color ? { color } : {}), files: files.flatMap((f) => (f.uploadId ? [f.uploadId] : [])) })
     setBusy(false)
     if (!r.ok) {
       setError(r.error)
@@ -102,6 +106,18 @@ export function ChannelDialog({
           </Dialog.Title>
           <label htmlFor="ch-name">Name</label>
           <input id="ch-name" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Billing, On-call, Docs site" autoFocus />
+          <label id="ch-color-l">Colour</label>
+          {/* The channel's # takes it, and so does Junior's face in the channel's chat. */}
+          <RadioGroup.Root className="chSwatches" aria-labelledby="ch-color-l" value={color || 'none'} onValueChange={(v) => setColor(v === 'none' ? '' : v)} orientation="horizontal">
+            <RadioGroup.Item value="none" className="chSw none" title="No colour" aria-label="No colour">
+              #
+            </RadioGroup.Item>
+            {SWATCHES.map(([label, hex]) => (
+              <RadioGroup.Item key={hex} value={hex} className="chSw" title={label} aria-label={label} style={{ color: hex }}>
+                #
+              </RadioGroup.Item>
+            ))}
+          </RadioGroup.Root>
           <label htmlFor="ch-inst">Instructions</label>
           <textarea
             id="ch-inst"

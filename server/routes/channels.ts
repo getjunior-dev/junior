@@ -6,9 +6,9 @@ import type { ScopedCtx } from './ctx.js'
 /**
  * Channels (server/channels.ts), the user's side. Every answer is { ok, … }.
  *   GET  /api/channels                        every channel
- *   POST /api/channels                        make one {title, instructions?, project?, files?: upload ids}
+ *   POST /api/channels                        make one {title, instructions?, project?, color?, files?: upload ids}
  *   GET  /api/channels/<slug>                 one
- *   POST /api/channels/<slug>                 change one {title?, instructions?, project?}
+ *   POST /api/channels/<slug>                 change one {title?, instructions?, project?, color?}
  *   POST /api/channels/<slug>/files           add files {files: upload ids}
  *   POST /api/channels/<slug>/files/remove    take one off {name}
  * No delete: a channel goes by hand, from the workspace's channels/ folder.

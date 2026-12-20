@@ -22,6 +22,8 @@ export type Channel = {
   project?: string
   /** when it was made, ISO date */
   created: string
+  /** its colour, `#rrggbb`: the # and Junior's face in its chat; absent = none */
+  color?: string
   /** the markdown body of channel.md */
   instructions: string
   files: ChannelFile[]

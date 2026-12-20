@@ -432,7 +432,9 @@ function ChannelWho({ slug, on, onClick }: { slug: string; on: boolean; onClick:
     <button type="button" className={`chWho chanWho${on ? ' on' : ''}`} title={`About #${slug}`} aria-label={`About #${slug}`} onClick={onClick}>
       <span className="chNames">
         <span className="chName">
-          <span className="chanHash">#</span>
+          <span className="chanHash" {...(channel?.color ? { style: { color: channel.color } } : {})}>
+            #
+          </span>
           <b>{channel?.title ?? slug}</b>
         </span>
         {channel && (

@@ -3,9 +3,39 @@
 
 /* the page while a channel's chat is opening, and a channel that's gone */
 .chanLayout { flex: 1; min-height: 0; display: flex; }
-.chanIntro { max-width: 760px; margin: 8px auto 28px; padding: 0 0 20px; border-bottom: 1px solid var(--hair); }
-.chanIntro h2 { margin: 0 0 8px; }
-.chanIntro .chanEmpty { max-width: 620px; }
+/* the top of a channel's chat: its mark, name, purpose and facts; starters while it is empty */
+.chanIntro { --chan: var(--ash); margin: 12px 0 32px; padding: 0 0 24px; border-bottom: 1px solid var(--hair); }
+.chanMark {
+  width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 16px;
+  border: 1px solid var(--hair-strong); border-radius: var(--r-lg); background: var(--elev);
+  font: 400 1.6rem/1 var(--display); -webkit-text-stroke: var(--display-stroke) currentColor; paint-order: stroke fill; color: var(--ash);
+}
+.chanIntro.tinted .chanMark {
+  border-color: color-mix(in srgb, var(--chan) 40%, transparent);
+  background: color-mix(in srgb, var(--chan) 14%, transparent);
+  color: var(--chan);
+}
+.chanIntroTitle { margin: 0 0 6px; font: 400 1.7rem/1.15 var(--display); -webkit-text-stroke: var(--display-stroke) currentColor; paint-order: stroke fill; letter-spacing: -0.01em; color: var(--ink); }
+.chanPurpose { margin: 0 0 14px; max-width: 620px; color: var(--body); font-size: 1rem; line-height: 1.55; }
+.chanPurpose.none { color: var(--mute); }
+.chanLink { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
+.chanLink:hover { text-decoration: underline; }
+.chanFacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.chanFact {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+  border: 1px solid var(--hair); border-radius: var(--r-full); color: var(--mute); font-size: 0.8462rem;
+}
+.chanFact.mono { font: 400 0.7857rem/1 var(--mono); color: var(--chan); }
+.chanFact svg { color: var(--ash); }
+.chanStarters { display: grid; gap: 6px; margin-top: 24px; }
+.chanStartersH { margin: 0 0 4px; color: var(--mute); font-size: 0.9231rem; }
+.chanStarter {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 460px; height: 40px; padding: 0 14px;
+  border: 1px solid var(--hair); border-radius: var(--r); background: var(--card); color: var(--body); font: inherit; font-size: 0.9231rem; text-align: left; cursor: pointer;
+}
+.chanStarter svg { flex: none; color: var(--ash); }
+.chanStarter:hover { border-color: var(--hair-strong); background: var(--elev); color: var(--ink); }
+.chanStarter:hover svg { color: var(--chan); }
 .chanOpening { max-width: 760px; }
 .chanStuck { display: flex; align-items: center; gap: 14px; }
 .chanStuck .chanEmpty { flex: 1; }
@@ -110,6 +140,15 @@
 /* the form */
 .uiDialog.chanDialog { width: 520px; }
 .chanDialog .hint { color: var(--ash); }
+.chSwatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.chSw {
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--hair); border-radius: var(--r); background: var(--card);
+  font: 500 1rem/1 var(--sans); color: var(--ash); cursor: pointer;
+}
+.chSw:hover { border-color: var(--hair-strong); background: var(--elev); }
+.chSw[data-state="checked"] { border-color: var(--hair-bright); background: var(--elev); }
+.chSw:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .chanDialog .chInst { resize: vertical; min-height: 120px; line-height: 1.5; }
 .chanDialog .chRepo { width: 100%; }
 .chDrop { padding: 8px; border: 1px dashed var(--hair-strong); border-radius: var(--r); }
