@@ -1,6 +1,6 @@
-import { RefreshCw } from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import type { Workspace, WorkspaceProvider, ProviderStatus, WorkspaceAuthBackend, WorkspaceResponse, ProviderVerifyResponse } from '../../../../shared/protocol.js'
+import type { Workspace, WorkspaceProvider, ProviderStatus, WorkspaceAuthBackend, WorkspaceResponse, ProviderVerifyResponse, ProviderInstallResponse } from '../../../../shared/protocol.js'
 import { store } from '../../store.js'
 import { authTitle, AuthCards } from '../workspaceAuth.js'
 import { PROVIDER_LABEL, ProviderIcon } from '../ProviderIcon.js'
@@ -19,8 +19,9 @@ export function ProvidersTab({ workspace }: { workspace: Workspace }) {
       title={`${connected} of ${workspace.providers.length} connected`}
       hint={
         <>
-          The primary agent runs everything — chats, routines and briefs. Any other you connect is offered in the
-          model picker when you start a chat. Plan windows and spend come from each agent’s own account.
+          Claude comes with Junior and runs everything — chats, routines and briefs. Install ChatGPT (Codex), Gemini or
+          Grok Build here, sign in, and their models show up in the model picker and when you make a channel. Plan
+          windows and spend come from each agent’s own account.
         </>
       }
     >
@@ -59,7 +60,25 @@ function ProviderRow({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [verify, setVerify] = useState<Verify>(null)
+  const [installing, setInstalling] = useState(false)
   const label = PROVIDER_LABEL[provider.id]
+  const installed = provider.install?.installed ?? true
+
+  async function install() {
+    setInstalling(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/providers/install?workspace=${encodeURIComponent(workspace.id)}&provider=${provider.id}`, { method: 'POST' })
+      const out = (await res.json()) as ProviderInstallResponse
+      if (!out.ok) throw new Error(out.error)
+      await store.refreshWorkspaces()
+      setEditing(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setInstalling(false)
+    }
+  }
 
   const dirty = !provider.connected || backend !== provider.authBackend || apiKey.trim() !== ''
   const needsKey = backend === 'api-key' && !apiKey.trim() && !(backend === provider.authBackend && provider.apiKeyHint)
@@ -117,7 +136,7 @@ function ProviderRow({
     }
   }
 
-  const state = !provider.connected ? 'off' : status && !status.ok ? 'bad' : status ? 'ok' : 'unknown'
+  const state = !installed ? 'off' : !provider.connected ? 'off' : status && !status.ok ? 'bad' : status ? 'ok' : 'unknown'
   return (
     <div className={`provRow${provider.connected ? '' : ' off'}`}>
       <div className="provHead">
@@ -130,13 +149,17 @@ function ProviderRow({
         </span>
         <span className={`provState ${state}`}>
           <i aria-hidden="true" />
-          {state === 'off' ? 'Not connected' : state === 'bad' ? 'Needs attention' : state === 'ok' ? 'Connected' : 'Checking…'}
+          {!installed ? 'Not installed' : state === 'off' ? 'Not connected' : state === 'bad' ? 'Needs attention' : state === 'ok' ? 'Connected' : 'Checking…'}
         </span>
         <span className="provWho" title={status ? accountLine(status) : undefined}>
-          {provider.connected ? (status ? accountLine(status) : '') : provider.primary ? '' : 'Run chats on it too'}
+          {provider.connected ? (status ? accountLine(status) : '') : provider.primary ? '' : installed ? 'Run chats and channels on it too' : 'Install it to run chats and channels on it'}
         </span>
         <span className="provActions">
-          {provider.connected ? (
+          {!installed ? (
+            <button type="button" className="btn sm" onClick={() => void install()} disabled={installing}>
+              <Download size={12} aria-hidden="true" /> {installing ? 'Installing…' : 'Install'}
+            </button>
+          ) : provider.connected ? (
             <button type="button" className="btn ghost sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
               {editing ? 'Close' : authTitle(provider.authBackend ?? 'inherit', provider.id)}
             </button>
@@ -147,6 +170,16 @@ function ProviderRow({
           )}
         </span>
       </div>
+
+      {!installed && (
+        <div className="provBody">
+          <div className="provLogin">
+            {installing ? 'Installing — this can take a minute. Junior runs:' : 'Install runs this on your Mac:'}
+            <code className="wsLoginCmd">{provider.install?.command}</code>
+          </div>
+          {error && <div className="msg error">{error}</div>}
+        </div>
+      )}
 
       {provider.connected && !editing && (
         <div className="provBody">

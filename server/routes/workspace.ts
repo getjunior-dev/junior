@@ -1,6 +1,7 @@
-import { isProviderId, type ProvidersStatusResponse, type ProviderVerifyResponse, type WorkspaceResponse } from '../../shared/protocol.js'
+import { isProviderId, type ProviderInstallResponse, type ProvidersStatusResponse, type ProviderVerifyResponse, type WorkspaceResponse } from '../../shared/protocol.js'
 import { isConnected, saveRegistry, toAuthBackend } from '../workspaces.js'
 import { providerFor } from '../providers/registry.js'
+import { installAgent } from '../providers/install.js'
 import { applyAuthChange, wireWorkspace, workspaceInfo } from '../workspace/wiring.js'
 import { registry } from '../workspace/runtime.js'
 import { readJsonBody } from './http-util.js'
@@ -8,7 +9,7 @@ import { errText } from '../errors.js'
 import { applyProviderChange, readProviderStatus, saveProviderKey } from '../workspace/providers.js'
 import type { ScopedCtx } from './ctx.js'
 
-export async function workspaceRoutes({ req, res, url, json, rt }: ScopedCtx): Promise<boolean> {
+export async function workspaceRoutes({ req, res, url, json, rt, access }: ScopedCtx): Promise<boolean> {
   // The workspace this request resolved to, singular and scoped, unlike the
   // daemon-wide /api/workspaces list. Backs get_workspace so a chat or the stdio
   // shim can answer "which workspace am I in?" (and the shim can tell whether its
@@ -41,6 +42,8 @@ export async function workspaceRoutes({ req, res, url, json, rt }: ScopedCtx): P
       if (raw?.authBackend !== undefined && !authBackend) throw new Error('authBackend must be inherit, api-key or config-dir')
       const apiKey = typeof raw?.apiKey === 'string' && raw.apiKey.trim() ? raw.apiKey.trim() : undefined
       const meta = rt.meta
+      if (raw?.connected !== false && provider !== meta.provider && !wireWorkspace(meta).providers.find((p) => p.id === provider)?.install?.installed)
+        throw new Error(`${providerFor(provider).label} isn't installed on this Mac — install it first`)
       // The key first: a key the agent refuses fails the save before anything changes.
       if (apiKey) await saveProviderKey(meta, provider, apiKey)
       if (provider === meta.provider) {
@@ -62,6 +65,24 @@ export async function workspaceRoutes({ req, res, url, json, rt }: ScopedCtx): P
         if (was !== meta.connections?.[provider]?.authBackend || apiKey !== undefined) applyProviderChange(rt, provider)
       }
       body = { ok: true, workspace: wireWorkspace(meta) }
+    } catch (err) {
+      body = { ok: false, error: errText(err) }
+    }
+    json(body.ok ? 200 : 400, body)
+    return true
+  }
+  // Install an agent's own program (Codex, Gemini CLI, Grok Build) on this
+  // Mac. Local only: it runs an installer. Takes as long as the download.
+  if (url.pathname === '/api/providers/install' && req.method === 'POST') {
+    let body: ProviderInstallResponse
+    try {
+      const provider = url.searchParams.get('provider')
+      if (!isProviderId(provider) || provider === 'claude') throw new Error(`nothing to install for ${provider}`)
+      if (access !== 'local') throw new Error('installing an agent works only on this Mac')
+      const install = await installAgent(provider)
+      rt.modelCache.delete(provider)
+      rt.providerStatus = null
+      body = { ok: true, install }
     } catch (err) {
       body = { ok: false, error: errText(err) }
     }

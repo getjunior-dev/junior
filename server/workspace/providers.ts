@@ -1,6 +1,7 @@
 import { apiKeyHint, authOf, isConnected, loginCommandFor, providerAuthBackend, workspaceAuthDir, type WorkspaceMeta, writeApiKey } from '../workspaces.js'
 import { PROVIDER_IDS, type ProviderStatus, type WorkspaceProvider } from '../../shared/protocol.js'
 import { providerFor } from '../providers/registry.js'
+import { installStatus } from '../providers/install.js'
 import { scanUsage } from '../../core/usage/ledger.js'
 import { summarize as summarizeUsage } from '../../core/usage/summary.js'
 import type { ProviderId } from '../providers/types.js'
@@ -20,6 +21,7 @@ export function wireProviders(meta: WorkspaceMeta): WorkspaceProvider[] {
       ...(authBackend ? { authBackend } : {}),
       ...(authBackend === 'api-key' ? { apiKeyHint: apiKeyHint(meta, id) } : {}),
       ...(authBackend === 'config-dir' ? { configDir: workspaceAuthDir(meta, id), loginCommand: loginCommandFor(meta, id) } : {}),
+      install: installStatus(id),
     }
   })
 }
