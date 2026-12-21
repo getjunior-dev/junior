@@ -179,3 +179,17 @@ test('hold: Junior’s in-process browser and junior servers are free', async ()
 })
 
 test.after(() => rmSync(home, { recursive: true, force: true }))
+
+test('hold: a thread Junior started holds what destroys work and carries on, a chat you started asks', async () => {
+  await withHold(async ({ rt, row }) => {
+    const own = ownServersOf(chatServers)
+    const thread = { ...row, id: 'thread-1', startedBy: 'dm-1' } as StoredSession
+    assert.ok(asks(await holdIfAction(rt, row, 'Bash', { command: 'gh pr close 12' }, { toolUseId: 'tu-20', own })))
+    assert.ok(held(await holdIfAction(rt, thread, 'Bash', { command: 'gh pr close 12' }, { toolUseId: 'tu-21', own })))
+    assert.ok(held(await holdIfAction(rt, thread, 'mcp__notion__delete_page', { id: 'p1' }, { toolUseId: 'tu-22', own })))
+    assert.ok(sent(await holdIfAction(rt, thread, 'Bash', { command: 'gh pr comment 12 --body "lgtm"' }, { toolUseId: 'tu-23', own })))
+    await rt.actionChain
+    const rec = await rt.store.actions.byCall(thread.id, 'tu-21')
+    assert.equal(rec?.status, 'needs_you')
+  })
+})

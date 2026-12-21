@@ -119,7 +119,9 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
   if (guarded) return guarded
   if (!holdable(toolName)) return { allow: true }
   const args = isArgsObject(input) ? input : {}
-  const watched = chatHoldsSends(row) && !rt.taskRuns.has(row.id)
+  // A thread Junior started (from its DM or a routine) works while you're away: what destroys work is held, and the thread carries on.
+  // Only a chat you started asks and waits for you.
+  const watched = chatHoldsSends(row) && !rt.taskRuns.has(row.id) && !row.startedBy
   const sort = sortForWorkspace(rt, ctx.own)
   // A babysit task's shell (core/babysit/policy.ts): pushes only to its PR's branch, and none from a read-only task.
   const taskRun = rt.taskRuns.get(row.id)
