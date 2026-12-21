@@ -152,6 +152,17 @@ step('stage server → .stage/junior')
   rmSync(packDir, { recursive: true, force: true })
   note(`${packed[0].filename} · ${packed[0].entryCount} files`)
 
+  // Anonymous usage telemetry (TELEMETRY.md): the PostHog project key, from
+  // the release workflow's secret. A build without it sends nothing.
+  const posthogKey = process.env.POSTHOG_PROJECT_KEY?.trim()
+  if (posthogKey) {
+    const host = process.env.POSTHOG_HOST?.trim() || 'https://us.i.posthog.com'
+    writeFileSync(path.join(stageJunior, 'telemetry.json'), JSON.stringify({ key: posthogKey, host }) + '\n')
+    note(`telemetry key · ${host}`)
+  } else {
+    note(dim('no telemetry key (POSTHOG_PROJECT_KEY): this build sends no usage'))
+  }
+
   // Reinstall prod deps only when the lockfile or the arch changed.
   const lock = readFileSync(path.join(root, 'package-lock.json'))
   const key = `${sha256(lock)}-darwin-${arch}`

@@ -24,6 +24,7 @@ import { listProfiles } from '../browser/profiles.js'
 import { curatedTemplateFiles } from './templates.js'
 import { jobsEnabled } from '../settings-ops.js'
 import { listChannels } from '../channels.js'
+import { track } from '../telemetry.js'
 
 /**
  * The Slack job (M4): seeded on, the way Slack work reaches the inbox. One
@@ -275,7 +276,10 @@ async function syncJobFilesNow(rt: WorkspaceRuntime, { force = false, deferFirst
     if (configKey(row) !== configKey(cfg)) {
       await rt.store.jobs.update(row.id, cfg)
       // Turned on: wait for the next slot, no burst of catch-up runs.
-      if (cfg.enabled && !row.enabled) await rt.store.jobs.patchState(row.id, { lastRunStartedAt: now })
+      if (cfg.enabled && !row.enabled) {
+        await rt.store.jobs.patchState(row.id, { lastRunStartedAt: now })
+        track('routine_enabled', { mode: cfg.mode ?? 'scan' })
+      }
       log('info', 'job', `reloaded ${f.name}.md`, { jobId: row.id, workspace: rt.meta.id })
     }
     if ((row.configError ?? null) !== configError) {
@@ -434,6 +438,7 @@ export async function draftJobOp(rt: WorkspaceRuntime, raw: unknown): Promise<Dr
   await rt.jobFiles.write(name, spec)
   await syncJobFiles(rt, { force: true })
   log('info', 'job', `drafted: ${title} (jobs/${name}.md) — off until reviewed`, { jobId: spec.id, workspace: rt.meta.id })
+  track('routine_created', { mode })
   const file = `jobs/${name}.md`
   // built from the file as written, so the chat's strip says what it grants
   return { id: spec.id, title, file, warnings, mode, owner: rt.persona.name, ...(channel ? { channel } : {}), readback: readbackOf(spec, { file, projectName: project.name }), schedulerOff: !(await jobsEnabled(rt)) }

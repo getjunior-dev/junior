@@ -290,6 +290,8 @@ Settings → MCP shows the URL for the workspace you're in, and the one command 
 
 Everything runs on your Mac. Data lives in SQLite under `~/.junior`, one database per workspace. The server answers only this machine, unless you pair a phone from the top bar. Sources go through your `gh` login and your claude.ai connectors. Junior, routines and briefs spend your Claude plan. Chats on Codex, Gemini or Grok Build spend theirs. The app shows what each one cost.
 
+Junior sends anonymous usage counts, never your code or messages: installs, days used and which features get used, under a random id. Settings → Privacy shows every event this Mac sent, and turns it off. So do `junior telemetry off`, `JUNIOR_TELEMETRY=0` and `DO_NOT_TRACK=1`. The full list is in [TELEMETRY.md](TELEMETRY.md).
+
 ## Development
 
 ```sh

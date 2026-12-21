@@ -8,6 +8,8 @@ import { readJsonBody } from './http-util.js'
 import { errText } from '../errors.js'
 import { applyProviderChange, readProviderStatus, saveProviderKey } from '../workspace/providers.js'
 import type { ScopedCtx } from './ctx.js'
+import { providerOf } from '../../core/telemetry/events.js'
+import { trackOnce } from '../telemetry.js'
 
 export async function workspaceRoutes({ req, res, url, json, rt, access }: ScopedCtx): Promise<boolean> {
   // The workspace this request resolved to, singular and scoped, unlike the
@@ -60,6 +62,7 @@ export async function workspaceRoutes({ req, res, url, json, rt, access }: Scope
         } else {
           const next = authBackend ?? was ?? 'inherit'
           meta.connections = { ...(meta.connections ?? {}), [provider]: { authBackend: next } }
+          trackOnce(`provider:${provider}`, 'provider_connected', { provider: providerOf(provider) })
         }
         saveRegistry(registry)
         if (was !== meta.connections?.[provider]?.authBackend || apiKey !== undefined) applyProviderChange(rt, provider)

@@ -19,6 +19,7 @@ import { deliverPendingSendBacks } from '../session/actions-send.js'
 import { syncInbox } from '../inbox/sync.js'
 import { contextForSession } from '../context-files.js'
 import { runJobThread } from './thread-run.js'
+import { track } from '../telemetry.js'
 
 /** A macOS notification about a finished run, per the job's notify setting. */
 export function notifyRun(rt: WorkspaceRuntime, w: Job, status: JobRunStatus, detail?: string): void {
@@ -209,6 +210,7 @@ export async function runJob(
   } finally {
     if (timer) clearTimeout(timer)
     if (killTimer) clearTimeout(killTimer)
+    track('routine_run', { mode: 'scan', outcome: status === 'ok' ? 'reported' : 'error' })
     await rt.store.jobs.recordRun(job.id, {
       lastRunAt: Date.now(),
       lastRunTokens: tokens,

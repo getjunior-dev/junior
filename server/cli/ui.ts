@@ -55,6 +55,7 @@ export const HELP = `
 
   ${bold('Quick capture')} ${dim('(needs the server running)')}
     ${cyan('junior add <title>')}                  file a to-do in the inbox, with you ${dim('(--workspace <name|id>)')}
+    ${cyan('junior telemetry [on|off]')}           anonymous usage counts, never your code or messages
 
   ${bold('Desktop app')} ${dim('(macOS)')}
     ${cyan('junior app install')}    install Junior.app ${dim('(opens the UI in its own window)')}

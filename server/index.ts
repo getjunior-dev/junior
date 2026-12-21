@@ -60,6 +60,8 @@ import { artifactFileRoutes } from './routes/artifact-files.js'
 import { briefRoutes } from './routes/briefs.js'
 import { actionRoutes } from './routes/actions.js'
 import { voiceRoutes } from './routes/voice.js'
+import { telemetryRoutes } from './routes/telemetry.js'
+import { telemetryBoot, telemetryShutdown } from './telemetry.js'
 import type { RouteCtx, ScopedCtx } from './routes/ctx.js'
 
 // Daemon-wide logs (one process, one log stream); workspace ids ride in fields.
@@ -114,6 +116,7 @@ const server = http.createServer(async (req, res) => {
   if (await briefRoutes(scoped)) return
   if (await actionRoutes(scoped)) return
   if (await voiceRoutes(scoped)) return
+  if (await telemetryRoutes(scoped)) return
   await serveWeb(url.pathname, res)
 })
 
@@ -193,6 +196,7 @@ server.listen(PORT, () => {
   writeState({ pid: process.pid, port: PORT, version: VERSION, startedAt: new Date().toISOString() }).catch(
     (err) => console.error('[state] could not write server.json:', err),
   )
+  void telemetryBoot()
 })
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
@@ -209,6 +213,8 @@ function shutdown(code: number): void {
   } catch (err) {
     console.error('[server] cleanup failed:', err)
   }
-  clearState(process.pid).finally(() => process.exit(code))
+  telemetryShutdown()
+    .then(() => clearState(process.pid))
+    .finally(() => process.exit(code))
 }
 

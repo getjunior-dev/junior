@@ -60,6 +60,11 @@ function pkgRoot(): { dir: string; version: string } | null {
   return null
 }
 
+/** The package root on disk, null if it can't be found. */
+export function pkgDir(): string | null {
+  return pkgRoot()?.dir ?? null
+}
+
 export function pkgVersion(): string {
   return pkgRoot()?.version ?? 'unknown'
 }

@@ -4,6 +4,7 @@ import { errText } from '../errors.js'
 import { log } from '../log.js'
 import type { RouteCtx } from './ctx.js'
 import { readJsonBody } from './http-util.js'
+import { track } from '../telemetry.js'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -26,7 +27,10 @@ export async function accountRoutes({ req, url, json }: RouteCtx): Promise<boole
       const body = (await readJsonBody(req, 20_000).catch(() => null)) as Record<string, unknown> | null
       const r = await signIn(action, { email: str(body?.email), password: str(body?.password), name: action === 'signup' ? str(body?.name) : undefined })
       if (!r.ok) send(200, { ok: false, error: r.error, field: r.field })
-      else send(200, { ok: true, state: await accountState() })
+      else {
+        if (action === 'signup') track('account_signed_up')
+        send(200, { ok: true, state: await accountState() })
+      }
       return true
     }
     if (action === 'logout') await signOut()

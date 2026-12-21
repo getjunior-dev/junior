@@ -90,3 +90,6 @@ h2.frTitle { margin: 0; font-family: var(--display); -webkit-text-stroke: var(--
   .frCard { inset: 0; top: 0; left: 0; transform: none; width: auto; min-height: 0; max-height: none; border-radius: 0; border: 0; }
 }
 .setAccountForm .frPanel { margin-top: 4px; }
+.frPrivacy { display: flex; align-items: center; gap: 12px; width: min(440px, 100%); margin-top: 14px; color: var(--mute); font-size: 0.9231rem; cursor: pointer; }
+.frPrivacy span { flex: 1; }
+.frPrivacy a { color: var(--body); }

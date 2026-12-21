@@ -36,6 +36,7 @@ import { log } from './log.js'
 import type { WorkspaceRuntime } from './workspace/runtime.js'
 import { broadcast } from './ws/send.js'
 import { workspaceDir } from './workspaces.js'
+import { track } from './telemetry.js'
 
 export const CHANNEL_FILE_KEYS = ['title', 'project', 'created', 'color', 'provider', 'model'] as const
 const KEYS = new Set<string>(CHANNEL_FILE_KEYS)
@@ -251,6 +252,7 @@ export async function createChannelOp(rt: WorkspaceRuntime, raw: unknown, now = 
   })
   if (uploads.length) await claimUploads(rt, slug, uploads)
   log('info', 'channels', `created #${slug}`, { workspace: rt.meta.id })
+  track('channel_created')
   changed(rt)
   return (await readChannel(rt, slug)) as Channel
 }

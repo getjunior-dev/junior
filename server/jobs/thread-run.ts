@@ -37,6 +37,7 @@ import type { WorkspaceRuntime } from '../workspace/runtime.js'
 import { broadcastSessionList, invalidateInbox } from '../ws/send.js'
 import { ledger, type QueuedRun } from './queue.js'
 import { identityFromUrl } from './scan-mcp.js'
+import { track } from '../telemetry.js'
 
 /** How a thread's first turn ended, as the run hears it. */
 export type JobThreadEnd =
@@ -232,6 +233,7 @@ export async function runJobThread(
       }
       await rt.store.sessions.recordJobRun(threadId, { status, matches: filed, newCount: fresh, tokens: 0, costUsd, error })
     }
+    track('routine_run', { mode: 'thread', outcome: status !== 'ok' ? 'error' : note === 'nothing new' ? 'nothing_new' : 'reported' })
     log(
       status === 'ok' ? 'info' : 'error',
       'job',

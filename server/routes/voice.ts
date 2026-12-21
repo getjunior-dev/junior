@@ -9,6 +9,7 @@ import { cancelVoiceDownload, removeVoiceModel, setVoiceEnabled, transcribe, use
 import type { WorkspaceRuntime } from '../workspace/runtime.js'
 import type { ScopedCtx } from './ctx.js'
 import { readJsonBody } from './http-util.js'
+import { track } from '../telemetry.js'
 
 /**
  * Voice typing (server/voice.ts). Daemon-wide state, but scoped routes: the
@@ -50,6 +51,7 @@ export async function voiceRoutes({ req, url, json, rt, access }: ScopedCtx): Pr
         const context = decodeURIComponent(String(req.headers['x-voice-context'] ?? '')).slice(-300)
         const partial = url.searchParams.get('partial') === '1'
         body = { ok: true, ...(await transcribe(pcm.length % 2 ? pcm.subarray(0, pcm.length - 1) : pcm, hint, { partial, context })) }
+        if (!partial) track('feature_used', { name: 'voice' })
       }
     } catch (err) {
       log('warn', 'voice', 'transcribe failed', { err: errText(err) })

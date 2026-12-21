@@ -12,6 +12,7 @@
  *   junior uninstall   remove the LaunchAgent
  *   junior doctor      check the environment jobs depend on
  *   junior add         file a to-do in the inbox (over the running server)
+ *   junior telemetry   anonymous usage: status, on, off (TELEMETRY.md)
  *
  * "Is junior running" is always decided by GET /api/health, a pid file can
  * lie after a crash or reboot; the health check cannot. The state file
@@ -37,6 +38,7 @@ import { logTail, logs, printRunning, resolvePort, status, stop } from './cli/li
 import { OPT_OUT_FILE, doctor, uninstall } from './cli/service.js'
 import { bold, box, cyan, die, dim, green, red, row, tilde, yellow } from './cli/ui.js'
 import { workspaceCmd } from './cli/workspace.js'
+import { telemetryCmd } from './cli/telemetry.js'
 
 async function start(port: number) {
   const health = await checkHealth(port)
@@ -116,7 +118,7 @@ async function install(port: number) {
   // An explicit install is consent: clear any earlier `junior uninstall`.
   rmSync(OPT_OUT_FILE, { force: true })
   const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: os.homedir() }
-  for (const k of ['JUNIOR_HOME', 'JUNIOR_DB', 'CLAUDE_CONFIG_DIR', 'LANG']) if (process.env[k]) env[k] = process.env[k]!
+  for (const k of ['JUNIOR_HOME', 'JUNIOR_DB', 'CLAUDE_CONFIG_DIR', 'LANG', 'JUNIOR_TELEMETRY', 'DO_NOT_TRACK']) if (process.env[k]) env[k] = process.env[k]!
   if (deferInstall) {
     await installLaunchAgent({ node: process.execPath, script, port, logFile: LOG_FILE, env }, { load: false })
     box([
@@ -203,6 +205,9 @@ switch (command) {
     break
   case 'app':
     await appCmd(positional[1])
+    break
+  case 'telemetry':
+    await telemetryCmd(positional[1])
     break
   default:
     die(`unknown command "${command}" — try ${cyan('junior --help')}`)

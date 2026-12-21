@@ -11,6 +11,7 @@ import { jobsEnabled } from '../settings-ops.js'
 import { seedJobTemplates } from '../jobs/ops.js'
 import { projectSuggestionsOp } from '../project-suggestions.js'
 import type { ScopedCtx } from './ctx.js'
+import { trackOnce } from '../telemetry.js'
 
 export async function inboxRoutes({ req, url, json, access, rt }: ScopedCtx): Promise<boolean> {
   if (url.pathname === '/api/inbox') {
@@ -33,6 +34,7 @@ export async function inboxRoutes({ req, url, json, access, rt }: ScopedCtx): Pr
           ? parsed.repos.filter((r): r is string => typeof r === 'string' && /^[\w.-]+\/[\w.-]+$/.test(r))
           : []
         await rt.store.config.set(REPOS_KEY, repos)
+        if (repos.length) trackOnce('source:github', 'source_connected', { kind: 'github' })
         invalidateInbox(rt) // scope changed: force a resync on the next view
       }
       body = { ok: true, connected: await connectedRepos(rt), available: await affiliatedRepos(rt) }

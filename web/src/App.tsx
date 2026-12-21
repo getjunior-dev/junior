@@ -92,6 +92,7 @@ import { ChannelChatSide, ChannelIntro, ChannelPage } from './components/Channel
 import { FaceColour } from './components/JuniorFace.js'
 import { channelSetupBrief, useChannelColor } from './channels.js'
 import type { Channel } from '../../shared/protocol.js'
+import { pingActive } from './telemetry.js'
 
 /** A work item that is a pull request: its tab lights PRs in the sidebar, not the Inbox. */
 const PR_REASONS = new Set(['your-pr', 'review-requested'])
@@ -133,6 +134,13 @@ export function App() {
   useEffect(() => {
     if (!dmView) setSheetThread(null)
   }, [dmView])
+  // A day Junior was opened (TELEMETRY.md): the daemon counts one a day, so
+  // an hourly ping covers a page left open past midnight.
+  useEffect(() => {
+    pingActive()
+    const t = setInterval(pingActive, 60 * 60_000)
+    return () => clearInterval(t)
+  }, [])
   // With Junior's DM in front, the session is the DM, once it has one.
   const dmShown = juniorDmShown ? findDm(sessions) : undefined
   // A channel's page is its chat once it has one (core/junior/dms.ts).

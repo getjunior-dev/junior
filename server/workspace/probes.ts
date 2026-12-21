@@ -8,6 +8,7 @@ import { type CommandProbe, type ConnectorProbe, type ModelProbe, WorkspaceRunti
 import { folderMcpServers } from '../jobs/preview.js'
 import { expandHome } from '../folders.js'
 import { broadcast } from '../ws/send.js'
+import { trackOnce } from '../telemetry.js'
 
 export const FOLDER_PROBE_TTL_MS = 10 * 60_000
 
@@ -72,6 +73,11 @@ export function probeConnectors(rt: WorkspaceRuntime, cwd?: string): Promise<Con
       const probe: ConnectorProbe = { probedAt: Date.now(), connectors }
       if (cwd) rt.folderProbes.set(cwd, probe)
       else rt.connectorCache = probe
+      for (const c of connectors) {
+        if (c.status !== 'connected') continue
+        const kind = /slack/i.test(c.name) ? 'slack' : /linear/i.test(c.name) ? 'linear' : 'mcp'
+        trackOnce(`source:${c.name}`, 'source_connected', { kind })
+      }
       log('info', 'connectors', `probed${cwd ? ` ${cwd}` : ''}: ${connectors.length} server(s), ${connectors.filter((c) => c.status === 'connected').length} connected`, { workspace: rt.meta.id })
       return probe
     } finally {

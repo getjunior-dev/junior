@@ -12,6 +12,7 @@ import { deleteJob, draftJobOp, draftJobText, jobRecipeOp, jobSpecFrom, syncJobF
 import { startJobPreview } from '../jobs/preview.js'
 import { errText } from '../errors.js'
 import type { ScopedCtx } from './ctx.js'
+import { track } from '../telemetry.js'
 
 export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<boolean> {
   if (url.pathname === '/api/jobs') {
@@ -53,6 +54,7 @@ export async function jobRoutes({ req, url, json, rt }: ScopedCtx): Promise<bool
         // "Run once now" off: the first run waits for the next slot.
         await syncJobFiles(rt, { force: true, ...(p.runOnceNow === false ? { deferFirstRun: spec.id } : {}) })
         log('info', 'job', `created: ${p.title} (jobs/${name}.md)`, { tools: p.tools.map(grantLabel), schedule, workspace: rt.meta.id })
+        track('routine_created', { mode: spec.mode ?? 'scan' })
         // active on the next scheduler tick (never run → due immediately, unless runOnceNow was off)
       } else if (req.method === 'PUT') {
         const id = url.searchParams.get('id')

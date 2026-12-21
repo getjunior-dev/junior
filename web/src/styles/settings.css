@@ -269,3 +269,11 @@
   .voiceModel { flex-wrap: wrap; }
   .voiceActs { min-width: 0; }
 }
+
+/* Settings → Privacy: the install id and the local log of what was sent */
+.privacyId { font: 0.8462rem var(--mono); color: var(--body); }
+.privacyLog { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow: auto; border: 1px solid var(--hair-strong); border-radius: 8px; }
+.privacyLog li { display: grid; grid-template-columns: 170px 150px 1fr; gap: 12px; padding: 6px 12px; font: 0.8462rem var(--mono); color: var(--body); border-top: 1px solid var(--hair-strong); }
+.privacyLog li:first-child { border-top: 0; }
+.privacyEvent { color: var(--ink); }
+.privacyAt, .privacyProps { color: var(--body); opacity: 0.75; overflow-wrap: anywhere; }

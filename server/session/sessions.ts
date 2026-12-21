@@ -21,6 +21,8 @@ import { LiveSession } from './live-session.js'
 import { lineOf } from '../../core/junior/last-line.js'
 import { chatPermissionMode } from '../../core/actions/policy.js'
 import { extrasFor } from '../brief-run.js'
+import { providerOf } from '../../core/telemetry/events.js'
+import { track } from '../telemetry.js'
 
 export async function deleteSession(rt: WorkspaceRuntime, sessionId: string): Promise<void> {
   rt.live.get(sessionId)?.stop()
@@ -117,6 +119,10 @@ export async function createSession(
     ...(opts.channel ? { channel: opts.channel } : {}),
   })
   rt.rows.set(row.id, row)
+  if (opts.kind !== 'dm' && opts.kind !== 'brief') {
+    track('thread_started', { started_by: opts.jobId ? 'routine' : opts.startedBy ? 'junior' : 'user', provider: providerOf(opts.provider), model: model ?? undefined })
+    if (opts.ultracode) track('feature_used', { name: 'ultracode' })
+  }
   // spawn: false = a row only; the first message starts it (getOrRevive).
   if (opts.spawn !== false) rt.live.set(row.id, spawnLive(rt, row, 0, null, await extrasFor(rt, row)))
   return row

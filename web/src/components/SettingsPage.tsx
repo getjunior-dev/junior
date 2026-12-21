@@ -9,7 +9,7 @@
  * server; browser-scoped ones (Sessions · Shortcuts) write to localStorage.
  */
 import * as Tabs from '@radix-ui/react-tabs'
-import { type LucideProps, Zap, ShieldCheck, Settings2, Bot, Plug, Folder, Gauge, Sparkles, WandSparkles, BotMessageSquare, Users, Cable, Activity, ScrollText, Palette, SwatchBook, MessagesSquare, Keyboard, Info, RefreshCw, X, Globe, UserRound, Mic } from 'lucide-react'
+import { type LucideProps, Zap, ShieldCheck, Settings2, Bot, Plug, Folder, Gauge, Sparkles, WandSparkles, BotMessageSquare, Users, Cable, Activity, ScrollText, Palette, SwatchBook, MessagesSquare, Keyboard, Info, RefreshCw, X, Globe, UserRound, Mic, Lock } from 'lucide-react'
 import { type ComponentType, useState, useEffect, useCallback } from 'react'
 import type { Workspace } from '../../../shared/protocol.js'
 import { isTypingTarget, anyDialogOpen } from '../keys.js'
@@ -32,6 +32,7 @@ import { SourcesTab } from './settings/SourcesTab.js'
 import { WorkspaceTab } from './settings/WorkspaceTab.js'
 import { AccountTab } from './settings/AccountTab.js'
 import { VoiceTab } from './settings/VoiceTab.js'
+import { PrivacyTab } from './settings/PrivacyTab.js'
 
 const ICONS: Record<SettingsTab, ComponentType<LucideProps>> = {
   workspace: Settings2,
@@ -55,6 +56,7 @@ const ICONS: Record<SettingsTab, ComponentType<LucideProps>> = {
   sessions: MessagesSquare,
   shortcuts: Keyboard,
   voice: Mic,
+  privacy: Lock,
   account: UserRound,
   about: Info,
 }
@@ -217,6 +219,9 @@ export function SettingsPage({ workspace, tab, onOpenSystem }: Props) {
                   </Tabs.Content>
                   <Tabs.Content value="voice">
                     <VoiceTab />
+                  </Tabs.Content>
+                  <Tabs.Content value="privacy">
+                    <PrivacyTab />
                   </Tabs.Content>
                   <Tabs.Content value="shortcuts">
                     <ShortcutsTab />

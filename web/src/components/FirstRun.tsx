@@ -9,6 +9,7 @@
  */
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Tabs from '@radix-ui/react-tabs'
+import * as Switch from '@radix-ui/react-switch'
 import { ArrowRight, ChevronLeft } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import type { AccountField, JuniorDayResponse, JuniorSeen, ProjectSuggestionsResponse } from '../../../shared/protocol.js'
@@ -17,6 +18,8 @@ import { type FirstRunStep, markToured, pendingSteps, tourPending, useToured } f
 import { useOnboarded, useWorkspaces } from '../hooks.js'
 import { usePersona } from '../junior.js'
 import { Dots, wash } from '../ui/Dots.js'
+import { readTelemetry, reportOnboardingStep, setTelemetryOn } from '../telemetry.js'
+import type { TelemetryState } from '../../../shared/protocol.js'
 import { JuniorFace } from './JuniorFace.js'
 
 export const FIRST_RUN_STEPS: readonly FirstRunStep[] = [
@@ -34,6 +37,7 @@ export const FIRST_RUN_STEPS: readonly FirstRunStep[] = [
     render: ({ next, navigate }) => (
       <SetupStep
         onChat={() => {
+          reportOnboardingStep('done')
           void markToured()
           navigate('/junior/needs')
           next()
@@ -62,6 +66,11 @@ export function FirstRun({ onDone, navigate }: { onDone?: () => void; navigate: 
   useEffect(() => {
     if (account && hello && steps === null) setSteps(pendingSteps(FIRST_RUN_STEPS, { account, onboarded, toured }))
   }, [account, hello, onboarded, toured, steps])
+
+  const shownId = steps?.[at]?.id
+  useEffect(() => {
+    if (shownId === 'meet' || shownId === 'team' || shownId === 'setup') reportOnboardingStep(shownId)
+  }, [shownId])
 
   if (!account || !steps || at >= steps.length) return null
   const step = steps[at]
@@ -281,10 +290,40 @@ function SetupStep({ onChat }: { onChat: () => void }) {
           </li>
         ))}
       </ul>
+      <TourPrivacy />
       <button type="button" className="frGo frChat" onClick={onChat}>
         Continue in chat <ArrowRight size={14} aria-hidden />
       </button>
     </div>
+  )
+}
+
+/**
+ * The anonymous usage notice (TELEMETRY.md), with its switch right there.
+ * Hidden when this build can't send anyway (a checkout, no key, env off).
+ */
+function TourPrivacy() {
+  const [state, setState] = useState<TelemetryState | null>(null)
+  useEffect(() => {
+    void readTelemetry().then((r) => setState(r?.state ?? null))
+  }, [])
+  if (!state || (state.reason !== null && state.reason !== 'user')) return null
+  const toggle = async (on: boolean) => {
+    const r = await setTelemetryOn(on)
+    if (typeof r !== 'string') setState(r)
+  }
+  return (
+    <label className="frPrivacy">
+      <span>
+        Share anonymous usage counts, never your code or messages.{' '}
+        <a href={state.doc} target="_blank" rel="noreferrer">
+          What is sent
+        </a>
+      </span>
+      <Switch.Root className="uiSwitch" checked={state.enabled} onCheckedChange={(on) => void toggle(on)} aria-label="Share anonymous usage">
+        <Switch.Thumb className="uiSwitchThumb" />
+      </Switch.Root>
+    </label>
   )
 }
 

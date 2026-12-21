@@ -27,6 +27,7 @@ import { currentRules, startPlaybook } from './rules-ops.js'
 import { watchesOn } from './settings-ops.js'
 import { pumpTasks, stopTaskOp, tasksChanged } from './tasks/runner.js'
 import type { WorkspaceRuntime } from './workspace/runtime.js'
+import { track } from './telemetry.js'
 
 export type HandoffVerb = 'start' | 'pause' | 'resume' | 'not-now'
 export const isHandoffVerb = (v: unknown): v is HandoffVerb => v === 'start' || v === 'pause' || v === 'resume' || v === 'not-now'
@@ -63,6 +64,8 @@ async function playbookFor(rt: WorkspaceRuntime, item: WorkItem, picked: unknown
 export async function handOffOp(rt: WorkspaceRuntime, raw: unknown): Promise<WorkItem> {
   const item = await itemOf(rt, raw)
   const note = handoffNote((raw as { note?: unknown })?.note)
+  const reason = reasonOf(item)
+  track('handoff', { kind: reason === 'your-pr' ? 'my_pr' : reason === 'review-requested' ? 'review' : 'other' })
   if (watched(item)) {
     await rt.store.items.setFields(item.id, { handoff: 'on', notNow: null, notNowReason: null })
     const what = reasonOf(item) === 'your-pr' ? 'babysit it' : 'do a first pass'

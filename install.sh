@@ -406,6 +406,12 @@ main() {
   # Before opening the app: the agent brings the daemon up on the new version,
   # and the app then attaches to it instead of starting the old one again.
   keep_running "$dest"
+  # Anonymous usage (TELEMETRY.md): the daemon runs under launchd and never
+  # sees this shell's env, so an opt-out here is written to its setting.
+  if [ "${JUNIOR_TELEMETRY:-}" = 0 ] || { [ -n "${DO_NOT_TRACK:-}" ] && [ "${DO_NOT_TRACK}" != 0 ]; }; then
+    "$dest/Contents/Resources/node/bin/node" "$dest/Contents/Resources/junior/dist/server/cli.js" telemetry off >/dev/null 2>&1 \
+      && ok "anonymous usage off ${DIM}(JUNIOR_TELEMETRY=0 / DO_NOT_TRACK)${RESET}"
+  fi
 
   if [ "${JUNIOR_NO_OPEN:-}" != 1 ]; then
     open "$dest"
@@ -427,6 +433,9 @@ main() {
 
   ${DIM}junior status${RESET}     what's running, and which build
   ${DIM}junior uninstall${RESET}  stop it starting at login — no hard feelings
+
+  Junior sends anonymous usage counts, never your code or messages.
+  ${DIM}junior telemetry off${RESET} turns it off. What is sent: ${DIM}TELEMETRY.md${RESET}
 
   One thing we can't bundle: Claude Code, logged in → ${DIM}https://claude.com/claude-code${RESET}
   To update, run the same curl line. An auto-updater is on the roadmap,

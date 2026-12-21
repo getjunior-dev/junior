@@ -1,4 +1,6 @@
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
+import { durationBucket, providerOf } from '../../core/telemetry/events.js'
+import { markActive, track } from '../telemetry.js'
 import { reportThreadBlocked, reportThreadTurn } from './thread-report.js'
 import { setThreadBlocked, threadTurnStarts } from './task-ops.js'
 import { dmTurnEnded, threadUserMessage } from './thread-wake.js'
@@ -351,6 +353,7 @@ export class LiveSession {
           if (!this.turnHeld) {
             const turnStart = this.rt.openTurns.get(this.row.id)?.startedAt
             if (turnStart != null) void noteBrowserTurn(this.rt, this.row, turnStart, ev.record)
+            if (turnStart != null && this.row.kind !== 'brief') track('turn_finished', { outcome: 'done', duration: durationBucket(Date.now() - turnStart), provider: providerOf(this.row.provider) })
             void this.endTurn()
           }
           void this.rt.store.sessions.touch(this.row.id)
@@ -394,6 +397,7 @@ export class LiveSession {
       this.setStatus('idle')
     } catch (err) {
       this.emit({ kind: 'error', message: String(err) }, true)
+      if (this.row.kind !== 'brief') track('turn_finished', { outcome: 'error', provider: providerOf(this.row.provider) })
       // Kept on the row, so the task still reads Blocked after a restart, with the reason.
       void setThreadBlocked(this.rt, this.row, `Stopped on an error: ${String(err)}`).catch(() => {})
       this.setStatus('error')
@@ -516,6 +520,13 @@ export class LiveSession {
     // Mentions are resolved now, against this session's folder, so the event
     // log records what the model was actually given (and why a file wasn't).
     const attached = mentions?.length ? await resolveMentions(this.rt, this.row.cwd, mentions) : null
+    // The user's own message (not another chat's, a report or a routine's): counted, never read.
+    if (!opts.from && !opts.fromSession && !opts.report && !opts.job) {
+      const r = this.row
+      track('message_sent', { where: opts.via === 'mini' ? 'mini' : r.kind === 'dm' ? (r.channel ? 'channel' : 'dm') : r.startedBy ? 'thread' : 'chat' })
+      if (opts.via === 'mini') markActive('mini')
+      if (opts.via === 'mini') track('feature_used', { name: 'mini_chat' })
+    }
     // Before the agent can touch anything: the tree this turn starts from.
     await this.beginTurn()
     // The key this turn's file checkpoint is kept under, on the log so the transcript can offer a rewind to it.

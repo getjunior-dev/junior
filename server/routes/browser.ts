@@ -21,6 +21,7 @@ import { readJsonBody } from './http-util.js'
 import { errText } from '../errors.js'
 import { log } from '../log.js'
 import type { ScopedCtx } from './ctx.js'
+import { track } from '../telemetry.js'
 
 /**
  * The browser pane (.docs/browser.md): host status, evidence, the picker, the
@@ -207,6 +208,7 @@ export async function browserRoutes({ req, url, json, res, rt }: ScopedCtx): Pro
         }
         // the address bar drives the page the pane shows
         await browserHub.open(browserHub.activeKey(key), target, 'load', { byUser: true })
+        track('feature_used', { name: 'browser' })
         body = { ok: true, tab: await browserHub.tabInfo(key) }
       } else if (sub === '/page' && req.method === 'POST') {
         // the pane's page strip: switch to a page or close one
