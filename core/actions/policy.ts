@@ -17,7 +17,7 @@ import { scriptOf, splitCommand, unknownCommand, unwrap } from './bash.js'
 import { type BranchScope, destructiveCommand } from './commands.js'
 import type { SortedAction } from './sort.js'
 
-export { type BranchScope, isDefault } from './commands.js'
+export { type BranchScope, cdTargets, isDefault } from './commands.js'
 
 /**
  * The mode every chat runs at. Claude: local work and sends run, a

@@ -109,3 +109,37 @@ test('a force push to the checked-out branch is judged against where the shell s
   assert.ok(destructiveCommand('git push -f', { current: null, defaultBranch: null }))
   assert.ok(destructiveCommand('cd ../other && git push -f', { current: 'feat/x', defaultBranch: 'main' }))
 })
+
+test('a lease that names its branch names what the push rewrites', () => {
+  const unknown = { current: null, defaultBranch: 'main' }
+  // The four pushes that asked in a PR sweep, Dec 21 2026: each cds into a worktree on a feature branch.
+  for (const cmd of [
+    'cd /Users/me/nova-novus-4382-b && git push --force-with-lease=samarkundal/novus-4382-setup-start-one-installation:c51ede1ef0 origin HEAD 2>&1 | tail -2',
+    'cd /Users/me/.junior/worktrees/nova/px-512 && git push --force-with-lease=samarkundal/px-512-body-only-review-fallback:688be59c6a origin HEAD 2>&1 | tail -1',
+    'git push --force-with-lease=refs/heads/feat/x origin HEAD',
+  ]) assert.equal(destructiveCommand(cmd, unknown), null, cmd)
+  for (const cmd of [
+    'cd /x && git push --force-with-lease=main:abc origin HEAD',
+    'git push --force-with-lease=$B:abc origin HEAD',
+    'git push --force-with-lease=feat:abc --force origin HEAD',
+    'git push --force-with-lease=feat:abc origin +HEAD:main',
+    'git push --force-with-lease=refs/tags/v1 origin HEAD',
+  ]) assert.ok(destructiveCommand(cmd, unknown), cmd)
+})
+
+test('a cd the caller looked up is judged on that folder’s branch', () => {
+  const dirs = new Map([
+    ['/wt/feat', { current: 'feat/x', defaultBranch: 'main' }],
+    ['/repo', { current: 'main', defaultBranch: 'main' }],
+  ])
+  const s = { current: 'main', defaultBranch: 'main', dirs }
+  assert.equal(destructiveCommand('cd /wt/feat && git push --force-with-lease origin HEAD', s), null)
+  assert.ok(destructiveCommand('cd /repo && git push -f origin HEAD', s))
+  // A push before the cd runs where the session stands.
+  assert.ok(destructiveCommand('git push -f origin HEAD; cd /wt/feat', s))
+  assert.ok(destructiveCommand('cd /wt/feat && git push -f; cd /repo && git push -f', s))
+  // A cd nobody looked up, or one a loop or subshell can reorder: the branch is unknown.
+  assert.ok(destructiveCommand('cd /elsewhere && git push -f origin HEAD', { ...s, current: 'feat/y' }))
+  assert.ok(destructiveCommand('(cd /wt/feat) && git push -f origin HEAD', s))
+  assert.ok(destructiveCommand('for i in 1; do cd /wt/feat; git push -f; done', s))
+})

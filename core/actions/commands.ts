@@ -41,6 +41,8 @@ export type BranchScope = {
   current: string | null
   /** the repo's default branch, null when unknown (then main and master count as default) */
   defaultBranch: string | null
+  /** where a `cd` in the line lands, by its literal path (cdTargets), as the caller looked it up */
+  dirs?: ReadonlyMap<string, BranchScope>
 }
 
 export function isDefault(branch: string, s: BranchScope): boolean {
@@ -87,6 +89,17 @@ function pushDestroys(raw: CommandPart, part: CommandPart, s: BranchScope): stri
   if (rest.some((w) => w.startsWith(':') && w.length > 1)) return 'deletes a branch on the remote'
   const forced = rest.some((w) => w === '--force' || w.startsWith('--force-with-lease') || w.startsWith('+') || (FORCE_RE.test(w) && !w.startsWith('--')))
   if (!forced) return null
+  // `--force-with-lease=feat:abc` lets git force only feat; every other ref must fast-forward. Those leases name what it rewrites.
+  const leases = rest.filter((w) => w.startsWith('--force-with-lease='))
+  const only = rest.every((w) => !(w === '--force' || w === '--force-with-lease' || w.startsWith('+') || (FORCE_RE.test(w) && !w.startsWith('--'))))
+  if (only && leases.length) {
+    return leases.some((w) => {
+      const ref = leaseRef(w.slice('--force-with-lease='.length))
+      return !ref || isDefault(ref, s)
+    })
+      ? 'force-pushes the default branch'
+      : null
+  }
   // A force push rewrites history: free on your own branch, never on the default one, nor where we can't tell.
   // The checked-out branch counts only when git runs in the session's own folder.
   const prefix = raw.slice(0, raw.length - part.length)
@@ -98,6 +111,15 @@ function pushDestroys(raw: CommandPart, part: CommandPart, s: BranchScope): stri
     return !target || isDefault(target, s)
   })
   return rewritesDefault ? 'force-pushes the default branch' : null
+}
+
+/** The branch a lease names (`feat`, `refs/heads/feat`, `feat:abc`), or null when the shell decides it or it isn't a branch. */
+function leaseRef(value: string): string | null {
+  let ref = value.split(':')[0]
+  if (!ref || /[$`*?[\]{}]/.test(ref)) return null
+  if (ref.startsWith('refs/heads/')) ref = ref.slice('refs/heads/'.length)
+  else if (ref.startsWith('refs/')) return null
+  return ref || null
 }
 
 /** Why one simple command destroys work, or null. */
@@ -141,11 +163,42 @@ function destroys(raw: CommandPart, s: BranchScope): string | null {
  */
 export function destructiveCommand(cmd: string, scope: BranchScope = { current: null, defaultBranch: null }): string | null {
   const parts = splitCommand(cmd)
-  // A `cd` first: the checked-out branch we know is the wrong folder's.
-  const s = parts.some((p) => unwrap(p)[0] === 'cd' || unwrap(p)[0] === 'pushd') ? { ...scope, current: null } : scope
+  const moves = (p: CommandPart) => MOVES.has(unwrap(p)[0])
+  // A `cd`: the checked-out branch we know is the wrong folder's. Each command
+  // is judged in the folder the cds before it land in, when every cd was looked
+  // up and nothing (a loop, a subshell, a function) can run them out of order.
+  const followCds = parts.some(moves) && !NESTING_RE.test(cmd) && parts.every((p) => !moves(p) || scopeAt(p, scope))
+  let s = parts.some(moves) && !followCds ? { ...scope, current: null } : scope
   for (const part of parts) {
+    if (followCds && moves(part)) s = scopeAt(part, scope) ?? s
     const why = destroys(part, s)
     if (why) return why
   }
   return null
+}
+
+const MOVES = new Set(['cd', 'pushd', 'popd'])
+/** Loops, subshells, groups and functions: a cd in them doesn't land in line order. */
+const NESTING_RE = /[(){}]|\b(do|done|then|fi)\b/
+
+/** The folder a `cd`/`pushd` names, when it is a literal absolute or `~/` path. */
+function cdTarget(part: CommandPart): string | null {
+  const w = unwrap(part)
+  if (w[0] !== 'cd' && w[0] !== 'pushd') return null
+  const args = w.slice(1).filter((t) => !REDIRECT_WORD.test(t))
+  if (args.length !== 1) return null
+  const dir = args[0]
+  return /^(\/|~\/)/.test(dir) && !/[$`*?[\]{}]/.test(dir) ? dir : null
+}
+const REDIRECT_WORD = /^[0-9]*[<>]/
+
+/** What the caller looked up for this cd, or null. */
+function scopeAt(part: CommandPart, scope: BranchScope): BranchScope | null {
+  const dir = cdTarget(part)
+  return dir ? (scope.dirs?.get(dir) ?? null) : null
+}
+
+/** The literal folders the line's cds land in, for the caller to look up their branches (BranchScope.dirs). */
+export function cdTargets(cmd: string): string[] {
+  return [...new Set(splitCommand(cmd).map(cdTarget).filter((d): d is string => d !== null))]
 }

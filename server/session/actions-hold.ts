@@ -4,7 +4,7 @@ import { type RoleFence, roleFenceDecision } from '../../core/sessions/role-fenc
 import type { ToolVeto, VetoDecision } from '../providers/types.js'
 import { log } from '../log.js'
 import { type ActionMove, canonJson, heldEntry, heldRecord, holdable, isArgsObject, move, queuedMessage, sendDelay } from '../../core/actions/queue.js'
-import { type BranchScope, needsBranch, selfApproval, shellVerdict } from '../../core/actions/policy.js'
+import { type BranchScope, cdTargets, needsBranch, selfApproval, shellVerdict } from '../../core/actions/policy.js'
 import { currentBranch } from '../git.js'
 import { defaultBranch } from '../worktrees.js'
 import { taskRunVerdict } from '../../core/babysit/policy.js'
@@ -50,6 +50,15 @@ const holdsActions = (rt: WorkspaceRuntime, row: StoredSession): boolean =>
 async function branchScope(cwd: string): Promise<BranchScope> {
   const [current, def] = await Promise.all([currentBranch(cwd), defaultBranch(cwd).catch(() => null)])
   return { current, defaultBranch: def }
+}
+
+/** The session folder's scope, plus each folder the command cds into: `cd <worktree> && git push -f` is judged on that worktree's branch. */
+async function commandScope(cwd: string, command: string): Promise<BranchScope> {
+  const dirs = cdTargets(command)
+  const [here, ...there] = await Promise.all([branchScope(cwd), ...dirs.map((d) => branchScope(d.startsWith('~/') ? path.join(os.homedir(), d.slice(2)) : d))])
+  // A folder that isn't a checkout has no branch: leave it out, and the cd counts as unknown.
+  const known = dirs.flatMap((d, i) => (there[i].current ? [[d, there[i]] as const] : []))
+  return known.length ? { ...here, dirs: new Map(known) } : here
 }
 
 /**
@@ -132,7 +141,7 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
     const command = String(args.command ?? '')
     let v: ReturnType<typeof shellVerdict>
     try {
-      const scope = needsBranch(command) ? await branchScope(row.cwd) : { current: null, defaultBranch: null }
+      const scope = needsBranch(command) ? await commandScope(row.cwd, command) : { current: null, defaultBranch: null }
       v = shellVerdict(command, scope, (part) => sort('Bash', { command: part }))
     } catch (err) {
       log('warn', 'actions', `could not judge a command against the policy, asking: ${errText(err)}`, { session: row.id, workspace: rt.meta.id })
@@ -151,7 +160,10 @@ export async function holdIfAction(rt: WorkspaceRuntime, row: StoredSession, too
       }
     }
     const why = v.verdict === 'destroys' ? `This command ${v.why}` : 'Only the shell knows what this command runs'
-    if (watched) return { allow: false, ask: true, reason: `${why}, so it needs your OK.` }
+    if (watched) {
+      log('info', 'actions', `asked the user: ${why}`, { session: row.id, workspace: rt.meta.id })
+      return { allow: false, ask: true, reason: `${why}, so it needs your OK.` }
+    }
     // A job's shell is fenced to reads, and a held command needs the folder it ran in: refuse it.
     if (row.kind === 'job-run') return { allow: false, reason: `${why}. A routine run can't wait for the user's OK: report it instead.` }
     waits = { why, sorted: unsortedAction(toolName, args) }
