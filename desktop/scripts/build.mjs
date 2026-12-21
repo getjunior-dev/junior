@@ -316,7 +316,7 @@ const app = path.join(outDir, 'Junior.app')
   })
   if (!existsSync(app)) die(`electron-builder did not produce ${rel(app)}`)
   // extraResources is filtered, so check the runtime actually made it in.
-  for (const p of ['node/bin/node', 'junior/dist/server/cli.js', 'junior/node_modules/node-pty/package.json', 'junior/node_modules/@anthropic-ai/claude-agent-sdk/package.json']) {
+  for (const p of ['app-update.yml', 'node/bin/node', 'junior/dist/server/cli.js', 'junior/node_modules/node-pty/package.json', 'junior/node_modules/@anthropic-ai/claude-agent-sdk/package.json']) {
     if (!existsSync(path.join(app, 'Contents/Resources', p))) die(`Resources/${p} is missing from the app`)
   }
 }
