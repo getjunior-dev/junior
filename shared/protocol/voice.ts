@@ -24,4 +24,5 @@ export type VoiceStatus = {
 
 export type VoiceResponse = { ok: true; status: VoiceStatus } | { ok: false; error: string }
 
-export type VoiceTranscribeResponse = { ok: true; text: string; ms: number } | { ok: false; error: string }
+/** `skipped`: a live guess the daemon had no time for (it was busy with another pass). */
+export type VoiceTranscribeResponse = { ok: true; text: string; ms: number; skipped?: boolean } | { ok: false; error: string }

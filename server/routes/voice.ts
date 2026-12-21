@@ -20,7 +20,8 @@ import { readJsonBody } from './http-util.js'
  *   POST /api/voice/cancel          stop a download
  *   POST /api/voice/remove {model}  delete a downloaded model
  *   POST /api/voice/warm            load the engine ahead of a recording
- *   POST /api/voice/transcribe      raw 16 kHz mono s16le PCM → text
+ *   POST /api/voice/transcribe      raw 16 kHz mono s16le PCM → text; ?partial=1 for a live guess
+ *                                   (skipped while busy), x-voice-context: the text before it
  *
  * Changing the setup is local only (it downloads hundreds of MB to this Mac);
  * a paired phone can record and transcribe.
@@ -46,7 +47,9 @@ export async function voiceRoutes({ req, url, json, rt, access }: ScopedCtx): Pr
       if (pcm.length < 3200) body = { ok: true, text: '', ms: 0 } // under 0.1 s: nothing said
       else {
         const hint = await hintFor(rt).catch(() => '')
-        body = { ok: true, ...(await transcribe(pcm.length % 2 ? pcm.subarray(0, pcm.length - 1) : pcm, hint)) }
+        const context = decodeURIComponent(String(req.headers['x-voice-context'] ?? '')).slice(-300)
+        const partial = url.searchParams.get('partial') === '1'
+        body = { ok: true, ...(await transcribe(pcm.length % 2 ? pcm.subarray(0, pcm.length - 1) : pcm, hint, { partial, context })) }
       }
     } catch (err) {
       log('warn', 'voice', 'transcribe failed', { err: errText(err) })

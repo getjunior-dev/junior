@@ -13,7 +13,8 @@ import {
 } from '../../../shared/protocol.js'
 import { useAttachments } from '../attachments.js'
 import { insertDictation } from '../../../core/voice/models.js'
-import { VoiceButton } from './VoiceButton.js'
+import { VoiceButton, type Dictation } from './VoiceButton.js'
+import { VoiceMirror, type LiveRange } from './VoiceMirror.js'
 import { activeCommand, insertCommand, REMEMBER_VERB, useCommandSearch, useCommands, type CommandHit } from '../commands.js'
 import { openContextFile } from '../checkouts.js'
 import { rememberArg, rememberLine, type RememberScope } from '../../../shared/remember.js'
@@ -322,19 +323,55 @@ export function PromptBox({
     [text, onTextChange],
   )
 
-  // Voice typing: what you said lands at the caret, not sent (VoiceButton).
-  const dictate = useCallback(
-    (said: string) => {
-      const el = box.current
-      const next = insertDictation(text, el?.selectionStart ?? text.length, said)
-      onTextChange(next.text)
-      requestAnimationFrame(() => {
-        el?.setSelectionRange(next.caret, next.caret)
-        setCaret(next.caret)
-      })
-    },
-    [text, onTextChange],
-  )
+  // Voice typing (VoiceButton): words go in at the caret while you talk, the guess drawn grey
+  // by VoiceMirror; the box is read-only until you stop. Nothing is sent.
+  const [live, setLive] = useState<LiveRange | null>(null)
+  const dictAnchor = useRef<{ before: string; after: string } | null>(null)
+  const textNow = useRef(text)
+  textNow.current = text
+  const setTextNow = useRef(onTextChange)
+  setTextNow.current = onTextChange
+  const dictation = useMemo<Dictation>(() => {
+    const place = (final: string, guess: string) => {
+      const a = dictAnchor.current
+      if (!a) return null
+      const said = [final, guess].filter(Boolean).join(' ')
+      if (!said) return { text: a.before + a.after, caret: a.before.length, start: a.before.length, said }
+      const n = insertDictation(a.before + a.after, a.before.length, said)
+      return { ...n, start: n.caret - said.length, said }
+    }
+    return {
+      begin() {
+        const t = textNow.current
+        const at = box.current?.selectionStart ?? t.length
+        dictAnchor.current = { before: t.slice(0, at), after: t.slice(at) }
+        setLive({ start: at, settled: at, end: at })
+      },
+      update(final, guess) {
+        const n = place(final, guess)
+        if (!n) return
+        setTextNow.current(n.text)
+        setLive({ start: n.start, settled: n.start + (guess ? final.length + (final ? 1 : 0) : n.said.length), end: n.start + n.said.length })
+      },
+      end(final) {
+        const n = place(final, '')
+        dictAnchor.current = null
+        setLive(null)
+        if (!n) return
+        setTextNow.current(n.text)
+        requestAnimationFrame(() => {
+          box.current?.setSelectionRange(n.caret, n.caret)
+          setCaret(n.caret)
+        })
+      },
+      cancel() {
+        const a = dictAnchor.current
+        dictAnchor.current = null
+        setLive(null)
+        if (a) setTextNow.current(a.before + a.after)
+      },
+    }
+  }, [])
 
   // the box
   const autosize = useCallback(() => {
@@ -356,7 +393,8 @@ export function PromptBox({
   }, [focusKey])
 
   function submit() {
-    if (busy) return
+    // Mid voice typing the box holds half a sentence: stop first (⌥Space), then send.
+    if (busy || live) return
     if (remember) {
       const arg = rememberArg(text)
       if (arg !== null) {
@@ -443,9 +481,12 @@ export function PromptBox({
           >
             <div className="boxWrap">
               <CommandPill text={text} commands={pillCommands} boxRef={box} />
+              {live && <VoiceMirror boxRef={box} text={text} live={live} />}
               <textarea
                 id="box"
                 ref={box}
+                className={live ? 'dictating' : undefined}
+                readOnly={!!live}
                 autoFocus
                 rows={1}
                 value={text}
@@ -586,7 +627,7 @@ export function PromptBox({
               onChange={onFastModeChange}
             />
           )}
-          <VoiceButton boxRef={box} onText={dictate} />
+          <VoiceButton boxRef={box} dictation={dictation} />
           {running && onInterrupt && (
             <button id="stopBtn" onClick={onInterrupt} title="Interrupt the current turn" aria-label="Stop">
               <Square size={11} aria-hidden="true" />
@@ -595,7 +636,7 @@ export function PromptBox({
           <button
             id="sendBtn"
             onClick={submit}
-            disabled={busy || !canSend}
+            disabled={busy || !canSend || !!live}
             title={busy ? 'Starting…' : attach.uploading ? 'Uploading…' : sendTitle}
             aria-busy={busy || undefined}
             className={busy ? 'busy' : faceOn ? 'face' : undefined}

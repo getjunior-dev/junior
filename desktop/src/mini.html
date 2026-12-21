@@ -95,7 +95,14 @@
   textarea::placeholder { color: var(--stone); }
   /* Voice typing: the mic beside the line. Listening glows Junior's sky, its ring following your voice. */
   .line { display: flex; align-items: flex-start; gap: 8px; }
-  .line textarea { flex: 1; min-width: 0; }
+  .line textarea { flex: 1; min-width: 0; position: relative; }
+  /* Live text: the box goes clear and the mirror under it draws its words, the guess grey. */
+  .line { position: relative; }
+  #mirror { display: none; position: absolute; left: 0; top: 0; right: 34px; z-index: 1; pointer-events: none; overflow: hidden;
+    white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); font: 400 16px/1.45 var(--sans); max-height: 116px; }
+  #mirror.on { display: block; }
+  #mirror .guess { color: var(--ash); }
+  textarea.dictating { color: transparent; }
   #mic { flex: none; width: 26px; height: 26px; margin-top: -1px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 8px;
     background: transparent; color: var(--ash); cursor: pointer; transition: background 0.12s, color 0.12s, box-shadow 0.08s; }
   #mic.on { display: inline-flex; }
@@ -138,6 +145,7 @@
   <div class="feed" id="feed" role="log" aria-live="polite"></div>
   <form id="form" autocomplete="off">
     <div class="line">
+      <div id="mirror" aria-hidden="true"></div>
       <textarea id="box" rows="1" maxlength="2000" spellcheck="true" placeholder="Message Junior…" aria-label="Message Junior"></textarea>
       <button id="mic" type="button" aria-label="Voice typing" title="Voice typing (⌥Space)"></button>
     </div>
@@ -360,18 +368,277 @@
     } else addRow('status', text, { turn })
   }
 
+  // <live-dictation>
+  // A copy of core/voice/live.ts and core/voice/models.ts toPcm16, compiled to plain JS: this
+  // sandboxed page can't import modules. test/voice-live.test.ts runs both through the same
+  // scenarios, so change both together.
+  /** Float samples at `rate` → 16 kHz mono s16le, averaging each output sample's window. */
+  function toPcm16(chunks, rate) {
+      const total = chunks.reduce((n, c) => n + c.length, 0);
+      const all = new Float32Array(total);
+      let o = 0;
+      for (const c of chunks) {
+          all.set(c, o);
+          o += c.length;
+      }
+      const ratio = rate / 16000;
+      const n = Math.floor(total / ratio);
+      const out = new Int16Array(n);
+      for (let i = 0; i < n; i++) {
+          const a = Math.floor(i * ratio);
+          const b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+          let sum = 0;
+          for (let j = a; j < b && j < total; j++)
+              sum += all[j];
+          const s = Math.max(-1, Math.min(1, sum / (b - a)));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out.buffer;
+  }
+  /** Tuning, in seconds unless named otherwise. */
+  const LIVE = {
+      /** A guess at most this often. */
+      guessEvery: 0.9,
+      /** A phrase needs this much audio before its first guess. */
+      minGuess: 0.5,
+      /** Quiet this long after speech cuts the phrase. */
+      pause: 0.6,
+      /** A phrase with speech this short is a cough, not words: no final pass for it alone. */
+      minSpeech: 0.25,
+      /** No pause in this long: cut anyway, so passes stay short. */
+      maxPhrase: 20,
+      /** Leading silence kept before speech starts. */
+      lead: 0.3,
+      /** Speech: louder than this many times the noise floor, and than `minLevel`. */
+      overFloor: 2.5,
+      minLevel: 0.012,
+  };
+  /** Splits the stream into phrases at pauses. Positions are sample indexes. */
+  class Segmenter {
+      rate;
+      start = 0;
+      pos = 0;
+      speech = 0;
+      quiet = 0;
+      floor = LIVE.minLevel / LIVE.overFloor;
+      constructor(rate) {
+          this.rate = rate;
+      }
+      isSpeech(rms) {
+          return rms > Math.max(LIVE.minLevel, this.floor * LIVE.overFloor);
+      }
+      /** One frame of `n` samples at loudness `rms`. Returns where to cut the phrase, if here. */
+      push(rms, n) {
+          const loud = this.isSpeech(rms);
+          // The floor follows quiet frames down at once and drifts up slowly, so a fan or a room is learned.
+          this.floor = rms < this.floor ? rms : this.floor + (rms - this.floor) * 0.02 * (loud ? 0.1 : 1);
+          this.pos += n;
+          if (loud) {
+              this.speech += n;
+              this.quiet = 0;
+          }
+          else
+              this.quiet += n;
+          const r = this.rate;
+          if (!this.speech) {
+              // Nothing said yet: keep only a little leading silence, so the guesses stay short.
+              if (this.pos - this.start > LIVE.lead * r * 2)
+                  this.start = this.pos - Math.floor(LIVE.lead * r);
+              return null;
+          }
+          const len = this.pos - this.start;
+          if (this.quiet >= LIVE.pause * r || len >= LIVE.maxPhrase * r) {
+              const cut = this.pos - Math.floor(Math.min(this.quiet, LIVE.pause * r) / 2);
+              const said = this.speech >= LIVE.minSpeech * r;
+              this.start = cut;
+              this.speech = 0;
+              this.quiet = this.pos - cut;
+              return said ? cut : null;
+          }
+          return null;
+      }
+  }
+  class LiveDictation {
+      deps;
+      frames = [];
+      /** The sample index of frames[0]. */
+      base = 0;
+      seg;
+      phrases = [];
+      nextId = 1;
+      cur;
+      /** Where the current phrase starts (samples), for its guesses. */
+      curStart = 0;
+      sinceGuess = 0;
+      guessing = false;
+      finals = Promise.resolve();
+      pendingFinals = 0;
+      done = false;
+      constructor(deps) {
+          this.deps = deps;
+          this.seg = new Segmenter(deps.rate);
+          this.cur = this.phrase();
+      }
+      phrase() {
+          const p = { id: this.nextId++, final: null, guess: '' };
+          this.phrases.push(p);
+          return p;
+      }
+      /** One mic frame. */
+      push(frame) {
+          if (this.done)
+              return;
+          this.frames.push(frame);
+          let sum = 0;
+          for (let i = 0; i < frame.length; i++)
+              sum += frame[i] * frame[i];
+          const cut = this.seg.push(Math.sqrt(sum / Math.max(1, frame.length)), frame.length);
+          this.sinceGuess += frame.length;
+          if (cut !== null)
+              this.settle(cut);
+          else if (!this.seg.speech) {
+              // Silence before the phrase's first word: start it where the segmenter does.
+              this.curStart = this.seg.start;
+              this.trim(this.curStart);
+              // A cough the segmenter let go: its guess goes too.
+              if (this.cur.guess) {
+                  this.cur.guess = '';
+                  this.emit();
+              }
+          }
+      }
+      /** Called a few times a second: maybe send a guess for the phrase you're in. */
+      tick() {
+          const r = this.deps.rate;
+          if (this.done || this.guessing || this.pendingFinals > 0)
+              return;
+          if (!this.seg.speech || this.sinceGuess < LIVE.guessEvery * r)
+              return;
+          if (this.seg.pos - this.curStart < LIVE.minGuess * r)
+              return;
+          const p = this.cur;
+          this.guessing = true;
+          this.sinceGuess = 0;
+          const pcm = toPcm16([this.slice(this.curStart, this.seg.pos)], r);
+          this.deps
+              .transcribe(pcm, { partial: true, context: this.context() })
+              .then((res) => {
+              if (res.skipped || p.final !== null)
+                  return;
+              p.guess = res.text;
+              this.emit();
+          })
+              .catch(() => {
+              // a guess that fails is just a missed guess
+          })
+              .finally(() => {
+              this.guessing = false;
+          });
+      }
+      /** Stop: the last phrase goes final. Resolves with everything you said. */
+      async finish() {
+          if (!this.done) {
+              this.done = true;
+              if (this.seg.speech >= LIVE.minSpeech * this.deps.rate)
+                  this.settle(this.seg.pos);
+              else if (!this.cur.final)
+                  this.cur.final = '';
+          }
+          await this.finals;
+          this.emit();
+          return this.finalText();
+      }
+      settle(cut) {
+          const p = this.cur;
+          const pcm = toPcm16([this.slice(this.curStart, cut)], this.deps.rate);
+          this.curStart = cut;
+          this.cur = this.phrase();
+          this.trim(cut);
+          this.sinceGuess = 0;
+          this.pendingFinals++;
+          this.finals = this.finals.then(async () => {
+              try {
+                  const res = await this.deps.transcribe(pcm, { partial: false, context: this.context() });
+                  p.final = res.text;
+              }
+              catch (err) {
+                  p.final = p.guess;
+                  this.deps.onError(err.message);
+              }
+              finally {
+                  this.pendingFinals--;
+                  this.emit();
+              }
+          });
+          this.emit();
+      }
+      /** The settled text before the phrases still waiting: Whisper's context for the next pass. */
+      context() {
+          return this.finalText().slice(-200);
+      }
+      finalText() {
+          const out = [];
+          for (const p of this.phrases) {
+              if (p.final === null)
+                  break;
+              if (p.final)
+                  out.push(p.final);
+          }
+          return out.join(' ');
+      }
+      emit() {
+          const guess = [];
+          let settled = true;
+          for (const p of this.phrases) {
+              if (settled && p.final !== null)
+                  continue;
+              settled = false;
+              const t = p.final ?? p.guess;
+              if (t)
+                  guess.push(t);
+          }
+          this.deps.onUpdate(this.finalText(), guess.join(' '));
+      }
+      /** Samples [from, to), from the frames still held. */
+      slice(from, to) {
+          const out = new Float32Array(Math.max(0, to - from));
+          let at = this.base;
+          for (const f of this.frames) {
+              const a = Math.max(from, at);
+              const b = Math.min(to, at + f.length);
+              if (b > a)
+                  out.set(f.subarray(a - at, b - at), a - from);
+              at += f.length;
+              if (at >= to)
+                  break;
+          }
+          return out;
+      }
+      /** Drop frames wholly before `upTo`: they're settled or silence. */
+      trim(upTo) {
+          while (this.frames.length && this.base + this.frames[0].length <= upTo) {
+              this.base += this.frames[0].length;
+              this.frames.shift();
+          }
+      }
+  }
+
+  // </live-dictation>
+
   // ---- voice typing (.docs/voice-typing.md)
-  // The page records raw samples, downsamples to 16 kHz mono s16 PCM (a copy of
-  // core/voice/models.ts toPcm16) and the daemon's whisper.cpp hears it. The words
-  // land in the box, not sent: Enter sends, as ever.
+  // Live text, like the app's prompt box: the page records, LiveDictation (the copy above)
+  // cuts phrases at pauses and sends guesses and finals through the main process to the
+  // daemon's whisper.cpp. Words show as you talk, the guess grey (#mirror, under a clear
+  // box); nothing is sent: Enter sends, as ever.
 
   const MIC_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>'
   const STOP_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/></svg>'
   const SPIN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>'
-  const RATE = 16000
   const MAX_SECONDS = 180
-  const voice = { ready: false, setup: false, phase: 'idle', rec: null }
+  const MIC_DENIED = 'Junior can’t use the microphone. Allow it in System Settings → Privacy & Security → Microphone.'
+  const voice = { ready: false, setup: false, phase: 'idle', rec: null, anchor: null }
   const mic = $('mic')
+  const mirror = $('mirror')
   let micIcon = ''
 
   function paintMic() {
@@ -390,36 +657,48 @@
     render()
   }
 
-  function toPcm16(chunks, rate) {
-    let total = 0
-    for (const c of chunks) total += c.length
-    const all = new Float32Array(total)
-    let o = 0
-    for (const c of chunks) { all.set(c, o); o += c.length }
-    const ratio = rate / RATE
-    const n = Math.floor(total / ratio)
-    const out = new Int16Array(n)
-    for (let i = 0; i < n; i++) {
-      const a = Math.floor(i * ratio)
-      const b = Math.max(a + 1, Math.floor((i + 1) * ratio))
-      let sum = 0
-      for (let j = a; j < b && j < total; j++) sum += all[j]
-      const v = Math.max(-1, Math.min(1, sum / (b - a)))
-      out[i] = v < 0 ? v * 0x8000 : v * 0x7fff
-    }
-    return out.buffer
+  /** The box with what you said so far at the caret: settled words, then the grey guess. */
+  function showSaid(final, guess) {
+    const a = voice.anchor
+    if (!a) return
+    const said = [final, guess].filter(Boolean).join(' ')
+    const lead = said && a.before && !/\s$/.test(a.before) ? ' ' : ''
+    const trail = said && a.after && !/^\s/.test(a.after) ? ' ' : ''
+    const head = a.before + lead
+    const settled = guess ? final + (final ? ' ' : '') : said
+    box.value = head + said + trail + a.after
+    fitBox()
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight
+    mirror.innerHTML = `${esc(head + settled)}<span class="guess">${esc(said.slice(settled.length))}</span>${esc(trail + a.after)}\u200b`
+    mirror.style.height = `${box.offsetHeight}px`
+    mirror.scrollTop = box.scrollTop
+    return head.length + said.length
+  }
+
+  function dictating(on) {
+    box.classList.toggle('dictating', on)
+    box.readOnly = on
+    mirror.classList.toggle('on', on)
+    if (!on) mirror.textContent = ''
   }
 
   function endRec() {
     const r = voice.rec
     voice.rec = null
     if (!r) return null
+    clearInterval(r.ticker)
     r.proc.disconnect()
     r.src.disconnect()
     for (const t of r.stream.getTracks()) t.stop()
     void r.ctx.close()
     mic.style.removeProperty('--level')
     return r
+  }
+
+  async function transcribe(pcm, o) {
+    const res = await api.transcribe(pcm, o)
+    if (!res || !res.ok) throw new Error((res && res.error) || 'Junior isn’t answering.')
+    return { text: res.text, skipped: res.skipped }
   }
 
   async function startVoice() {
@@ -432,33 +711,41 @@
     voice.phase = 'starting'
     render()
     try {
-      if (!(await api.mic())) throw new Error('Junior can’t use the microphone. Allow it in System Settings → Privacy & Security → Microphone.')
+      if (!(await api.mic())) throw new Error(MIC_DENIED)
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
       void api.warm()
       const ctx = new AudioContext()
       const src = ctx.createMediaStreamSource(stream)
       const proc = ctx.createScriptProcessor(4096, 1, 1)
-      const rec = { stream, ctx, src, proc, chunks: [], samples: 0, rate: ctx.sampleRate }
+      const live = new LiveDictation({
+        rate: ctx.sampleRate,
+        transcribe,
+        onUpdate: (f, g) => showSaid(f, g),
+        onError: (m) => { error = m; render() },
+      })
+      const rec = { stream, ctx, src, proc, live, samples: 0, ticker: setInterval(() => live.tick(), 250) }
       proc.onaudioprocess = (e) => {
         if (voice.rec !== rec) return
-        const d = e.inputBuffer.getChannelData(0)
-        rec.chunks.push(new Float32Array(d))
+        const d = new Float32Array(e.inputBuffer.getChannelData(0))
+        live.push(d)
         rec.samples += d.length
         let sum = 0
         for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]
         mic.style.setProperty('--level', Math.min(1, Math.sqrt(sum / (d.length / 4)) * 6).toFixed(2))
-        if (rec.samples / rec.rate >= MAX_SECONDS) void stopVoice()
+        if (rec.samples / ctx.sampleRate >= MAX_SECONDS) void stopVoice()
       }
       src.connect(proc)
       proc.connect(ctx.destination)
+      const at = box.selectionStart ?? box.value.length
+      voice.anchor = { before: box.value.slice(0, at), after: box.value.slice(at) }
       voice.rec = rec
       voice.phase = 'listening'
+      dictating(true)
+      showSaid('', '')
     } catch (err) {
       endRec()
       voice.phase = 'idle'
-      error = err && err.name === 'NotAllowedError'
-        ? 'Junior can’t use the microphone. Allow it in System Settings → Privacy & Security → Microphone.'
-        : (err && err.message) || 'The microphone didn’t start.'
+      error = err && err.name === 'NotAllowedError' ? MIC_DENIED : (err && err.message) || 'The microphone didn’t start.'
     }
     render()
     box.focus()
@@ -469,31 +756,32 @@
     if (!r) return
     voice.phase = 'hearing'
     render()
-    const pcm = toPcm16(r.chunks, r.rate)
-    let res = { ok: true, text: '' }
-    if (pcm.byteLength >= RATE * 2 * 0.3) res = await api.transcribe(pcm)
-    voice.phase = 'idle'
-    if (!res.ok) error = res.error
-    else if (!res.text) error = 'Didn’t catch that. Try again a little closer to the mic.'
-    else {
-      // At the caret, spaced from its neighbours (core/voice/models.ts insertDictation).
-      const at = box.selectionStart ?? box.value.length
-      const before = box.value.slice(0, at)
-      const after = box.value.slice(at)
-      const lead = before && !/\s$/.test(before) ? ' ' : ''
-      const trail = after && !/^\s/.test(after) ? ' ' : ''
-      box.value = before + lead + res.text + trail + after
-      const caret = at + lead.length + res.text.length
-      box.setSelectionRange(caret, caret)
-      fitBox()
+    let text = ''
+    try {
+      text = await r.live.finish()
+    } catch (err) {
+      error = (err && err.message) || 'Junior isn’t answering.'
     }
+    const caret = showSaid(text, '')
+    voice.anchor = null
+    voice.phase = 'idle'
+    dictating(false)
+    if (!text && !error) error = 'Didn’t catch that. Try again a little closer to the mic.'
+    if (caret !== undefined) box.setSelectionRange(caret, caret)
     render()
     box.focus()
   }
 
   function cancelVoice() {
     endRec()
+    const a = voice.anchor
+    voice.anchor = null
+    if (a) {
+      box.value = a.before + a.after
+      fitBox()
+    }
     voice.phase = 'idle'
+    dictating(false)
     render()
   }
 
@@ -507,7 +795,8 @@
 
   async function deliver() {
     const text = box.value.trim()
-    if (!text || sending) return
+    // Mid voice typing the box holds half a sentence: stop first, then send.
+    if (!text || sending || voice.phase !== 'idle') return
     sending = true
     error = ''
     render()

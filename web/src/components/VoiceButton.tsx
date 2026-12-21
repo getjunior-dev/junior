@@ -8,22 +8,34 @@ type Phase = 'idle' | 'starting' | 'listening' | 'hearing'
 /** The shortcut that starts and stops a recording while the box has focus. */
 const isVoiceKey = (e: KeyboardEvent) => e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'Space'
 
+/** What the box does with live voice typing (PromptBox owns the text). */
+export type Dictation = {
+  /** Listening starts: remember where the caret is. */
+  begin: () => void
+  /** Live text while you talk: settled words, then the guess after them. */
+  update: (final: string, guess: string) => void
+  /** Done: everything you said, settled ('' = nothing). */
+  end: (final: string) => void
+  /** Thrown away: the box goes back to what it was. */
+  cancel: () => void
+}
+
 /**
  * The mic next to Send (.docs/voice-typing.md). Click (or ⌥Space in the box)
- * to talk, again to stop; the words land in the box at the caret, not sent,
- * so you can fix a word before Enter. Esc while listening throws it away.
- * Before voice typing is set up, the same button opens Settings → Voice.
+ * to talk, again to stop. Words show in the box while you talk, about a
+ * second behind, the guess in grey; they're never sent, so you can fix a
+ * word before Enter. Esc while listening throws it away. Before voice typing
+ * is set up, the same button opens Settings → Voice.
  */
-export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextAreaElement | null>; onText: (text: string) => void }) {
+export function VoiceButton({ boxRef, dictation }: { boxRef: RefObject<HTMLTextAreaElement | null>; dictation: Dictation }) {
   const voice = useVoice()
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState<string | null>(null)
   const rec = useRef<Recording | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const ready = !!voice?.ready
-  // The latest box text, not the one from when the recording started: you may type while it's heard.
-  const onTextRef = useRef(onText)
-  onTextRef.current = onText
+  const dict = useRef(dictation)
+  dict.current = dictation
 
   useEffect(() => {
     if (!error) return
@@ -32,7 +44,13 @@ export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextArea
   }, [error])
 
   // Release the mic if the box goes away mid-recording.
-  useEffect(() => () => rec.current?.cancel(), [])
+  useEffect(
+    () => () => {
+      if (rec.current) dict.current.cancel()
+      rec.current?.cancel()
+    },
+    [],
+  )
 
   const stop = useCallback(async () => {
     const r = rec.current
@@ -41,9 +59,10 @@ export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextArea
     setPhase('hearing')
     try {
       const text = await r.stop()
-      if (text) onTextRef.current(text)
-      else setError('Didn’t catch that. Try again a little closer to the mic.')
+      dict.current.end(text)
+      if (!text) setError('Didn’t catch that. Try again a little closer to the mic.')
     } catch (err) {
+      dict.current.cancel()
       setError((err as Error).message)
     } finally {
       setPhase('idle')
@@ -62,10 +81,13 @@ export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextArea
     setError(null)
     setPhase('starting')
     try {
-      rec.current = await startRecording(
-        (level) => btn.current?.style.setProperty('--level', level.toFixed(2)),
-        () => void stop(),
-      )
+      rec.current = await startRecording({
+        onLevel: (level) => btn.current?.style.setProperty('--level', level.toFixed(2)),
+        onUpdate: (final, guess) => dict.current.update(final, guess),
+        onLimit: () => void stop(),
+        onError: (m) => setError(m),
+      })
+      dict.current.begin()
       setPhase('listening')
     } catch (err) {
       setError((err as Error).message)
@@ -76,6 +98,7 @@ export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextArea
   const cancel = useCallback(() => {
     rec.current?.cancel()
     rec.current = null
+    dict.current.cancel()
     setPhase('idle')
     btn.current?.style.removeProperty('--level')
   }, [])
@@ -102,9 +125,9 @@ export function VoiceButton({ boxRef, onText }: { boxRef: RefObject<HTMLTextArea
 
   const title =
     phase === 'listening'
-      ? 'Stop and type what you said (⌥Space) · Esc to discard'
+      ? 'Done (⌥Space) · Esc to discard'
       : phase === 'hearing'
-        ? 'Turning it into text…'
+        ? 'Settling the last words…'
         : ready
           ? 'Voice typing (⌥Space)'
           : voice.download && !voice.download.error

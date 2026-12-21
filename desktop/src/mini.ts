@@ -189,10 +189,12 @@ export function startMini(d: MiniDeps) {
   // Voice typing (.docs/voice-typing.md): the page records, the daemon's whisper.cpp hears it.
   ipcMain.handle('mini:voice', () => voiceCall('GET', '/api/voice'))
   ipcMain.handle('mini:warm', () => voiceCall('POST', '/api/voice/warm'))
-  ipcMain.handle('mini:transcribe', (_e, pcm: unknown) => {
+  ipcMain.handle('mini:transcribe', (_e, pcm: unknown, raw: unknown) => {
     if (!(pcm instanceof ArrayBuffer) && !ArrayBuffer.isView(pcm)) return { ok: false, error: 'no audio' }
     const body = pcm instanceof ArrayBuffer ? new Uint8Array(pcm) : new Uint8Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer)
-    return voiceCall('POST', '/api/voice/transcribe', body, 120_000)
+    const o = (raw && typeof raw === 'object' ? raw : {}) as { partial?: unknown; context?: unknown }
+    const context = typeof o.context === 'string' ? o.context.slice(-300) : ''
+    return voiceCall('POST', `/api/voice/transcribe${o.partial === true ? '?partial=1' : ''}`, body, 120_000, context)
   })
   ipcMain.handle('mini:mic', async () => {
     if (!mac) return true
@@ -226,13 +228,16 @@ export function startMini(d: MiniDeps) {
 }
 
 /** One call to the daemon's voice routes, in the workspace the mini chat talks to. */
-async function voiceCall(method: 'GET' | 'POST', route: string, body?: Uint8Array<ArrayBuffer>, timeout = 8000): Promise<unknown> {
+async function voiceCall(method: 'GET' | 'POST', route: string, body?: Uint8Array<ArrayBuffer>, timeout = 8000, context = ''): Promise<unknown> {
   const ws = last.online?.type === 'online' ? last.online.workspace : ''
-  const url = `http://127.0.0.1:${PORT}${route}${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`
+  const url = new URL(route, `http://127.0.0.1:${PORT}`)
+  if (ws) url.searchParams.set('workspace', ws)
   try {
     const res = await fetch(url, {
       method,
-      ...(body ? { body, headers: { 'content-type': 'application/octet-stream' } } : {}),
+      ...(body
+        ? { body, headers: { 'content-type': 'application/octet-stream', ...(context ? { 'x-voice-context': encodeURIComponent(context) } : {}) } }
+        : {}),
       signal: AbortSignal.timeout(timeout),
     })
     return await res.json()

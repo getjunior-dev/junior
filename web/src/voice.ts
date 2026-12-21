@@ -11,7 +11,8 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { VoiceModelId, VoiceResponse, VoiceStatus, VoiceTranscribeResponse } from '../../shared/protocol.js'
-import { VOICE_MAX_SECONDS, VOICE_SAMPLE_RATE, toPcm16 } from '../../core/voice/models.js'
+import { VOICE_MAX_SECONDS } from '../../core/voice/models.js'
+import { LiveDictation, type LiveTranscribe } from '../../core/voice/live.js'
 
 let status: VoiceStatus | null = null
 let loading: Promise<void> | null = null
@@ -76,7 +77,7 @@ export const warmVoice = () => void fetch('/api/voice/warm', { method: 'POST' })
 // ---- recording
 
 export type Recording = {
-  /** Stop listening and get the text. Empty when nothing was said. */
+  /** Stop listening; resolves with everything you said, settled. Empty when nothing was. */
   stop: () => Promise<string>
   /** Stop listening and throw the audio away. */
   cancel: () => void
@@ -84,11 +85,36 @@ export type Recording = {
 
 export class MicError extends Error {}
 
-/**
- * Start listening. `onLevel` gets the loudness (0–1) a few times a second
- * for the button's ring; `onLimit` fires when the recording hits its cap.
- */
-export async function startRecording(onLevel?: (level: number) => void, onLimit?: () => void): Promise<Recording> {
+/** One pass through the daemon: a live guess or a settled phrase. */
+const transcribeLive: LiveTranscribe = async (pcm, { partial, context }) => {
+  let r: VoiceTranscribeResponse
+  try {
+    const res = await fetch(`/api/voice/transcribe${partial ? '?partial=1' : ''}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', ...(context ? { 'x-voice-context': encodeURIComponent(context) } : {}) },
+      body: pcm,
+    })
+    r = (await res.json()) as VoiceTranscribeResponse
+  } catch {
+    throw new Error('Junior’s server didn’t answer.')
+  }
+  if (!r.ok) throw new Error(r.error)
+  return { text: r.text, skipped: r.skipped }
+}
+
+export type RecordingHooks = {
+  /** Loudness 0–1, a few times a second, for the button's ring. */
+  onLevel?: (level: number) => void
+  /** Live text while you talk (core/voice/live.ts): the settled words and the guess after them. */
+  onUpdate?: (final: string, guess: string) => void
+  /** The recording hit its cap. */
+  onLimit?: () => void
+  /** A phrase failed to settle (its guess stands in). */
+  onError?: (message: string) => void
+}
+
+/** Start listening; words come through `onUpdate` while you talk. */
+export async function startRecording(hooks: RecordingHooks = {}): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) throw new MicError('This browser can’t use the microphone here.')
   let stream: MediaStream
   try {
@@ -108,27 +134,34 @@ export async function startRecording(onLevel?: (level: number) => void, onLimit?
   const src = ctx.createMediaStreamSource(stream)
   // ScriptProcessor: deprecated, but it needs no worklet file, and works the same in every browser we run in.
   const proc = ctx.createScriptProcessor(4096, 1, 1)
-  const chunks: Float32Array[] = []
+  const live = new LiveDictation({
+    rate: ctx.sampleRate,
+    transcribe: transcribeLive,
+    onUpdate: (f, g) => hooks.onUpdate?.(f, g),
+    onError: (m) => hooks.onError?.(m),
+  })
   let samples = 0
   let ended = false
   proc.onaudioprocess = (e) => {
     if (ended) return
-    const d = e.inputBuffer.getChannelData(0)
-    chunks.push(new Float32Array(d))
+    const d = new Float32Array(e.inputBuffer.getChannelData(0))
+    live.push(d)
     samples += d.length
-    if (onLevel) {
+    if (hooks.onLevel) {
       let sum = 0
       for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]
-      onLevel(Math.min(1, Math.sqrt(sum / (d.length / 4)) * 6))
+      hooks.onLevel(Math.min(1, Math.sqrt(sum / (d.length / 4)) * 6))
     }
-    if (samples / ctx.sampleRate >= VOICE_MAX_SECONDS) onLimit?.()
+    if (samples / ctx.sampleRate >= VOICE_MAX_SECONDS) hooks.onLimit?.()
   }
   src.connect(proc)
   proc.connect(ctx.destination)
+  const ticker = setInterval(() => live.tick(), 250)
 
   const end = () => {
     if (ended) return
     ended = true
+    clearInterval(ticker)
     proc.disconnect()
     src.disconnect()
     for (const t of stream.getTracks()) t.stop()
@@ -137,19 +170,8 @@ export async function startRecording(onLevel?: (level: number) => void, onLimit?
   return {
     cancel: end,
     stop: async () => {
-      const rate = ctx.sampleRate
       end()
-      const pcm = toPcm16(chunks, rate)
-      if (pcm.byteLength < VOICE_SAMPLE_RATE * 2 * 0.3) return '' // a tap, not a sentence
-      let r: VoiceTranscribeResponse
-      try {
-        const res = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: pcm })
-        r = (await res.json()) as VoiceTranscribeResponse
-      } catch {
-        throw new Error('Junior’s server didn’t answer.')
-      }
-      if (!r.ok) throw new Error(r.error)
-      return r.text
+      return live.finish()
     },
   }
 }

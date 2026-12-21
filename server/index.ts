@@ -33,6 +33,7 @@ import { PORT, VERSION } from './config.js'
 import { serveWeb } from './web.js'
 import { pairRoute, remote, remoteRoute, remoteSockets, syncTunnel, tunnel } from './phone.js'
 import { startTicks } from './ticks.js'
+import { warmVoiceAtBoot } from './voice.js'
 import { browserHub, registry, runtimes, WorkspaceRuntime } from './workspace/runtime.js'
 import { initRuntime } from './workspace/wiring.js'
 import { handleConnection } from './ws/connection.js'
@@ -75,6 +76,7 @@ installSupervisor({
 })
 
 startTicks()
+warmVoiceAtBoot()
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`)

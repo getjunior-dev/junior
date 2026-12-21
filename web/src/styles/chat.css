@@ -319,6 +319,13 @@ button.chip:hover:not(:disabled), .chip[data-state="open"] { color: var(--ink); 
 #sendBtn .spin { animation: spin 0.9s linear infinite; }
 #stopBtn { background: transparent; border-color: var(--edge-red-hi); color: var(--red); }
 #stopBtn:hover { background: var(--tint-red); }
+/* Live voice typing (VoiceMirror): the box's text goes clear and the mirror under it draws it, the guess in grey. */
+#box.dictating { color: transparent; }
+.voiceMirror {
+  position: absolute; z-index: 2; pointer-events: none; overflow: hidden; margin: 0;
+  white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink);
+}
+.voiceMirror .guess { color: var(--ash); transition: color 0.2s; }
 /* Voice typing (VoiceButton): a quiet mic beside send; listening glows Junior's sky, its ring following your voice. */
 .voiceWrap { position: relative; display: inline-flex; flex: none; }
 #voiceBtn {

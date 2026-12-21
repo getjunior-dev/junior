@@ -33,7 +33,8 @@ else if (location.protocol === 'file:' && location.pathname.endsWith('/mini.html
     voice: () => ipcRenderer.invoke('mini:voice'),
     mic: () => ipcRenderer.invoke('mini:mic'),
     warm: () => ipcRenderer.invoke('mini:warm'),
-    transcribe: (pcm) => ipcRenderer.invoke('mini:transcribe', pcm),
+    // o: { partial, context } for live text (core/voice/live.ts)
+    transcribe: (pcm, o) => ipcRenderer.invoke('mini:transcribe', pcm, o),
     voiceSetup: () => ipcRenderer.send('mini:voice-setup'),
   })
 }

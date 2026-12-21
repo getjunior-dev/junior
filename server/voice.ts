@@ -234,10 +234,32 @@ export async function warmVoice(): Promise<void> {
 }
 
 /**
- * A recording (16 kHz mono 16-bit PCM) to text. `hint` is Whisper's prompt:
- * the names Junior expects (core/voice/models.ts voiceHint).
+ * After the daemon starts, load the engine once in the background. The first
+ * load by a new node binary compiles the GPU shaders (~17 s on an M-series
+ * Mac; ~150 ms once macOS has cached them), and that must not land on your
+ * first recording after an update. It lets go after the idle wait as usual.
  */
-export function transcribe(pcm: Buffer, hint: string): Promise<{ text: string; ms: number }> {
+export function warmVoiceAtBoot(delayMs = 30_000) {
+  setTimeout(() => void warmVoice().catch(() => {}), delayMs).unref()
+}
+
+/** A pass is running: a guess that arrives now is skipped, not queued. */
+let busy = 0
+
+/**
+ * A recording (16 kHz mono 16-bit PCM) to text. `hint` is Whisper's prompt:
+ * the names Junior expects (core/voice/models.ts voiceHint). Live typing
+ * (core/voice/live.ts) sends `partial` guesses while you talk, skipped when
+ * a pass is already running, and `context`, the settled text before this
+ * phrase, so a phrase reads on from the last.
+ */
+export function transcribe(
+  pcm: Buffer,
+  hint: string,
+  o: { partial?: boolean; context?: string } = {},
+): Promise<{ text: string; ms: number; skipped?: boolean }> {
+  if (o.partial && busy) return Promise.resolve({ text: '', ms: 0, skipped: true })
+  busy++
   const run = queue.then(async () => {
     const cfg = await readConfig()
     if (!cfg.enabled) throw new Error('Voice typing is off. Turn it on in Settings → Voice.')
@@ -246,15 +268,18 @@ export function transcribe(pcm: Buffer, hint: string): Promise<{ text: string; m
     const ctx = await loadEngine(cfg.model)
     const t = Date.now()
     const ab = pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer
+    const prompt = [hint, o.context?.trim()].filter(Boolean).join(' ')
     const { result } = await ctx.transcribeData(ab, {
       language: 'en',
       temperature: 0,
-      ...(hint ? { prompt: hint } : {}),
+      ...(prompt ? { prompt } : {}),
     }).promise
     const ms = Date.now() - t
-    log('info', 'voice', 'transcribed', { model: cfg.model, seconds: +(pcm.length / 32_000).toFixed(1), ms })
+    if (!o.partial) log('info', 'voice', 'transcribed', { model: cfg.model, seconds: +(pcm.length / 32_000).toFixed(1), ms })
     return { text: cleanTranscript(result), ms }
   })
   queue = run.catch(() => {})
-  return run
+  return run.finally(() => {
+    busy--
+  })
 }
