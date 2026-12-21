@@ -11,7 +11,7 @@
  * The parts: mini-link.ts (the socket to the daemon), mini-fold.ts (events
  * into messages), mini.html (the window's page).
  */
-import { app, BrowserWindow, globalShortcut, ipcMain, screen, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, screen, shell, systemPreferences, type MenuItemConstructorOptions } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,6 +42,8 @@ let hotkeyOk = false
 let pageReady = false
 /** Everything the page has been told, replayed when it (re)loads. */
 const sent: LinkEvent[] = []
+/** macOS is asking for the microphone: its prompt takes focus, and that blur must not put the window away. */
+let askingMic = false
 const last: { face?: LinkEvent; counts?: LinkEvent; online?: LinkEvent } = {}
 
 /** `<userData>/mini.json`: `{ "hotkey": "Alt+J" }`. No UI for it yet. */
@@ -98,7 +100,9 @@ function createWindow(): BrowserWindow {
   // Electron turns the whole app into a menu-bar-only one and Junior loses its Dock icon.
   if (mac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   // A click anywhere outside it (another app, the desktop, any screen) puts it away, like Esc. The feed stays.
-  w.on('blur', () => hideMini())
+  w.on('blur', () => {
+    if (!askingMic) hideMini()
+  })
   w.webContents.on('will-navigate', (e) => e.preventDefault())
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   w.webContents.on('did-start-loading', () => {
@@ -182,6 +186,29 @@ export function startMini(d: MiniDeps) {
     const text = typeof raw === 'string' ? raw : ''
     return link?.send(text, 'mini') ?? { ok: false as const, error: 'Junior isn’t answering.' }
   })
+  // Voice typing (.docs/voice-typing.md): the page records, the daemon's whisper.cpp hears it.
+  ipcMain.handle('mini:voice', () => voiceCall('GET', '/api/voice'))
+  ipcMain.handle('mini:warm', () => voiceCall('POST', '/api/voice/warm'))
+  ipcMain.handle('mini:transcribe', (_e, pcm: unknown) => {
+    if (!(pcm instanceof ArrayBuffer) && !ArrayBuffer.isView(pcm)) return { ok: false, error: 'no audio' }
+    const body = pcm instanceof ArrayBuffer ? new Uint8Array(pcm) : new Uint8Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer)
+    return voiceCall('POST', '/api/voice/transcribe', body, 120_000)
+  })
+  ipcMain.handle('mini:mic', async () => {
+    if (!mac) return true
+    if (systemPreferences.getMediaAccessStatus('microphone') === 'granted') return true
+    askingMic = true
+    try {
+      return await systemPreferences.askForMediaAccess('microphone')
+    } finally {
+      askingMic = false
+      if (win && !win.isDestroyed() && win.isVisible()) win.focus()
+    }
+  })
+  ipcMain.on('mini:voice-setup', () => {
+    hideMini()
+    deps?.openPage(last.online?.type === 'online' ? last.online.workspace : '', '/settings/voice')
+  })
   ipcMain.on('mini:hide', () => hideMini())
   ipcMain.on('mini:size', (_e, h: unknown) => {
     if (typeof h === 'number' && Number.isFinite(h)) resize(h)
@@ -196,6 +223,22 @@ export function startMini(d: MiniDeps) {
   })
 
   win = createWindow()
+}
+
+/** One call to the daemon's voice routes, in the workspace the mini chat talks to. */
+async function voiceCall(method: 'GET' | 'POST', route: string, body?: Uint8Array<ArrayBuffer>, timeout = 8000): Promise<unknown> {
+  const ws = last.online?.type === 'online' ? last.online.workspace : ''
+  const url = `http://127.0.0.1:${PORT}${route}${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`
+  try {
+    const res = await fetch(url, {
+      method,
+      ...(body ? { body, headers: { 'content-type': 'application/octet-stream' } } : {}),
+      signal: AbortSignal.timeout(timeout),
+    })
+    return await res.json()
+  } catch {
+    return { ok: false, error: 'Junior isn’t answering.' }
+  }
 }
 
 export function stopMini() {

@@ -93,6 +93,19 @@
   textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; padding: 0; margin: 0; background: transparent; color: var(--ink); caret-color: var(--sky);
     font: 400 16px/1.45 var(--sans); max-height: 116px; }
   textarea::placeholder { color: var(--stone); }
+  /* Voice typing: the mic beside the line. Listening glows Junior's sky, its ring following your voice. */
+  .line { display: flex; align-items: flex-start; gap: 8px; }
+  .line textarea { flex: 1; min-width: 0; }
+  #mic { flex: none; width: 26px; height: 26px; margin-top: -1px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: var(--ash); cursor: pointer; transition: background 0.12s, color 0.12s, box-shadow 0.08s; }
+  #mic.on { display: inline-flex; }
+  #mic:hover { background: var(--hair); color: var(--ink); }
+  #mic:focus-visible { outline: 1px solid var(--sky); outline-offset: -1px; }
+  #mic.listening { color: var(--sky); background: rgba(128, 178, 246, 0.1); border-color: rgba(128, 178, 246, 0.5); box-shadow: 0 0 0 calc(var(--level, 0) * 5px) var(--sky-glow); }
+  #mic.hearing { color: var(--sky); cursor: default; }
+  #mic.hearing svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .foot .live { color: var(--sky); }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; font: 11px var(--mono); color: var(--ash); white-space: nowrap; user-select: none; }
   .foot kbd { font: inherit; color: var(--mute); }
   .foot .err { color: var(--red-ink); white-space: normal; }
@@ -124,7 +137,10 @@
   </header>
   <div class="feed" id="feed" role="log" aria-live="polite"></div>
   <form id="form" autocomplete="off">
-    <textarea id="box" rows="1" maxlength="2000" spellcheck="true" placeholder="Message Junior…" aria-label="Message Junior"></textarea>
+    <div class="line">
+      <textarea id="box" rows="1" maxlength="2000" spellcheck="true" placeholder="Message Junior…" aria-label="Message Junior"></textarea>
+      <button id="mic" type="button" aria-label="Voice typing" title="Voice typing (⌥Space)"></button>
+    </div>
     <div class="foot"><span id="hint"></span><span id="side"></span></div>
   </form>
 </div>
@@ -258,11 +274,17 @@
     needs.classList.toggle('on', counts.needs > 0)
     $('needsText').textContent = `${counts.needs} waits on you`
     const mod = cfg.mac ? '⌘' : 'Ctrl+'
+    const alt = cfg.mac ? '⌥' : 'Alt+'
     $('hint').innerHTML = error
       ? `<span class="err">${esc(error)}</span>`
-      : sending
-        ? 'sending…'
-        : `<kbd>↵</kbd> send · <kbd>esc</kbd> hide · <kbd>${mod}↵</kbd> open in Junior`
+      : voice.phase === 'listening'
+        ? `<span class="live">listening…</span> <kbd>${alt}space</kbd> done · <kbd>esc</kbd> discard`
+        : voice.phase === 'hearing'
+          ? '<span class="live">turning it into text…</span>'
+          : sending
+            ? 'sending…'
+            : `<kbd>↵</kbd> send · ${voice.ready ? `<kbd>${alt}space</kbd> talk · ` : ''}<kbd>esc</kbd> hide · <kbd>${mod}↵</kbd> open in Junior`
+    paintMic()
     $('side').textContent = cfg.hotkey
   }
 
@@ -338,6 +360,149 @@
     } else addRow('status', text, { turn })
   }
 
+  // ---- voice typing (.docs/voice-typing.md)
+  // The page records raw samples, downsamples to 16 kHz mono s16 PCM (a copy of
+  // core/voice/models.ts toPcm16) and the daemon's whisper.cpp hears it. The words
+  // land in the box, not sent: Enter sends, as ever.
+
+  const MIC_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>'
+  const STOP_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/></svg>'
+  const SPIN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>'
+  const RATE = 16000
+  const MAX_SECONDS = 180
+  const voice = { ready: false, setup: false, phase: 'idle', rec: null }
+  const mic = $('mic')
+  let micIcon = ''
+
+  function paintMic() {
+    mic.className = `${voice.setup || voice.ready ? 'on' : ''} ${voice.phase}`.trim()
+    const icon = voice.phase === 'listening' ? STOP_SVG : voice.phase === 'hearing' || voice.phase === 'starting' ? SPIN_SVG : MIC_SVG
+    if (icon !== micIcon) mic.innerHTML = micIcon = icon
+    mic.title = voice.ready ? (voice.phase === 'listening' ? 'Done (⌥Space) · Esc to discard' : 'Voice typing (⌥Space)') : 'Set up voice typing'
+    mic.setAttribute('aria-pressed', String(voice.phase === 'listening'))
+  }
+
+  async function readVoice() {
+    const r = await api.voice()
+    // Shown once voice typing is on (or on its way): before that, Settings → Voice is where it starts.
+    voice.ready = !!(r && r.ok && r.status.ready)
+    voice.setup = !!(r && r.ok && r.status.enabled && !r.status.unsupported)
+    render()
+  }
+
+  function toPcm16(chunks, rate) {
+    let total = 0
+    for (const c of chunks) total += c.length
+    const all = new Float32Array(total)
+    let o = 0
+    for (const c of chunks) { all.set(c, o); o += c.length }
+    const ratio = rate / RATE
+    const n = Math.floor(total / ratio)
+    const out = new Int16Array(n)
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * ratio)
+      const b = Math.max(a + 1, Math.floor((i + 1) * ratio))
+      let sum = 0
+      for (let j = a; j < b && j < total; j++) sum += all[j]
+      const v = Math.max(-1, Math.min(1, sum / (b - a)))
+      out[i] = v < 0 ? v * 0x8000 : v * 0x7fff
+    }
+    return out.buffer
+  }
+
+  function endRec() {
+    const r = voice.rec
+    voice.rec = null
+    if (!r) return null
+    r.proc.disconnect()
+    r.src.disconnect()
+    for (const t of r.stream.getTracks()) t.stop()
+    void r.ctx.close()
+    mic.style.removeProperty('--level')
+    return r
+  }
+
+  async function startVoice() {
+    if (!voice.ready) {
+      await readVoice()
+      if (!voice.ready) return api.voiceSetup()
+    }
+    if (voice.phase !== 'idle') return
+    error = ''
+    voice.phase = 'starting'
+    render()
+    try {
+      if (!(await api.mic())) throw new Error('Junior can’t use the microphone. Allow it in System Settings → Privacy & Security → Microphone.')
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      void api.warm()
+      const ctx = new AudioContext()
+      const src = ctx.createMediaStreamSource(stream)
+      const proc = ctx.createScriptProcessor(4096, 1, 1)
+      const rec = { stream, ctx, src, proc, chunks: [], samples: 0, rate: ctx.sampleRate }
+      proc.onaudioprocess = (e) => {
+        if (voice.rec !== rec) return
+        const d = e.inputBuffer.getChannelData(0)
+        rec.chunks.push(new Float32Array(d))
+        rec.samples += d.length
+        let sum = 0
+        for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]
+        mic.style.setProperty('--level', Math.min(1, Math.sqrt(sum / (d.length / 4)) * 6).toFixed(2))
+        if (rec.samples / rec.rate >= MAX_SECONDS) void stopVoice()
+      }
+      src.connect(proc)
+      proc.connect(ctx.destination)
+      voice.rec = rec
+      voice.phase = 'listening'
+    } catch (err) {
+      endRec()
+      voice.phase = 'idle'
+      error = err && err.name === 'NotAllowedError'
+        ? 'Junior can’t use the microphone. Allow it in System Settings → Privacy & Security → Microphone.'
+        : (err && err.message) || 'The microphone didn’t start.'
+    }
+    render()
+    box.focus()
+  }
+
+  async function stopVoice() {
+    const r = endRec()
+    if (!r) return
+    voice.phase = 'hearing'
+    render()
+    const pcm = toPcm16(r.chunks, r.rate)
+    let res = { ok: true, text: '' }
+    if (pcm.byteLength >= RATE * 2 * 0.3) res = await api.transcribe(pcm)
+    voice.phase = 'idle'
+    if (!res.ok) error = res.error
+    else if (!res.text) error = 'Didn’t catch that. Try again a little closer to the mic.'
+    else {
+      // At the caret, spaced from its neighbours (core/voice/models.ts insertDictation).
+      const at = box.selectionStart ?? box.value.length
+      const before = box.value.slice(0, at)
+      const after = box.value.slice(at)
+      const lead = before && !/\s$/.test(before) ? ' ' : ''
+      const trail = after && !/^\s/.test(after) ? ' ' : ''
+      box.value = before + lead + res.text + trail + after
+      const caret = at + lead.length + res.text.length
+      box.setSelectionRange(caret, caret)
+      fitBox()
+    }
+    render()
+    box.focus()
+  }
+
+  function cancelVoice() {
+    endRec()
+    voice.phase = 'idle'
+    render()
+  }
+
+  mic.addEventListener('click', () => void (voice.phase === 'listening' ? stopVoice() : startVoice()))
+  // Put away mid-recording: the mic stops and the audio goes.
+  window.addEventListener('blur', () => {
+    if (voice.phase === 'listening') cancelVoice()
+  })
+
   // ---- sending
 
   async function deliver() {
@@ -370,6 +535,7 @@
         cfg = { hotkey: e.hotkey, mac: e.mac }
         return render()
       case 'open':
+        void readVoice()
         error = ''
         box.focus()
         stuck = true
@@ -444,6 +610,14 @@
   // ---- the keyboard and the pointer
 
   window.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'Space') {
+      e.preventDefault()
+      return void (voice.phase === 'listening' ? stopVoice() : startVoice())
+    }
+    if (e.key === 'Escape' && voice.phase === 'listening') {
+      e.preventDefault()
+      return cancelVoice()
+    }
     if (e.key === 'Escape') {
       e.preventDefault()
       return api.hide()
@@ -486,6 +660,7 @@
 
   paint(BRAND.top)
   render()
+  void readVoice()
   box.focus()
 </script>
 </body>

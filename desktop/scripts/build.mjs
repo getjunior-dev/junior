@@ -182,6 +182,11 @@ function prune(target) {
   }
   for (const dir of ['deps', 'third_party', 'src']) rmSync(path.join(pty, dir), { recursive: true, force: true })
   if (!existsSync(path.join(pty, 'prebuilds', keep, 'pty.node'))) die(`node-pty has no prebuild for ${keep}`)
+  // Voice typing's engine (whisper.cpp): only this target's native build ships, not the browser wasm.
+  rmSync(path.join(stageJunior, 'node_modules/@fugood/node-whisper-wasm'), { recursive: true, force: true })
+  if (!existsSync(path.join(stageJunior, `node_modules/@fugood/node-whisper-darwin-${target}/index.node`))) {
+    die(`the voice engine (@fugood/node-whisper-darwin-${target}) was not installed`)
+  }
   const sdkBin = path.join(stageJunior, `node_modules/@anthropic-ai/claude-agent-sdk-darwin-${target}/claude`)
   if (!existsSync(sdkBin)) die(`the Agent SDK's native binary for darwin-${target} was not installed`)
   note(`pruned node-pty to ${keep}`)

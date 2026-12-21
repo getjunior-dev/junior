@@ -29,3 +29,4 @@ export * from './protocol/workflows.js'
 export * from './protocol/search.js'
 export * from './protocol/account.js'
 
+export * from './protocol/voice.js'

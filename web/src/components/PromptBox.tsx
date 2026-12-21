@@ -12,6 +12,8 @@ import {
   type ProviderId,
 } from '../../../shared/protocol.js'
 import { useAttachments } from '../attachments.js'
+import { insertDictation } from '../../../core/voice/models.js'
+import { VoiceButton } from './VoiceButton.js'
 import { activeCommand, insertCommand, REMEMBER_VERB, useCommandSearch, useCommands, type CommandHit } from '../commands.js'
 import { openContextFile } from '../checkouts.js'
 import { rememberArg, rememberLine, type RememberScope } from '../../../shared/remember.js'
@@ -320,6 +322,20 @@ export function PromptBox({
     [text, onTextChange],
   )
 
+  // Voice typing: what you said lands at the caret, not sent (VoiceButton).
+  const dictate = useCallback(
+    (said: string) => {
+      const el = box.current
+      const next = insertDictation(text, el?.selectionStart ?? text.length, said)
+      onTextChange(next.text)
+      requestAnimationFrame(() => {
+        el?.setSelectionRange(next.caret, next.caret)
+        setCaret(next.caret)
+      })
+    },
+    [text, onTextChange],
+  )
+
   // the box
   const autosize = useCallback(() => {
     const el = box.current
@@ -570,6 +586,7 @@ export function PromptBox({
               onChange={onFastModeChange}
             />
           )}
+          <VoiceButton boxRef={box} onText={dictate} />
           {running && onInterrupt && (
             <button id="stopBtn" onClick={onInterrupt} title="Interrupt the current turn" aria-label="Stop">
               <Square size={11} aria-hidden="true" />

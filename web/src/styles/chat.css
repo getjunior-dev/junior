@@ -319,6 +319,29 @@ button.chip:hover:not(:disabled), .chip[data-state="open"] { color: var(--ink); 
 #sendBtn .spin { animation: spin 0.9s linear infinite; }
 #stopBtn { background: transparent; border-color: var(--edge-red-hi); color: var(--red); }
 #stopBtn:hover { background: var(--tint-red); }
+/* Voice typing (VoiceButton): a quiet mic beside send; listening glows Junior's sky, its ring following your voice. */
+.voiceWrap { position: relative; display: inline-flex; flex: none; }
+#voiceBtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border-radius: var(--r); border: 1px solid transparent;
+  background: transparent; color: var(--ash); cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s, box-shadow 0.08s;
+}
+#voiceBtn:hover:not(:disabled) { color: var(--ink); background: var(--hair-soft); }
+#voiceBtn.listening {
+  color: var(--blue); background: var(--tint-blue); border-color: var(--edge-blue-hi);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 5px) var(--glow-blue);
+}
+#voiceBtn:disabled { cursor: default; }
+#voiceBtn .spin { animation: spin 0.9s linear infinite; }
+.voiceLive, .voiceErr {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; white-space: nowrap;
+  font: 500 0.8462rem var(--sans); padding: 4px 8px; border-radius: var(--r);
+  background: var(--elevated); border: 1px solid var(--hair-strong); pointer-events: none;
+}
+.voiceLive { color: var(--blue); }
+.voiceErr { color: var(--red); white-space: normal; width: max-content; max-width: 280px; }
+@media (prefers-reduced-motion: reduce) { #voiceBtn.listening { box-shadow: none; } #voiceBtn .spin { animation: none; } }
 #composer .hint { font-size: 0.8462rem; color: var(--stone); }
 #composer .hint kbd { font-size: 0.7692rem; }
 
@@ -413,6 +436,8 @@ button.chip:hover:not(:disabled), .chip[data-state="open"] { color: var(--ink); 
 .chatComposer .statusline .spacer { order: 2; }
 .chatComposer .statusline .chip.model { order: 3; }
 .chatComposer .statusline .chip.fast { order: 4; }
+/* the mic sits right before stop and send */
+.chatComposer .statusline .voiceWrap { order: 5; }
 .chatComposer .statusline #stopBtn { order: 5; }
 .chatComposer .statusline #sendBtn { order: 6; margin-left: 4px; border-radius: var(--r-full); }
 .chatComposer .statusline #sendBtn { height: 34px; }

@@ -247,3 +247,25 @@
   .wsModal .row button { width: 100%; height: 44px; }
   .wsModal .row .jrRef { height: 44px; justify-content: center; }
 }
+
+/* Settings → Voice (VoiceTab) */
+.voiceDl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0 2px; }
+.voiceDlText { font: 0.9231rem var(--mono); color: var(--body); }
+.voiceBar { flex: 1; min-width: 120px; height: 4px; border-radius: var(--r-full); background: var(--hair-strong); overflow: hidden; }
+.voiceBar > span { display: block; height: 100%; background: var(--blue); transition: width 0.4s var(--ease, ease); }
+.voiceModels { display: flex; flex-direction: column; }
+.voiceModel { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--hair-soft); }
+.voiceModel:first-child { border-top: none; padding-top: 4px; }
+.voiceModel .lbl { flex: 1; min-width: 0; }
+.voiceModel .lbl b { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--body); font-size: 1rem; }
+.voiceModel .lbl small { display: block; color: var(--ash); font-size: 0.9231rem; line-height: 1.45; margin-top: 2px; }
+.voiceTag { font: 500 0.7692rem var(--mono); color: var(--blue); background: var(--tint-blue); border-radius: var(--r-full); padding: 1px 7px; }
+.voiceSize { flex: none; font: 0.9231rem var(--mono); color: var(--ash); min-width: 56px; text-align: right; }
+.voiceActs { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 150px; }
+.voiceInUse { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); font-size: 0.9231rem; }
+.voiceHow { margin: 0; padding-left: 18px; color: var(--body); line-height: 1.8; }
+.voiceHow kbd { font: 0.8462rem var(--mono); padding: 1px 5px; border: 1px solid var(--hair-strong); border-radius: 5px; color: var(--ink); }
+@media (max-width: 767px) {
+  .voiceModel { flex-wrap: wrap; }
+  .voiceActs { min-width: 0; }
+}

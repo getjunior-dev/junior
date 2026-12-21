@@ -90,6 +90,7 @@
     "core/actions/view.ts",
     "core/junior",
     "core/browser/profiles.ts",
-    "core/browser/wire.ts"
+    "core/browser/wire.ts",
+    "core/voice"
   ]
 }

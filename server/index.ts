@@ -58,6 +58,7 @@ import { libraryRoutes } from './routes/library.js'
 import { artifactFileRoutes } from './routes/artifact-files.js'
 import { briefRoutes } from './routes/briefs.js'
 import { actionRoutes } from './routes/actions.js'
+import { voiceRoutes } from './routes/voice.js'
 import type { RouteCtx, ScopedCtx } from './routes/ctx.js'
 
 // Daemon-wide logs (one process, one log stream); workspace ids ride in fields.
@@ -110,6 +111,7 @@ const server = http.createServer(async (req, res) => {
   if (await artifactFileRoutes(scoped)) return
   if (await briefRoutes(scoped)) return
   if (await actionRoutes(scoped)) return
+  if (await voiceRoutes(scoped)) return
   await serveWeb(url.pathname, res)
 })
 

@@ -58,4 +58,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   gatekeeperAssess: false
   minimumSystemVersion: '12.0'
+  # Voice typing (.docs/voice-typing.md): macOS asks under Junior's name the first time you talk.
+  extendInfo:
+    NSMicrophoneUsageDescription: Junior listens while you use voice typing, and turns what you say into text on this Mac.
   artifactName: Junior-${version}-mac-${arch}.${ext}

@@ -29,6 +29,12 @@ else if (location.protocol === 'file:' && location.pathname.endsWith('/mini.html
     // open the full app: a session's id, or '' for Junior's DM
     expand: (sessionId) => ipcRenderer.send('mini:expand', sessionId),
     link: (url) => ipcRenderer.send('mini:link', url),
+    // voice typing: the daemon's status, the mic permission, warm the engine, audio (16 kHz s16 PCM) → { ok, text }
+    voice: () => ipcRenderer.invoke('mini:voice'),
+    mic: () => ipcRenderer.invoke('mini:mic'),
+    warm: () => ipcRenderer.invoke('mini:warm'),
+    transcribe: (pcm) => ipcRenderer.invoke('mini:transcribe', pcm),
+    voiceSetup: () => ipcRenderer.send('mini:voice-setup'),
   })
 }
 
