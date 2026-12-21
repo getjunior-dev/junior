@@ -1,5 +1,6 @@
 /**
- * Junior.app's update prompt: a new release is downloaded and waiting. Update
+ * Junior.app's update prompt, a small card in the top-right corner: a new
+ * release is downloaded and waiting. Update
  * now restarts the app onto it; Not now (or Escape) puts it off for a day, and
  * Junior → Restart to Update brings it back sooner. The main process decides
  * when it shows (desktop/src/updater.ts); every page in every window shows the
@@ -25,36 +26,36 @@ export function UpdatePrompt() {
   const bridge = desktopUpdate
 
   return (
-    <Dialog.Root open onOpenChange={(o) => !o && !restarting && bridge.later()}>
+    <Dialog.Root open modal={false} onOpenChange={(o) => !o && !restarting && bridge.later()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="projOverlay" />
-        <Dialog.Content className="uiDialog updPrompt" aria-describedby="upd-sub">
-          <div className="upHead">
-            <span className="upDot" aria-hidden />
-            <span className="upName">junior</span>
-            <span className="upTag">update</span>
-          </div>
-          <div className="upFace">
-            <JuniorFace shape={persona.shape} colour={persona.colour} size={84} mood={restarting ? 'working' : 'hello'} motion="follow" decorative />
-          </div>
-          <Dialog.Title asChild>
-            <h3 className="upTitle">Junior v{update.version} is ready</h3>
-          </Dialog.Title>
-          <p id="upd-sub" className="upSub">
-            Junior restarts to update. Sessions and routines keep running on your Mac.
-          </p>
-          {update.notes.length > 0 && (
-            <div className="upNotes">
-              <div className="upNotesH">What’s new</div>
-              <ul>
-                {update.notes.map((n, i) => (
-                  <li key={i}>{n}</li>
-                ))}
-              </ul>
+        <Dialog.Content
+          className="uiDialog updToast"
+          aria-describedby="upd-sub"
+          // A small card in the corner: it never takes the focus from what you're typing,
+          // and a click elsewhere leaves it be. Escape or Not now puts it away.
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          <div className="utHead">
+            <JuniorFace shape={persona.shape} colour={persona.colour} size={28} mood={restarting ? 'working' : 'hello'} decorative />
+            <div className="utText">
+              <Dialog.Title asChild>
+                <h3 className="utTitle">Junior v{update.version} is ready</h3>
+              </Dialog.Title>
+              <p id="upd-sub" className="utSub">
+                Restarts in a few seconds. Sessions and routines keep running.
+              </p>
             </div>
+          </div>
+          {update.notes.length > 0 && (
+            <ul className="utNotes">
+              {update.notes.slice(0, 3).map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
           )}
           <div className="row">
-            <span className="upVer">
+            <span className="utVer">
               v{update.current} → v{update.version}
             </span>
             <Dialog.Close asChild>
@@ -65,7 +66,6 @@ export function UpdatePrompt() {
             <button
               type="button"
               className="go"
-              autoFocus
               disabled={restarting}
               onClick={() => {
                 setRestarting(true)
