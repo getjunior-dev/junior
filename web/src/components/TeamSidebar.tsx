@@ -24,6 +24,7 @@ import { setNeeding } from '../needing.js'
 import { isWorking } from '../sessionModes.js'
 import { setSidebarCollapsed } from '../layout.js'
 import { JuniorFace } from './JuniorFace.js'
+import { UpdateCard } from './UpdatePrompt.js'
 import { Dots, wash } from '../ui/Dots.js'
 import { ThreadPinMenu } from './PinThread.js'
 import { STATE_WORDS, stateMood } from './ThreadCards.js'
@@ -283,6 +284,7 @@ export function TeamSidebar(p: Props) {
         </section>
       </div>
 
+      <UpdateCard />
       <div className="tsFoot">
         <button type="button" className={`tsSettings${isActive('usage') ? ' on' : ''}`} aria-current={isActive('usage') ? 'page' : undefined} onClick={p.onUsage}>
           <Wallet size={16} aria-hidden="true" />

@@ -120,6 +120,10 @@ type UpdateBridge = {
   onPrompt: (cb: (p: DesktopUpdate | null) => void) => () => void
   install: () => void
   later: () => void
+  /** Missing in Junior.app before the sidebar card. */
+  ready?: () => Promise<DesktopUpdate | null>
+  onReady?: (cb: (p: DesktopUpdate | null) => void) => () => void
+  show?: () => void
 }
 
 const updateBridge: UpdateBridge | null = (() => {
@@ -136,6 +140,17 @@ export function useDesktopUpdate(): DesktopUpdate | null {
     if (!updateBridge) return
     void updateBridge.prompt().then(setP)
     return updateBridge.onPrompt(setP)
+  }, [])
+  return p
+}
+
+/** The release downloaded and waiting, put off or not: the sidebar card's. Null in an older Junior.app. */
+export function useDesktopUpdateReady(): DesktopUpdate | null {
+  const [p, setP] = useState<DesktopUpdate | null>(null)
+  useEffect(() => {
+    if (!updateBridge?.ready || !updateBridge.onReady) return
+    void updateBridge.ready().then(setP)
+    return updateBridge.onReady(setP)
   }, [])
   return p
 }

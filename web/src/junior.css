@@ -218,6 +218,26 @@ a.jrRef { overflow-wrap: anywhere; }
 .updToast .row button { height: 26px; padding: 0 10px; font-size: 0.9231rem; }
 .updToast .utVer { margin-right: auto; font-family: var(--mono); font-size: 0.8077rem; color: var(--ash); }
 
+/* The sidebar's update card (UpdatePrompt.tsx UpdateCard): after Not now, above Usage · Settings.
+   Open: headline, one line, Update now + What's new. Collapsed: one small line. */
+.updCard { flex: none; margin: 0 8px 8px; padding: 10px 10px 10px 12px; border: 1px solid var(--hair-strong); border-radius: var(--r-lg); background: var(--elev); }
+.updCard .ucHead { display: flex; align-items: center; gap: 7px; }
+.updCard .ucDot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+.updCard .ucTitle { flex: 1; min-width: 0; color: var(--ink); font-weight: 500; font-size: 0.9231rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.updCard .ucFold { display: inline-flex; padding: 2px; border: 0; border-radius: var(--r-xs); background: none; color: var(--ash); cursor: pointer; }
+.updCard .ucFold:hover { color: var(--ink); background: var(--wash-3); }
+.updCard .ucSub { margin: 4px 0 0 13px; color: var(--mute); font-size: 0.8462rem; line-height: 1.4; }
+.updCard .ucRow { display: flex; align-items: center; gap: 10px; margin: 9px 0 0 13px; }
+.updCard .ucGo { height: 26px; padding: 0 10px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--ink); color: var(--on-primary); font-size: 0.9231rem; font-weight: 500; cursor: pointer; }
+.updCard .ucGo:hover:not(:disabled) { background: var(--primary-hover); }
+.updCard .ucGo:disabled { opacity: 0.45; cursor: default; }
+.updCard .ucMore { padding: 0; border: 0; background: none; color: var(--ash); font-size: 0.8462rem; cursor: pointer; }
+.updCard .ucMore:hover { color: var(--ink); }
+.updCard.min { display: flex; align-items: center; gap: 7px; width: calc(100% - 16px); padding: 5px 10px 5px 12px; color: var(--ash); font: inherit; font-size: 0.8462rem; cursor: pointer; text-align: left; }
+.updCard.min:hover { color: var(--ink); border-color: var(--hair-bright); }
+.updCard .ucMin { flex: 1; color: var(--body); }
+.updCard .ucVer { font-family: var(--mono); font-size: 0.8077rem; }
+
 /* Junior's log (JuniorLog.tsx): one feed, All · Sent. Dense aligned rows: when · icon · what + who allowed it · link · state. */
 .jlFilters { display: flex; align-items: baseline; gap: 4px; margin: 24px 0 8px; }
 .jlFilter { padding: 3px 10px; border: 1px solid transparent; border-radius: var(--r-full); background: none; color: var(--ash); font-size: 0.9231rem; cursor: pointer; }

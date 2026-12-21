@@ -108,6 +108,10 @@ else {
       onPrompt: (cb) => on('update:prompt', cb),
       install: () => ipcRenderer.send('update:install'),
       later: () => ipcRenderer.send('update:later'),
+      // The same release for the sidebar card, which stays after Not now; show() brings the prompt back.
+      ready: () => ipcRenderer.invoke('update:ready'),
+      onReady: (cb) => on('update:ready', cb),
+      show: () => ipcRenderer.send('update:show'),
     },
     // Workspace tabs (desktop/src/tabs.ts): this page is one tab's view; the
     // strip it draws comes from the window's tab list, pushed on every change.

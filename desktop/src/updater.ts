@@ -48,6 +48,8 @@ type Host = {
   beforeInstall: () => Promise<void>
   /** Every page's prompt: the release waiting, or null to put it away. */
   prompted: (prompt: UpdatePrompt | null) => void
+  /** Every page's sidebar card: the release downloaded, put off or not; null when there is none. */
+  readied: (ready: UpdatePrompt | null) => void
   /** Pages there are to show the prompt in; none = the native dialog instead. */
   hasPages: () => boolean
 }
@@ -75,6 +77,8 @@ export function startUpdater(h: Host): void {
   ipcMain.handle('update:prompt', () => prompt)
   ipcMain.on('update:install', () => void install())
   ipcMain.on('update:later', () => later())
+  ipcMain.handle('update:ready', () => readyInfo())
+  ipcMain.on('update:show', () => void promptInstall())
   dismissed = readDismissed()
   setInterval(() => offer(false), PROMPT_TICK_MS)
   if (preview) return startPreview()
@@ -207,6 +211,12 @@ async function check(): Promise<void> {
 function set(next: UpdateState) {
   state = next
   host?.changed(state)
+  host?.readied(readyInfo())
+}
+
+/** The release downloaded and waiting, whether or not its prompt was put off. */
+function readyInfo(): UpdatePrompt | null {
+  return state.kind === 'ready' ? { version: state.version, current: app.getVersion(), notes } : null
 }
 
 /** JUNIOR_UPDATE_PREVIEW: a fake release, downloaded, so the prompt can be seen on any build. */

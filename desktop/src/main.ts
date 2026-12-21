@@ -162,6 +162,9 @@ function start() {
     prompted: (p) => {
       for (const wc of host.pages()) wc.send('update:prompt', p)
     },
+    readied: (r) => {
+      for (const wc of host.pages()) wc.send('update:ready', r)
+    },
     hasPages: () => host.pages().length > 0,
   })
 }
